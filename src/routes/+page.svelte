@@ -134,13 +134,13 @@
   });
 
   // Touch button handlers
-  function touchPress(action: 'left' | 'right' | 'jump' | 'shoot' | 'grenade') {
+  function touchPress(action: 'left' | 'right' | 'up' | 'jump' | 'shoot' | 'grenade') {
     if (!game) return;
     const actions = game.getActions();
     actions[action] = true;
   }
 
-  function touchRelease(action: 'left' | 'right' | 'shoot') {
+  function touchRelease(action: 'left' | 'right' | 'up' | 'shoot') {
     if (!game) return;
     const actions = game.getActions();
     actions[action] = false;
@@ -191,19 +191,28 @@
     <div class="touch-controls">
       <div class="dpad">
         <button
+          class="btn dpad-aim"
+          aria-label="Aim up (hold)"
+          ontouchstart={() => touchPress('up')}
+          ontouchend={() => touchRelease('up')}
+          ontouchcancel={() => touchRelease('up')}
+        >AIM</button>
+        <button
           class="btn dpad-left"
           aria-label="Left"
           ontouchstart={() => touchPress('left')}
           ontouchend={() => touchRelease('left')}
+          ontouchcancel={() => touchRelease('left')}
         >◄</button>
         <button
           class="btn dpad-right"
           aria-label="Right"
           ontouchstart={() => touchPress('right')}
           ontouchend={() => touchRelease('right')}
+          ontouchcancel={() => touchRelease('right')}
         >►</button>
         <button
-          class="btn dpad-up"
+          class="btn dpad-jump"
           aria-label="Jump"
           ontouchstart={() => touchPress('jump')}
           ontouchend={() => {}}
@@ -241,9 +250,10 @@
       {/if}
       <button class="start-btn blink" onclick={startGame}>START GAME</button>
       <ul class="keys" aria-label="Controls">
-        <li><kbd>←→</kbd> move</li>
-        <li><kbd>W</kbd> jump</li>
-        <li><kbd>Z</kbd> shoot</li>
+        <li><kbd>←→</kbd>/<kbd>A D</kbd> move</li>
+        <li><kbd>↑</kbd>/<kbd>W</kbd> aim up</li>
+        <li><kbd>SPACE</kbd> jump</li>
+        <li><kbd>Z</kbd>/<kbd>X</kbd> shoot</li>
         <li><kbd>C</kbd> grenade</li>
       </ul>
     </div>
@@ -420,10 +430,14 @@
     .touch-controls { display: none; }
   }
 
+  /* left cluster: AIM above, LEFT and RIGHT on one row, JUMP below the centre. Grid cells never overlap. */
   .dpad {
-    position: relative;
-    width: 180px;
-    height: 128px;
+    display: grid;
+    grid-template-columns: repeat(3, var(--btn));
+    grid-template-rows: repeat(3, var(--btn));
+    gap: var(--gap);
+    --btn: 64px;
+    --gap: 4px;
     pointer-events: all;
   }
 
@@ -463,9 +477,10 @@
     box-shadow: inset 0 -2px 0 rgba(0,0,0,0.25), 0 1px 0 var(--ink);
   }
 
-  .dpad-left { position: absolute; left: 0; top: 32px; }
-  .dpad-right { position: absolute; left: 116px; top: 32px; }
-  .dpad-up { position: absolute; left: 58px; top: 0; }
+  .dpad-aim { grid-column: 2; grid-row: 1; }
+  .dpad-left { grid-column: 1; grid-row: 2; }
+  .dpad-right { grid-column: 3; grid-row: 2; }
+  .dpad-jump { grid-column: 2; grid-row: 3; }
 
   .btn-shoot { background: linear-gradient(#ff8a6a, #d8302a 55%, #7a1420); color: #fff; }
   .btn-grenade { background: linear-gradient(#9ad0ff, #2a6ad8 55%, #1a3a7a); color: #fff; }
@@ -678,8 +693,7 @@
     .overlay { gap: 6px; }
     .title-screen > .start-btn { font-size: 0.95rem; padding: 6px 18px; bottom: 40px; }
     .keys { font-size: 0.7rem; }
-    .dpad { width: 150px; height: 110px; }
+    .dpad { --btn: 56px; --gap: 4px; }
     .btn { width: 56px; height: 56px; }
-    .dpad-right { left: 94px; }
   }
 </style>

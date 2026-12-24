@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run game-core unit tests (263 tests, all pass)
+- `bun test` — run game-core unit tests (284 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -23,7 +23,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 263 tests pass (bun test).
+All core gameplay implemented and working. 284 tests pass (bun test).
 
 ### What exists
 
@@ -32,7 +32,7 @@ All core gameplay implemented and working. 263 tests pass (bun test).
 - `events.ts` — pure `GameEvent` union + `createEventBus()`; `explosion`/`enemy-death` carry optional `kind?: ExplosionKind` (`soldier|turret|drone|boss|grenade`)
 - `loop.ts` — fixed-timestep 60 Hz game loop with state machine (NEVER add freeze logic here — hit-stop lives in orchestrator)
 - `state.svelte.ts` — thin Svelte 5 runes bridge for HUD values (score, lives, bossHp, screen, stageIndex)
-- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), grenade, jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`
+- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade, jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`
 - `entities/enemies.ts` — soldier (patrol + `alert` state: holds fire until player within `alertRange` 12u), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
 - `entities/bullet.ts` — linear trajectory, off-screen cull
@@ -54,7 +54,7 @@ All core gameplay implemented and working. 263 tests pass (bun test).
 - `scene.ts` — `SceneContext`: WebGLRenderer + OrthographicCamera (frustum height 15 units, bottom at y=-2, centre `CAMERA_CENTRE_Y = 5.5`) + lights; `getHalfWidth()` exposes real half-width (halfH × aspect, updates on resize) — game core needs it via `GameInstance.setHalfView`
 - `renderer.ts` — `MeshEntry` animate/parts/local; `shake(intensity, ms)` (transient camera offset, never written back); `setStageTheme(theme)` (terrain textures + background foreground); dying queue: EXPLODABLE entities get 180ms fall/spin death anim then `fxPool.explode(kind)` (page no longer triggers FX on `enemy-death` — renderer owns it); blob shadows acquired/placed per SHADOWED entity; `deepDispose` frees geometry+material+texture on mesh removal; `triggerMuzzleSmoke(x, y)`
 - `factories/types.ts` — `AnimState` includes `aimAngle?`, `telegraph?`, `alert?`
-- `factories/player-mesh.ts` — hip/shoulder pivots, walk cycle (`local.walkT`), facing flip, jump tuck, invincibility blink, muzzle flash quad
+- `factories/player-mesh.ts` — hip/shoulder pivots, walk cycle (`local.walkT`), facing flip, jump tuck, invincibility blink, horizontal and aim-up muzzle flash quads (aim-up torso anims `aimIdle/aimRun/aimShoot/aimJump` share the torso sheet)
 - `factories/enemy-meshes.ts` — soldier (marching hips), turret (barrel rotates to `aimAngle`, recoil along aim, dome emissive pulse on `telegraph`), drone (rotors, banking, engines flash rapid on `telegraph`)
 - `factories/boss-mesh.ts` — tread scroll, cannon recoil, phase emissive pulse
 - `factories/fx-mesh.ts` — explosion presets per `FXKind` (boss = 4 staggered bursts via internal queue; drone = cyan sparks); `puff(x,y)` muzzle smoke; bullet pool meshes carry parented tracer trail quad (inherits rotation)
@@ -98,7 +98,7 @@ When adding `makeWorld` in tests, include the `emit` field:
 function makeWorld(entities: Entity[]): World {
   return {
     entities,
-    actions: { left: false, right: false, jump: false, shoot: false, grenade: false },
+    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false },
     spawn: () => {},
     kill: (e) => { e.alive = false; },
     emit: () => {},

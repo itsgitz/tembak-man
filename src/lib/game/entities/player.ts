@@ -6,6 +6,16 @@ const JUMP_FORCE = 15;
 const BULLET_COOLDOWN = 200; // ms
 const GRENADE_COOLDOWN = 800; // ms
 const INVINCIBILITY_DURATION = 1500; // ms
+/** Aim-up shot speed in world units per second (straight up). */
+const BULLET_SPEED_UP = 20;
+/** Aim-up muzzle offset from the player origin (bottom centre), in world units. Matches the raised gun in player-frames.ts. */
+export const AIM_UP_MUZZLE_DX = 0.75;
+export const AIM_UP_MUZZLE_Y = 2.25;
+/** Horizontal shot hitbox (the size the game has always used for it). */
+const BULLET_W = 0.4;
+const BULLET_H = 0.15;
+const BULLET_UP_W = 0.2;
+const BULLET_UP_H = 0.5;
 export const PIT_DEATH_Y = -5;
 
 let nextId = 1;
@@ -19,6 +29,7 @@ export interface PlayerEntity extends Entity {
   bulletCooldown: number;
   grenadeCooldown: number;
   facingRight: boolean;
+  aimUp: boolean;
 }
 
 export function createPlayer(x: number, y: number): PlayerEntity {
@@ -37,9 +48,13 @@ export function createPlayer(x: number, y: number): PlayerEntity {
     bulletCooldown: 0,
     grenadeCooldown: 0,
     facingRight: true,
+    aimUp: false,
 
     update(dt: number, world: World): void {
       const { actions } = world;
+
+      // aim: held, so it reads the current frame's state
+      this.aimUp = !!actions.up;
 
       // movement
       if (actions.left) { this.vx = -MOVE_SPEED; this.facingRight = false; }
@@ -74,9 +89,20 @@ export function createPlayer(x: number, y: number): PlayerEntity {
       if (actions.shoot && this.bulletCooldown <= 0) {
         this.bulletCooldown = BULLET_COOLDOWN;
         this.muzzleFlash = 80;
-        const bx = this.x + (this.facingRight ? this.w : -0.5);
-        world.spawn({ type: 'bullet-player', x: bx, y: this.y + 0.8, vx: this.facingRight ? 20 : -20, vy: 0, w: 0.5, h: 0.2 });
-        world.emit({ type: 'shoot', x: bx, y: this.y + 0.8 });
+        if (this.aimUp) {
+          // straight up from the raised muzzle; the bullet's centre sits on the muzzle point
+          const mx = this.x + this.w / 2 + (this.facingRight ? AIM_UP_MUZZLE_DX : -AIM_UP_MUZZLE_DX);
+          const my = this.y + AIM_UP_MUZZLE_Y;
+          world.spawn({
+            type: 'bullet-player', x: mx - BULLET_UP_W / 2, y: my - BULLET_UP_H / 2,
+            vx: 0, vy: BULLET_SPEED_UP, w: BULLET_UP_W, h: BULLET_UP_H,
+          });
+          world.emit({ type: 'shoot', x: mx, y: my });
+        } else {
+          const bx = this.x + (this.facingRight ? this.w : -0.5);
+          world.spawn({ type: 'bullet-player', x: bx, y: this.y + 0.8, vx: this.facingRight ? 20 : -20, vy: 0, w: BULLET_W, h: BULLET_H });
+          world.emit({ type: 'shoot', x: bx, y: this.y + 0.8 });
+        }
       }
 
       // grenade

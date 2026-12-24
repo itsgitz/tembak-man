@@ -14,6 +14,8 @@ export interface AnimState {
   invincible?: boolean;
   tMs: number;
   aimAngle?: number;
+  /** Player holds aim-up: the gun points straight up. */
+  aimUp?: boolean;
   telegraph?: boolean;
   alert?: boolean;
   /** Current hit points (actors with hp only). */

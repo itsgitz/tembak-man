@@ -8,7 +8,7 @@ Browser-based 2.5D side-scrolling run-and-gun game in the spirit of Metal Slug. 
 
 | Feature | In Scope |
 |---------|----------|
-| Player: move left/right, jump | ✓ |
+| Player: move left/right, jump, aim up and shoot up | ✓ |
 | Player: shoot, throw grenade | ✓ |
 | Enemy types: soldier, turret, drone | ✓ |
 | End-of-stage boss with HP phases | ✓ |

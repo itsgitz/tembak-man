@@ -53,7 +53,7 @@ Keyboard/Touch events
        │
        ▼
   Action Map  ←────────────────────────── Input adapters (systems/input.ts)
-  {left, right, jump, shoot, grenade}
+  {left, right, jump, shoot, grenade, up}
        │
        ▼
   fixed update(dt) ──► entity updates ──► collision resolution ──► score/lives

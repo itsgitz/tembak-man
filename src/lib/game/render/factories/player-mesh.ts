@@ -6,12 +6,18 @@ import {
   buildPlayerLegsFrames,
   buildPlayerTorsoFrames,
   buildPlayerFlashFrames,
+  buildPlayerFlashUpFrames,
   FRAME_W,
   FRAME_H,
   FLASH_W,
   FLASH_H,
+  FLASH_UP_W,
+  FLASH_UP_H,
   MUZZLE_X,
   MUZZLE_Y,
+  AIM_MUZZLE_X,
+  AIM_MUZZLE_Y,
+  AIM_SHOOT_KICK,
   SHOOT_KICK,
   RUN_BOB,
 } from './player-frames.js';
@@ -30,11 +36,15 @@ const SHOOT_FRAME_MS = 27;
 const legsSheet = () => bakeSheet('player-legs', buildPlayerLegsFrames);
 const torsoSheet = () => bakeSheet('player-torso', buildPlayerTorsoFrames);
 const flashSheet = () => bakeSheet('player-flash', buildPlayerFlashFrames);
+const flashUpSheet = () => bakeSheet('player-flash-up', buildPlayerFlashUpFrames);
 
 // Muzzle origin in world units from the feet (the flash sprite is anchored at its left-centre pixel).
 const FLASH_ANCHOR_X = 4;
 const TIP_X = (MUZZLE_X - FRAME_W / 2) / PX;
 const TIP_Y = (FRAME_H - MUZZLE_Y) / PX;
+// Aim-up muzzle: column 44 is 0.75 units right of the origin, row 20 is 2.25 units up.
+const AIM_TIP_X = (AIM_MUZZLE_X - FRAME_W / 2) / PX;
+const AIM_TIP_Y = (FRAME_H - AIM_MUZZLE_Y) / PX;
 
 function animatePlayer(
   root: THREE.Object3D,
@@ -49,7 +59,9 @@ function animatePlayer(
   const legs = parts.legs as SpriteMesh;
   const torso = parts.torso as SpriteMesh;
   const flash = parts.flash as SpriteMesh;
+  const flashUp = parts.flashUp as SpriteMesh;
 
+  const aim = !!state.aimUp;
   const moving = Math.abs(state.vx) > 0.5 && state.grounded;
   let legAnim: string;
   let legIdx = 0;
@@ -59,39 +71,51 @@ function animatePlayer(
   if (!state.grounded) {
     local.walkT = 0;
     legAnim = state.vy > 0 ? 'jumpUp' : 'fall';
-    torsoAnim = 'jump';
+    torsoAnim = aim ? 'aimJump' : 'jump';
     torsoIdx = state.vy > 0 ? 0 : 1;
   } else if (moving) {
     local.walkT += (dt / RUN_FRAME_MS) * Math.min(1.5, Math.abs(state.vx) / FULL_SPEED);
     legIdx = Math.floor(local.walkT);
     legAnim = 'run';
-    torsoAnim = 'run';
+    torsoAnim = aim ? 'aimRun' : 'run';
     torsoIdx = legIdx;
   } else {
     legAnim = 'idle';
-    torsoAnim = 'idle';
+    torsoAnim = aim ? 'aimIdle' : 'idle';
     torsoIdx = Math.floor(state.tMs / IDLE_FRAME_MS);
   }
+  if (!state.grounded && aim) torsoIdx = 0;
 
   const shooting = state.muzzleFlash > 0;
   let kick = 0;
+  let kickDown = 0;
+  flash.visible = false;
+  flashUp.visible = false;
   if (shooting) {
     // muzzleFlash counts down from 80 ms: frame 0 at the kick, then recover
     const left = state.muzzleFlash;
     torsoIdx = left > 53 ? 0 : left > 27 ? 1 : 2;
-    torsoAnim = 'shoot';
-    kick = SHOOT_KICK[torsoIdx];
-    flash.visible = true;
-    flash.setFrame('flash', Math.floor(state.tMs / FLASH_FRAME_MS));
-    flash.position.x = TIP_X + kick / PX;
-  } else {
-    flash.visible = false;
+    if (aim) {
+      torsoAnim = 'aimShoot';
+      kickDown = AIM_SHOOT_KICK[torsoIdx];
+      flashUp.visible = true;
+      flashUp.setFrame('flashUp', Math.floor(state.tMs / FLASH_FRAME_MS));
+      flashUp.position.x = AIM_TIP_X;
+      flashUp.position.y = AIM_TIP_Y - kickDown / PX;
+    } else {
+      torsoAnim = 'shoot';
+      kick = SHOOT_KICK[torsoIdx];
+      flash.visible = true;
+      flash.setFrame('flash', Math.floor(state.tMs / FLASH_FRAME_MS));
+      flash.position.x = TIP_X + kick / PX;
+    }
   }
 
   // shoot frames have no baked bob: shift torso and flash by the run bob so they track the legs
   const runBob = shooting && moving ? RUN_BOB[legIdx] / PX : 0;
   torso.position.y = runBob;
   flash.position.y = TIP_Y + runBob;
+  flashUp.position.y += runBob;
 
   legs.setFrame(legAnim, legIdx);
   torso.setFrame(torsoAnim, torsoIdx);
@@ -105,15 +129,19 @@ export function createPlayerMesh(): THREE.Group {
   const flash = createSprite(flashSheet(), { anchorX: FLASH_ANCHOR_X / FLASH_W, anchorY: 0.5, z: 0.2 });
   flash.position.set(TIP_X, TIP_Y, 0.2);
   flash.visible = false;
+  // aim-up flash: bottom centre of its frame sits on the raised muzzle
+  const flashUp = createSprite(flashUpSheet(), { anchorX: 0.5, anchorY: 1, z: 0.2 });
+  flashUp.position.set(AIM_TIP_X, AIM_TIP_Y, 0.2);
+  flashUp.visible = false;
   legs.renderOrder = bandOrder(RENDER_BAND.player, 1);
   torso.renderOrder = bandOrder(RENDER_BAND.player, 2);
   flash.renderOrder = bandOrder(RENDER_BAND.player, 3);
+  flashUp.renderOrder = bandOrder(RENDER_BAND.player, 3);
 
-
-  group.add(legs, torso, flash);
+  group.add(legs, torso, flash, flashUp);
   group.position.z = 15;
 
-  const parts: AnimatedParts = { legs, torso, flash };
+  const parts: AnimatedParts = { legs, torso, flash, flashUp };
   const animate: AnimateFn = animatePlayer;
   group.userData.parts = parts;
   group.userData.animate = animate;

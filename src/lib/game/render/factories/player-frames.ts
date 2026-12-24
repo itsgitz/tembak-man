@@ -9,6 +9,9 @@ export const FRAME_W = 64;
 export const FRAME_H = 56;
 export const FLASH_W = 22;
 export const FLASH_H = 16;
+/** Aim-up flash sheet: 16x16 frames, bottom centre sits on the raised muzzle. */
+export const FLASH_UP_W = 16;
+export const FLASH_UP_H = 16;
 
 const CX = 32;
 /** Muzzle tip in frame pixels. */
@@ -18,6 +21,11 @@ export const MUZZLE_Y = 41;
 export const SHOOT_KICK = [-2, -1, 0] as const;
 /** Upward torso offset in px for run frames 0..7 (lowest at contact, highest at passing). */
 export const RUN_BOB = [0, 1, 2, 1, 0, 1, 2, 1] as const;
+/** Aim-up muzzle tip in frame pixels (gun barrel centre column 44, tip row 20). */
+export const AIM_MUZZLE_X = 44;
+export const AIM_MUZZLE_Y = 20;
+/** Downward recoil in px for aim-up shoot frames 0..2 (the gun pushes down as it fires). */
+export const AIM_SHOOT_KICK = [2, 1, 0] as const;
 
 // Local ramps. Shadows drift to purple, lights to warm yellow.
 const HAIR: Ramp = [0x1e1014, 0x3a2418, 0x5e3a22, 0x84562e, 0xa87a46];
@@ -142,18 +150,42 @@ const HEAD_PALETTE = {
 const VEST: Ramp = [0x3a2030, 0x6a3a22, 0x9a5a2e, 0xc47a3a, 0xe8a050];
 const SLEEVE_DARK = [OUT];
 
-function drawHead(p: Pix, flutter: number): void {
+// Aim-up head: the eyes move up one row (rows 7..9), so the commando looks up along the barrel.
+const HEAD_ROWS_UP = [
+  '....dHH.dHH.....',
+  '..dHHhHHHhHHd...',
+  '.dHHhhHHhhHHHHd.',
+  '.dHHHhHHHhHHHHHd',
+  'dHHHHHHHHHHHdHHd',
+  'rRRRROOOOOORRRR.',
+  'rrRRRRRRRRRRRRr.',
+  'dHHtsSSKKKSKKSS.',
+  'dHssSSSWWKSWKS..',
+  '.dtSsSSSSSSSSS..',
+  '.dsSsSSSWWKSWK..',
+  '..tssSSSSSSSSSS.',
+  '...tsSSSSSStSSS.',
+  '...ttsSSSSSSSS..',
+  '....tssSSKKKS...',
+  '.....ttssSSSs...',
+];
+
+function drawHead(p: Pix, flutter: number, lookUp = false): void {
   // bandana tails stream back from the back of the bandana row (y 17..21)
   p.poly([[23, 17], [13, 14 + flutter], [7, 16 + flutter], [12, 18], [23, 19]], RAMPS.vestRed);
   p.poly([[23, 19], [11, 20 - flutter], [5, 23 - flutter], [11, 23], [23, 21]], RAMPS.vestRed);
   p.line(7, 16 + flutter, 12, 18, 0x4a1230);
-  p.bitmap(HEAD_X, HEAD_Y, HEAD_ROWS, HEAD_PALETTE);
+  p.bitmap(HEAD_X, HEAD_Y, lookUp ? HEAD_ROWS_UP : HEAD_ROWS, HEAD_PALETTE);
 }
 
-function drawBody(p: Pix, pose: TorsoPose): void {
-  // far arm: behind the body, reaches forward to the foregrip
-  p.capsule(26, 31, 32, 38, 2.4, 2.1, SKIN_FAR);
-  p.capsule(32, 38, 39, 41, 2.1, 1.9, SKIN_FAR);
+function drawBody(p: Pix, pose: TorsoPose, aim = false): void {
+  // far arm: behind the body. Horizontal: reaches forward to the foregrip. Aim-up: raised behind the head.
+  if (aim) {
+    p.capsule(26, 31, 28, 25, 2.4, 2.1, SKIN_FAR);
+  } else {
+    p.capsule(26, 31, 32, 38, 2.4, 2.1, SKIN_FAR);
+    p.capsule(32, 38, 39, 41, 2.1, 1.9, SKIN_FAR);
+  }
   // rounded shoulders, 15px wide tapering to a 12px waist at y=40
   p.poly(
     [[24, 28], [38, 28], [39, 31], [38, 36], [37, 40], [25, 40], [24, 36], [23, 31]],
@@ -173,7 +205,26 @@ function drawBody(p: Pix, pose: TorsoPose): void {
   // belt at y 40-41 with buckle
   p.rect(24, 40, 15, 2, RAMPS.leather[2]);
   p.rect(31, 40, 3, 2, RAMPS.steel[3]);
-  drawHead(p, pose.flutter);
+  drawHead(p, pose.flutter, aim);
+}
+
+/** Aim-up gun: arm raised with the elbow out, barrel straight up from the receiver. */
+function drawGunAimAssembly(p: Pix): void {
+  // near arm: sleeve up from the shoulder, skin forearm up to the grip
+  p.capsule(38, 31, 44, 37, 3.4, 3.0, SLEEVE_DARK);
+  p.capsule(38, 31, 44, 37, 2.6, 2.3, WHITE);
+  p.capsule(44, 37, 44, 33, 2.4, 2.2, SLEEVE_DARK);
+  p.capsule(44, 37, 44, 33, 1.8, 1.6, RAMPS.skin);
+  // receiver (5 wide, 8 tall) and barrel (3 wide) pointing up
+  p.box(41, 24, 6, 8, RAMPS.gunmetal);
+  p.box(43, AIM_MUZZLE_Y, 3, 4, RAMPS.gunmetal);
+  p.rect(43, AIM_MUZZLE_Y, 1, 4, RAMPS.gunmetal[4]); // lit left edge of the barrel
+  p.rect(46, 24, 1, 8, RAMPS.gunmetal[1]); // shaded right edge of the receiver
+  p.px(44, AIM_MUZZLE_Y, OUT); // muzzle tip
+  p.px(43, 23, RAMPS.fire[3]); // orange ring at the barrel root
+  // magazine behind the receiver, glove on the grip
+  p.box(39, 27, 2, 5, RAMPS.gunmetal);
+  p.ellipse(44.5, 33, 2.2, 2.0, RAMPS.leather, { dither: false });
 }
 
 function drawGunAssembly(p: Pix): void {
@@ -210,6 +261,40 @@ function drawTorso(pose: TorsoPose): Pix {
   return out.outline();
 }
 
+interface AimTorsoPose {
+  bob: number;
+  kick: number;
+  flutter: number;
+}
+
+function drawTorsoAim(pose: AimTorsoPose): Pix {
+  const body = new Pix(FRAME_W, FRAME_H);
+  drawBody(body, { bob: 0, kick: 0, flutter: pose.flutter }, true);
+  const gun = new Pix(FRAME_W, FRAME_H);
+  drawGunAimAssembly(gun);
+  const out = new Pix(FRAME_W, FRAME_H);
+  out.blit(body, 0, -pose.bob);
+  // the gun recoils down: kick is in px, positive moves it down
+  out.blit(gun, 0, -pose.bob + pose.kick);
+  return out.outline();
+}
+
+/** Aim-up torso frames: same bob and flutter cycles as the horizontal anims, gun pointing up. */
+export function buildPlayerAimTorsoFrames(): Record<string, Pix[]> {
+  const idle: Pix[] = [
+    drawTorsoAim({ bob: 0, kick: 0, flutter: 0 }),
+    drawTorsoAim({ bob: 0, kick: 0, flutter: 1 }),
+    drawTorsoAim({ bob: 1, kick: 0, flutter: 2 }),
+    drawTorsoAim({ bob: 1, kick: 0, flutter: 1 }),
+  ];
+  const run: Pix[] = [];
+  const flutterRun = [0, 1, 2, 1, 0, 1, 2, 1];
+  for (let i = 0; i < 8; i++) run.push(drawTorsoAim({ bob: RUN_BOB[i], kick: 0, flutter: flutterRun[i] }));
+  const shoot = AIM_SHOOT_KICK.map((kick, i) => drawTorsoAim({ bob: 0, kick, flutter: 2 - i }));
+  const jump = [drawTorsoAim({ bob: 0, kick: 0, flutter: 2 })];
+  return { aimIdle: idle, aimRun: run, aimShoot: shoot, aimJump: jump };
+}
+
 export function buildPlayerTorsoFrames(): Record<string, Pix[]> {
   const idle: Pix[] = [
     drawTorso({ bob: 0, kick: 0, flutter: 0 }),
@@ -225,7 +310,8 @@ export function buildPlayerTorsoFrames(): Record<string, Pix[]> {
     drawTorso({ bob: 0, kick: 0, flutter: 2 }),
     drawTorso({ bob: 0, kick: 0, flutter: 0 }),
   ];
-  return { idle, run, shoot, jump };
+  // aim-up anims share this sheet (same 64x56 frame), so one torso sprite covers both aims
+  return { idle, run, shoot, jump, ...buildPlayerAimTorsoFrames() };
 }
 
 // ---------- muzzle flash ----------
@@ -255,20 +341,44 @@ export function buildPlayerFlashFrames(): Record<string, Pix[]> {
   return { flash: frames };
 }
 
+/** Aim-up muzzle flash: flames point up, the bottom centre of the frame is the muzzle. */
+export function buildPlayerFlashUpFrames(): Record<string, Pix[]> {
+  const frames: Pix[] = [];
+  const reaches = [7, 6, 5];
+  for (let i = 0; i < 3; i++) {
+    const p = new Pix(FLASH_UP_W, FLASH_UP_H);
+    const R = reaches[i];
+    flameStar(p, 8, 9, R, R * 0.45, 0xff8a1a, 0.2 + i * 0.3);
+    flameStar(p, 8, 9, R * 0.7, R * 0.3, 0xffd830, 0.5 + i * 0.2);
+    p.ellipse(8, 9, 2.4 - i * 0.4, 2.4 - i * 0.4, [0xffffff], { dither: false });
+    frames.push(p);
+  }
+  return { flashUp: frames };
+}
+
 // ---------- composites for the contact sheet ----------
 
 const COMPOSITE_PAD = 16;
 const COMPOSITE_W = FRAME_W + 32;
 
-function composite(legs: Pix, torso: Pix, flash?: { frame: Pix; kick: number }): Pix {
+interface CompositeFlash { frame: Pix; x: number; y: number }
+
+function composite(legs: Pix, torso: Pix, flash?: CompositeFlash): Pix {
   const out = new Pix(COMPOSITE_W, FRAME_H);
   out.blit(legs, COMPOSITE_PAD, 0);
   out.blit(torso, COMPOSITE_PAD, 0);
-  if (flash) {
-    const tipX = COMPOSITE_PAD + MUZZLE_X + flash.kick - 4;
-    out.blit(flash.frame, tipX, MUZZLE_Y - FLASH_H / 2);
-  }
+  if (flash) out.blit(flash.frame, flash.x, flash.y);
   return out;
+}
+
+/** Horizontal flash: left-centre anchored at the barrel tip, recoil shifts it back. */
+function horizontalFlash(frame: Pix, kick: number): CompositeFlash {
+  return { frame, x: COMPOSITE_PAD + MUZZLE_X + kick - 4, y: MUZZLE_Y - FLASH_H / 2 };
+}
+
+/** Aim-up flash: bottom centre anchored at the raised muzzle, recoil moves it down. */
+function upFlash(frame: Pix, kickDown: number): CompositeFlash {
+  return { frame, x: COMPOSITE_PAD + AIM_MUZZLE_X - FLASH_UP_W / 2, y: AIM_MUZZLE_Y + kickDown - FLASH_UP_H };
 }
 
 /** Full-body composites (96x56, body centred at x=48) for the contact sheet. */
@@ -276,11 +386,17 @@ export function buildPlayerFrames(): Record<string, Pix[]> {
   const legs = buildPlayerLegsFrames();
   const torso = buildPlayerTorsoFrames();
   const flash = buildPlayerFlashFrames().flash;
+  const aim = buildPlayerAimTorsoFrames();
+  const flashUp = buildPlayerFlashUpFrames().flashUp;
   return {
     idle: torso.idle.map((t) => composite(legs.idle[0], t)),
     run: torso.run.map((t, i) => composite(legs.run[i], t)),
-    shoot: torso.shoot.map((t, i) => composite(legs.idle[0], t, { frame: flash[i], kick: SHOOT_KICK[i] })),
+    shoot: torso.shoot.map((t, i) => composite(legs.idle[0], t, horizontalFlash(flash[i], SHOOT_KICK[i]))),
     jump: [composite(legs.jumpUp[0], torso.jump[0]), composite(legs.fall[0], torso.jump[1])],
+    aimIdle: aim.aimIdle.map((t) => composite(legs.idle[0], t)),
+    aimRun: aim.aimRun.map((t, i) => composite(legs.run[i], t)),
+    aimShoot: aim.aimShoot.map((t, i) => composite(legs.idle[0], t, upFlash(flashUp[i], AIM_SHOOT_KICK[i]))),
+    aimJump: [composite(legs.jumpUp[0], aim.aimJump[0])],
   };
 }
 

@@ -160,6 +160,15 @@ bun test           # run game-core unit tests
 - Memory: each page load creates 102 GL objects, once. After 8 grenades the count is stable (353 across two idle windows). No per-frame creation was seen.
 - Not verified: stage clear, stage 2 start and stage 2 pit (the boss did not die in the scripted run), boss phase 3 and boss dying (same cause), shadow under the feet (too faint to confirm in crops).
 
+### Aim up (vertical shooting)
+
+- Hold ArrowUp / W (touch: AIM button) to fire straight up. Drones at altitude 6 to 8 are now reachable from the ground.
+- Space jumps. ArrowUp and W no longer jump.
+- Single-letter keys match in any case. Held keys release on window blur.
+- Fixed: player bullets now honour spawn `w`/`h` (horizontal shots keep their old 0.4 × 0.15 hitbox).
+- Fixed: bullets above the top of the view are culled (`VIEW_TOP`).
+- Not changed: a player bullet still kills a drone in one hit (the drone's hp of 2 does not apply to player shots).
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

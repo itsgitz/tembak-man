@@ -169,7 +169,7 @@ export function createGame(
     const id = entityIdCounter++;
     const base = { id, alive: true, mesh: null, vx: 0, vy: 0, w: 1, h: 1, update: () => {} };
     switch (template.type) {
-      case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
+      case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.w, template.h);
       case 'bullet-enemy': return createBullet('bullet-enemy', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       case 'grenade': return createGrenade(template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       default: return null;
@@ -236,7 +236,8 @@ export function createGame(
     rafId = requestAnimationFrame(gameLoop);
   }
 
-  const detachKb = kb.attach(canvas.ownerDocument!);
+  // window, not document: 'blur' fires on window only, and keys must release when focus leaves
+  const detachKb = kb.attach(canvas.ownerDocument!.defaultView ?? canvas.ownerDocument!);
 
   return {
     start(): void {

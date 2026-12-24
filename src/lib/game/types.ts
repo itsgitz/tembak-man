@@ -34,6 +34,7 @@ export interface Entity {
   aimAngle?: number;
   telegraph?: boolean;
   alert?: boolean;
+  aimUp?: boolean;
 }
 
 export interface ActionMap {
@@ -42,6 +43,8 @@ export interface ActionMap {
   jump: boolean;
   shoot: boolean;
   grenade: boolean;
+  /** Held: aim the gun straight up. Never cleared by consumeEdges. Optional so older test worlds still type-check. */
+  up?: boolean;
 }
 
 export interface World {

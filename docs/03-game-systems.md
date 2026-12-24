@@ -98,14 +98,15 @@ Unified abstraction decoupling input source from game logic:
 interface ActionMap {
   left: boolean
   right: boolean
-  jump: boolean        // edge: true only first frame key is pressed
+  jump: boolean        // edge: true only first frame key is pressed (Space)
   shoot: boolean       // held: true while key held
   grenade: boolean     // edge: true only first frame
+  up: boolean          // held: aim straight up (ArrowUp / W, touch AIM button); optional for older test worlds
 }
 ```
 
 **Held vs edge semantics:**
-- `left`, `right`, `shoot` — held (true while key/button is down)
+- `left`, `right`, `up`, `shoot` — held (true while key/button is down; `consumeEdges` never clears them)
 - `jump`, `grenade` — edge (true for exactly one `update()` tick after press; reset after consumed)
 
 Game core reads only `ActionMap` — it never calls `addEventListener` or reads DOM touch state directly.
@@ -115,10 +116,21 @@ Game core reads only `ActionMap` — it never calls `addEventListener` or reads 
 ```
 ArrowLeft / A  →  actions.left
 ArrowRight / D →  actions.right
-ArrowUp / W / Space → actions.jump (edge)
+ArrowUp / W    →  actions.up (held: aim straight up)
+Space          →  actions.jump (edge)
 Z / X          →  actions.shoot
 C              →  actions.grenade (edge)
 ```
+
+Single letters are lower-cased on keydown and keyup, so Caps Lock and Shift still match.
+On window `blur`, all held actions are released so keys cannot stick.
+
+### Aim up
+
+While `up` is held, the player fires straight up instead of forward.
+- Bullet: `vx 0`, `vy 20`, hitbox 0.2 × 0.5, centred on the raised muzzle (`AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y` in `entities/player.ts`, 0.75 right and 2.25 up from the feet).
+- Works standing, running, jumping, facing either way.
+- `bullet.ts` culls any bullet above `VIEW_TOP` (13).
 
 Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, sets flag on `keydown` and expects game core to consume (reset) it after one tick.
 

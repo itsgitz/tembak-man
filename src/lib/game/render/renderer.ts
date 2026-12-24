@@ -266,6 +266,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
             invincible: ent.invincible,
             tMs,
             aimAngle: ent.aimAngle,
+            aimUp: ent.aimUp,
             telegraph: ent.telegraph,
             alert: ent.alert,
             hp,
