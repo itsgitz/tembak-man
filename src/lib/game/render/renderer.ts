@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Entity } from '../types.js';
 import type { StageTheme } from '../stages/types.js';
 import type { SceneContext } from './scene.js';
-import type { AnimatedParts, AnimateFn, AnimLocal } from './factories/types.js';
+import { CAMERA_CENTRE_Y } from './scene.js';
+import type { AnimatedParts, AnimateFn, AnimLocal, AnimState, DieFn } from './factories/types.js';
 import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
 import { createBossMesh } from './factories/boss-mesh.js';
@@ -10,30 +11,60 @@ import { createFXPool, createBulletMeshPool } from './factories/fx-mesh.js';
 import type { FXKind } from './factories/fx-mesh.js';
 import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.js';
 import { createShadowPool } from './factories/shadow-mesh.js';
+import { createGrenadeMesh } from './factories/grenade-mesh.js';
+import { createEndGateMesh } from './factories/gate-mesh.js';
 
 const EXPLODABLE = new Set(['enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
 const SHADOWED = new Set(['player', 'enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
-const GROUND_TOP_Y = 1; // stage ground segments are y:0 h:1
+const BULLETS = new Set(['bullet-player', 'bullet-enemy']);
+// these origins sit at the hitbox CENTRE (x + w/2, y + h/2); actors sit at bottom-centre (x + w/2, y)
+const CENTRED_Y = new Set(['bullet-player', 'bullet-enemy', 'grenade']);
+
+/**
+ * Highest terrain top under world x (inclusive span) that is at or below the feet.
+ * Returns null over a pit. Reads the entity list only: no allocation per call.
+ */
+function terrainTopBelow(entities: Entity[], x: number, feet: number): number | null {
+  let best: number | null = null;
+  for (const t of entities) {
+    if (t.type !== 'terrain' || !t.alive) continue;
+    if (x < t.x || x > t.x + t.w) continue;
+    const top = t.y + t.h;
+    if (top > feet + 0.01) continue; // terrain above the feet (we are under a platform)
+    if (best === null || top > best) best = top;
+  }
+  return best;
+}
 
 const DEATH_ANIM_MS = 180;
+const HIT_FLASH_MS = 80;
 
 interface MeshEntry {
   mesh: THREE.Object3D;
   prevX: number;
   prevY: number;
+  w: number;
+  h: number;
   entityType: string;
   animate?: AnimateFn;
   parts?: AnimatedParts;
   local: AnimLocal;
+  prevHp?: number;
+  hitFlashMs: number;
 }
 
 interface DyingEntry {
   mesh: THREE.Object3D;
   life: number;
+  total: number;
   vy: number;
   kind: FXKind;
-  x: number;
+  x: number; // FX centre (hitbox centre)
   y: number;
+  parts?: AnimatedParts;
+  die?: DieFn;
+  explodeAtStart: boolean;
+  local: AnimLocal;
 }
 
 function fxKindFor(entityType: string): FXKind {
@@ -42,7 +73,7 @@ function fxKindFor(entityType: string): FXKind {
   return 'default';
 }
 
-// recursively free geometries, materials, and material textures of a removed object
+// recursively free geometries, materials and (unless shared) material textures of a removed object
 function deepDispose(obj: THREE.Object3D): void {
   obj.traverse((child) => {
     if (child instanceof THREE.Mesh) {
@@ -50,7 +81,7 @@ function deepDispose(obj: THREE.Object3D): void {
       const mats = Array.isArray(child.material) ? child.material : [child.material];
       for (const m of mats) {
         const mat = m as THREE.MeshLambertMaterial;
-        mat.map?.dispose();
+        if (!mat.userData.sharedMap) mat.map?.dispose();
         mat.dispose();
       }
     }
@@ -64,7 +95,19 @@ export interface Renderer {
   triggerMuzzleSmoke(x: number, y: number): void;
   shake(intensity: number, durationMs: number): void;
   setStageTheme(theme: StageTheme): void;
+  /** Drop every mesh at once (no death animation). Call when a new stage starts. */
+  resetScene(): void;
   dispose(): void;
+}
+
+/** Hides a bullet mesh (it stays pooled in the scene) or removes and frees any other mesh. */
+function freeLiveMesh(scene: THREE.Scene, bulletPool: { release(m: THREE.Mesh): void }, entry: { mesh: THREE.Object3D; entityType: string }): void {
+  if (BULLETS.has(entry.entityType)) {
+    bulletPool.release(entry.mesh as THREE.Mesh);
+    return;
+  }
+  scene.remove(entry.mesh);
+  deepDispose(entry.mesh);
 }
 
 export function createRenderer(ctx: SceneContext): Renderer {
@@ -78,8 +121,9 @@ export function createRenderer(ctx: SceneContext): Renderer {
   let tMs = 0;
   let shakeIntensity = 0;
   let shakeDuration = 0;
+  let shakeTotalMs = 0;
   let stageTheme: StageTheme = 'jungle';
-  const CAMERA_BASE_Y = 10; // FRUSTUM_HEIGHT / 2
+  const CAMERA_BASE_Y = CAMERA_CENTRE_Y;
 
   function meshForEntity(entity: Entity): THREE.Object3D | null {
     switch (entity.type) {
@@ -88,8 +132,10 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
       case 'boss': return createBossMesh(entity.phase ?? 1);
-      case 'bullet-player':
-      case 'bullet-enemy': return bulletPool.acquire();
+      case 'bullet-player': return bulletPool.acquire('player');
+      case 'bullet-enemy': return bulletPool.acquire('enemy');
+      case 'grenade': return createGrenadeMesh();
+      case 'end-gate': return createEndGateMesh();
       case 'terrain': {
         if (entity.terrainKind === 'ground') {
           return createGroundMesh({ x: entity.x, y: entity.y, width: entity.w, height: entity.h }, stageTheme);
@@ -121,10 +167,14 @@ export function createRenderer(ctx: SceneContext): Renderer {
           mesh,
           prevX: ent.x,
           prevY: ent.y,
+          w: ent.w,
+          h: ent.h,
           entityType: ent.type,
           animate,
           parts,
           local: { walkT: 0 },
+          prevHp: (ent as Entity & { hp?: number }).hp,
+          hitFlashMs: 0,
         });
         if (SHADOWED.has(ent.type)) shadowPool.acquire(ent.id, shadowScaleFor(ent.type));
       }
@@ -133,24 +183,31 @@ export function createRenderer(ctx: SceneContext): Renderer {
         if (!liveIds.has(id)) {
           shadowPool.release(id);
           if (EXPLODABLE.has(entry.entityType)) {
-            // brief death animation — mesh flashes/falls, then shard burst
+            // brief death animation (userData.die or default spin), then shard burst
+            const kind = fxKindFor(entry.entityType);
+            const cx = entry.prevX + entry.w / 2;
+            const cy = entry.prevY + entry.h / 2;
+            const explodeAtStart = entry.mesh.userData.explodeAtStart === true;
+            if (explodeAtStart) fxPool.explode(cx, cy, kind);
+            const total: number = entry.mesh.userData.dieMs ?? DEATH_ANIM_MS;
             dying.push({
               mesh: entry.mesh,
-              life: DEATH_ANIM_MS,
+              life: total,
+              total,
               vy: 3,
-              kind: fxKindFor(entry.entityType),
-              x: entry.prevX,
-              y: entry.prevY,
+              kind,
+              x: cx,
+              y: cy,
+              parts: entry.parts,
+              die: entry.mesh.userData.die as DieFn | undefined,
+              explodeAtStart,
+              local: entry.local,
             });
             meshMap.delete(id);
             continue;
           }
-          scene.remove(entry.mesh);
-          if (entry.entityType === 'bullet-player' || entry.entityType === 'bullet-enemy') {
-            bulletPool.release(entry.mesh as THREE.Mesh);
-          } else {
-            deepDispose(entry.mesh); // terrain (incl. cloned texture), player, gate meshes
-          }
+          // terrain (incl. cloned texture), player, grenade, gate meshes are freed; bullets return to the pool
+          freeLiveMesh(scene, bulletPool, entry);
           meshMap.delete(id);
         }
       }
@@ -158,38 +215,52 @@ export function createRenderer(ctx: SceneContext): Renderer {
 
     renderFrame(entities: Entity[], alpha: number, cameraX: number, dt = 16): void {
       tMs += dt;
+      const player = entities.find(e => e.type === 'player' && e.alive);
 
       for (const ent of entities) {
         if (!ent.alive) continue;
-        if (ent.type === 'terrain' || ent.type === 'end-gate') continue;
+        if (ent.type === 'terrain') continue;
         const entry = meshMap.get(ent.id);
         if (!entry) continue;
 
         const ix = entry.prevX + (ent.x - entry.prevX) * alpha;
         const iy = entry.prevY + (ent.y - entry.prevY) * alpha;
-        entry.mesh.position.x = ix;
-        entry.mesh.position.y = iy;
+        entry.mesh.position.x = ix + ent.w / 2;
+        entry.mesh.position.y = iy + (CENTRED_Y.has(ent.type) ? ent.h / 2 : 0);
         entry.prevX = ent.x;
         entry.prevY = ent.y;
 
         // blob shadow follows entity
         if (SHADOWED.has(ent.type)) {
-          shadowPool.place(ent.id, ix + ent.w / 2, GROUND_TOP_Y, ent.y - GROUND_TOP_Y);
+          const cx = ix + ent.w / 2;
+          const top = terrainTopBelow(entities, cx, iy);
+          if (top === null) shadowPool.hide(ent.id);
+          else shadowPool.place(ent.id, cx, top, iy - top);
         }
 
         // bullet rotation to travel direction
-        if ((ent.type === 'bullet-player' || ent.type === 'bullet-enemy') && (ent.vx !== 0 || ent.vy !== 0)) {
+        if (BULLETS.has(ent.type) && (ent.vx !== 0 || ent.vy !== 0)) {
           entry.mesh.rotation.z = Math.atan2(ent.vy, ent.vx);
         }
+
+        // white hit-flash after an hp drop
+        const hp = (ent as Entity & { hp?: number }).hp;
+        if (hp !== undefined) {
+          if (entry.prevHp !== undefined && hp < entry.prevHp) entry.hitFlashMs = HIT_FLASH_MS;
+          entry.prevHp = hp;
+        }
+
+        // facing: entity hint if set, else toward the player (enemies/boss)
+        const facingRight = ent.facingRight ?? (player ? player.x + player.w / 2 > ent.x + ent.w / 2 : true);
 
         // per-entity animation
         if (entry.animate && entry.parts) {
           entry.local.tMs = tMs;
-          entry.animate(entry.mesh, entry.parts, {
+          const state: AnimState = {
             vx: ent.vx,
             vy: ent.vy,
             grounded: ent.onGround ?? true,
-            facingRight: ent.facingRight ?? true,
+            facingRight,
             muzzleFlash: ent.muzzleFlash ?? 0,
             phase: ent.phase,
             invincible: ent.invincible,
@@ -197,21 +268,34 @@ export function createRenderer(ctx: SceneContext): Renderer {
             aimAngle: ent.aimAngle,
             telegraph: ent.telegraph,
             alert: ent.alert,
-          }, dt, entry.local);
+            hp,
+            hpMax: (ent as Entity & { hpMax?: number }).hpMax,
+            w: ent.w,
+            h: ent.h,
+            hitFlash: entry.hitFlashMs > 0 ? entry.hitFlashMs : undefined,
+          };
+          entry.animate(entry.mesh, entry.parts, state, dt, entry.local);
         }
+        if (entry.hitFlashMs > 0) entry.hitFlashMs = Math.max(0, entry.hitFlashMs - dt);
       }
 
       // advance death animations
       for (let i = dying.length - 1; i >= 0; i--) {
         const d = dying[i];
         d.life -= dt;
-        d.vy -= 14 * (dt / 1000);
-        d.mesh.position.y += d.vy * (dt / 1000);
-        d.mesh.rotation.z += 0.012 * dt;
+        const elapsed = Math.min(d.total, d.total - d.life);
+        if (d.die && d.parts) {
+          // the die function owns position and rotation
+          d.die(d.mesh, d.parts, elapsed, d.local);
+        } else {
+          d.vy -= 14 * (dt / 1000);
+          d.mesh.position.y += d.vy * (dt / 1000);
+          d.mesh.rotation.z += 0.012 * dt;
+        }
         if (d.life <= 0) {
           scene.remove(d.mesh);
           deepDispose(d.mesh);
-          fxPool.explode(d.x, d.y, d.kind);
+          if (!d.explodeAtStart) fxPool.explode(d.x, d.y, d.kind);
           dying.splice(i, 1);
         }
       }
@@ -225,7 +309,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
       // apply camera with optional shake offset
       if (shakeDuration > 0) {
         shakeDuration -= dt;
-        const t = Math.max(0, shakeDuration / shakeIntensity);
+        // 1 at the start of the shake, 0 at its end (fraction of the total duration)
+        const t = Math.max(0, shakeDuration / shakeTotalMs);
         camera.position.x = cameraX + (Math.random() - 0.5) * shakeIntensity * t;
         camera.position.y = CAMERA_BASE_Y + (Math.random() - 0.5) * shakeIntensity * 0.5 * t;
       } else {
@@ -246,6 +331,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
     shake(intensity: number, durationMs: number): void {
       shakeIntensity = intensity;
       shakeDuration = durationMs;
+      shakeTotalMs = durationMs;
     },
 
     setStageTheme(theme: StageTheme): void {
@@ -253,16 +339,38 @@ export function createRenderer(ctx: SceneContext): Renderer {
       background.setTheme(theme);
     },
 
-    dispose(): void {
+    resetScene(): void {
+      for (const [id, entry] of meshMap) {
+        shadowPool.release(id);
+        freeLiveMesh(scene, bulletPool, entry);
+      }
+      meshMap.clear();
       for (const d of dying) {
         scene.remove(d.mesh);
         deepDispose(d.mesh);
       }
       dying.length = 0;
+      fxPool.clear();
+      shakeIntensity = 0;
+      shakeDuration = 0;
+      shakeTotalMs = 0;
+    },
+
+    dispose(): void {
+      for (const [id, entry] of meshMap) {
+        shadowPool.release(id);
+        freeLiveMesh(scene, bulletPool, entry);
+      }
+      meshMap.clear();
+      for (const d of dying) {
+        scene.remove(d.mesh);
+        deepDispose(d.mesh);
+      }
+      dying.length = 0;
+      // the pools remove their own pooled meshes from the scene
       fxPool.dispose();
       bulletPool.dispose();
       shadowPool.dispose();
-      meshMap.clear();
     },
   };
 }

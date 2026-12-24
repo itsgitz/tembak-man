@@ -1,17 +1,40 @@
+import { RENDER_BAND, bandOrder } from './render-bands.js';
 import * as THREE from 'three';
 import type { AnimatedParts, AnimState, AnimLocal, AnimateFn } from './types.js';
+import { bakeSheet, createSprite, type SpriteMesh } from '../pixel/sprite.js';
+import {
+  buildPlayerLegsFrames,
+  buildPlayerTorsoFrames,
+  buildPlayerFlashFrames,
+  FRAME_W,
+  FRAME_H,
+  FLASH_W,
+  FLASH_H,
+  MUZZLE_X,
+  MUZZLE_Y,
+  SHOOT_KICK,
+  RUN_BOB,
+} from './player-frames.js';
 
-const SKIN = 0xd4a96a;
-const UNIFORM = 0x3a6b3e;
-const BOOT = 0x2a1a0e;
-const GUN_COL = 0x222222;
-const HELMET = 0x2a4a2a;
-const FLASH_COL = 0xffff88;
+// Pixel sprite player: three sprites in one group (legs, torso, muzzle flash).
+// Feet sit at the group origin (hitbox bottom-centre). 16 px = 1 world unit.
 
-const BASE_BODY_Y = 0.75;
-const SWING_AMP = 0.5;
-const WALK_RATE = 0.009;
-const BOB_AMP = 0.04;
+const PX = 16;
+/** Run frame time at full speed (PLAYER MOVE_SPEED = 8 units/s), in ms. */
+const RUN_FRAME_MS = 70;
+const FULL_SPEED = 8;
+const IDLE_FRAME_MS = 250;
+const FLASH_FRAME_MS = 27;
+const SHOOT_FRAME_MS = 27;
+
+const legsSheet = () => bakeSheet('player-legs', buildPlayerLegsFrames);
+const torsoSheet = () => bakeSheet('player-torso', buildPlayerTorsoFrames);
+const flashSheet = () => bakeSheet('player-flash', buildPlayerFlashFrames);
+
+// Muzzle origin in world units from the feet (the flash sprite is anchored at its left-centre pixel).
+const FLASH_ANCHOR_X = 4;
+const TIP_X = (MUZZLE_X - FRAME_W / 2) / PX;
+const TIP_Y = (FRAME_H - MUZZLE_Y) / PX;
 
 function animatePlayer(
   root: THREE.Object3D,
@@ -20,126 +43,81 @@ function animatePlayer(
   dt: number,
   local: AnimLocal,
 ): void {
-  // facing flip
   root.scale.x = state.facingRight ? 1 : -1;
+  root.visible = state.invincible ? Math.floor(state.tMs / 100) % 2 === 0 : true;
 
-  // invincibility blink (every 100ms)
-  if (state.invincible) {
-    root.visible = Math.floor(state.tMs / 100) % 2 === 0;
-  } else {
-    root.visible = true;
-  }
+  const legs = parts.legs as SpriteMesh;
+  const torso = parts.torso as SpriteMesh;
+  const flash = parts.flash as SpriteMesh;
 
   const moving = Math.abs(state.vx) > 0.5 && state.grounded;
+  let legAnim: string;
+  let legIdx = 0;
+  let torsoAnim: string;
+  let torsoIdx = 0;
 
   if (!state.grounded) {
-    // jump tuck
     local.walkT = 0;
-    parts.hipL.rotation.z = 0.5;
-    parts.hipR.rotation.z = -0.5;
-    (parts.body as THREE.Mesh).position.y = BASE_BODY_Y;
+    legAnim = state.vy > 0 ? 'jumpUp' : 'fall';
+    torsoAnim = 'jump';
+    torsoIdx = state.vy > 0 ? 0 : 1;
+  } else if (moving) {
+    local.walkT += (dt / RUN_FRAME_MS) * Math.min(1.5, Math.abs(state.vx) / FULL_SPEED);
+    legIdx = Math.floor(local.walkT);
+    legAnim = 'run';
+    torsoAnim = 'run';
+    torsoIdx = legIdx;
   } else {
-    // walk cycle
-    if (moving) local.walkT += dt * WALK_RATE;
-    const swing = moving ? Math.sin(local.walkT) * SWING_AMP : 0;
-    parts.hipL.rotation.z = swing;
-    parts.hipR.rotation.z = -swing;
-    (parts.body as THREE.Mesh).position.y = BASE_BODY_Y + (moving ? Math.abs(Math.sin(local.walkT)) * BOB_AMP : 0);
+    legAnim = 'idle';
+    torsoAnim = 'idle';
+    torsoIdx = Math.floor(state.tMs / IDLE_FRAME_MS);
   }
 
-  // muzzle flash
-  const showFlash = (state.muzzleFlash ?? 0) > 0;
-  parts.muzzle.visible = showFlash;
-  if (showFlash) {
-    const s = 0.8 + (state.tMs % 100) / 200;
-    parts.muzzle.scale.set(s, s, s);
+  const shooting = state.muzzleFlash > 0;
+  let kick = 0;
+  if (shooting) {
+    // muzzleFlash counts down from 80 ms: frame 0 at the kick, then recover
+    const left = state.muzzleFlash;
+    torsoIdx = left > 53 ? 0 : left > 27 ? 1 : 2;
+    torsoAnim = 'shoot';
+    kick = SHOOT_KICK[torsoIdx];
+    flash.visible = true;
+    flash.setFrame('flash', Math.floor(state.tMs / FLASH_FRAME_MS));
+    flash.position.x = TIP_X + kick / PX;
+  } else {
+    flash.visible = false;
   }
+
+  // shoot frames have no baked bob: shift torso and flash by the run bob so they track the legs
+  const runBob = shooting && moving ? RUN_BOB[legIdx] / PX : 0;
+  torso.position.y = runBob;
+  flash.position.y = TIP_Y + runBob;
+
+  legs.setFrame(legAnim, legIdx);
+  torso.setFrame(torsoAnim, torsoIdx);
 }
 
 export function createPlayerMesh(): THREE.Group {
   const group = new THREE.Group();
 
-  // head
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.75, 0.7, 0.75),
-    new THREE.MeshLambertMaterial({ color: SKIN }),
-  );
-  head.position.set(0.1, 1.55, 0);
+  const legs = createSprite(legsSheet(), { anchorX: 0.5, anchorY: 1, z: 0 });
+  const torso = createSprite(torsoSheet(), { anchorX: 0.5, anchorY: 1, z: 0.1 });
+  const flash = createSprite(flashSheet(), { anchorX: FLASH_ANCHOR_X / FLASH_W, anchorY: 0.5, z: 0.2 });
+  flash.position.set(TIP_X, TIP_Y, 0.2);
+  flash.visible = false;
+  legs.renderOrder = bandOrder(RENDER_BAND.player, 1);
+  torso.renderOrder = bandOrder(RENDER_BAND.player, 2);
+  flash.renderOrder = bandOrder(RENDER_BAND.player, 3);
 
-  // helmet
-  const helmet = new THREE.Mesh(
-    new THREE.BoxGeometry(0.82, 0.35, 0.82),
-    new THREE.MeshLambertMaterial({ color: HELMET }),
-  );
-  helmet.position.set(0.1, 1.88, 0);
 
-  // torso
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.9, 0.85, 0.7),
-    new THREE.MeshLambertMaterial({ color: UNIFORM }),
-  );
-  body.position.set(0, BASE_BODY_Y, 0);
-
-  // legs via hip pivots (origin at hip joint, mesh hangs below)
-  const hipL = new THREE.Group();
-  hipL.position.set(-0.22, 0.38, 0);
-  const legL = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.55, 0.35),
-    new THREE.MeshLambertMaterial({ color: UNIFORM }),
-  );
-  legL.position.set(0, -0.28, 0);
-  const bootL = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.2, 0.4),
-    new THREE.MeshLambertMaterial({ color: BOOT }),
-  );
-  bootL.position.set(0, -0.55, 0);
-  hipL.add(legL, bootL);
-
-  const hipR = new THREE.Group();
-  hipR.position.set(0.22, 0.38, 0);
-  const legR = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.55, 0.35),
-    new THREE.MeshLambertMaterial({ color: UNIFORM }),
-  );
-  legR.position.set(0, -0.28, 0);
-  const bootR = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.2, 0.4),
-    new THREE.MeshLambertMaterial({ color: BOOT }),
-  );
-  bootR.position.set(0, -0.55, 0);
-  hipR.add(legR, bootR);
-
-  // gun arm (shoulder pivot)
-  const shoulder = new THREE.Group();
-  shoulder.position.set(0.45, 0.9, 0);
-  const arm = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.5, 0.28),
-    new THREE.MeshLambertMaterial({ color: SKIN }),
-  );
-  arm.position.set(0, -0.15, 0);
-  const gun = new THREE.Mesh(
-    new THREE.BoxGeometry(1.0, 0.18, 0.18),
-    new THREE.MeshLambertMaterial({ color: GUN_COL }),
-  );
-  gun.position.set(0.5, 0.1, 0);
-
-  // muzzle flash (billboard quad at barrel tip)
-  const muzzle = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.4, 0.4),
-    new THREE.MeshBasicMaterial({ color: FLASH_COL, transparent: true, opacity: 0.9, depthWrite: false }),
-  );
-  muzzle.position.set(1.1, 0.1, 0.1);
-  muzzle.visible = false;
-
-  shoulder.add(arm, gun, muzzle);
-
-  group.add(head, helmet, body, hipL, hipR, shoulder);
+  group.add(legs, torso, flash);
   group.position.z = 15;
 
-  const parts: AnimatedParts = { head, helmet, body, hipL, hipR, shoulder, muzzle };
+  const parts: AnimatedParts = { legs, torso, flash };
   const animate: AnimateFn = animatePlayer;
   group.userData.parts = parts;
   group.userData.animate = animate;
 
   return group;
 }
+

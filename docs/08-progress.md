@@ -147,7 +147,18 @@ bun test           # run game-core unit tests
 | Muzzle smoke puffs + bullet tracer trails | ✅ |
 | Render-layer leak fixes — deepDispose on mesh removal, terrain texture cleanup, drained dying queue | ✅ |
 
-**Total game-core tests: 133 pass / 0 fail**
+**Total game-core tests at Milestone 3: 133 pass / 0 fail (now 263, see Phase 9; +5 render-band tests in the render-order fix)**
+
+### Phase 9 — Milestone 4: Pixel-art pipeline ✅
+
+- Sprites are built as pixel buffers in code and baked to atlases (`render/pixel/`). Frame builders are pure (`*-frames.ts`). Three wrappers are `*-mesh.ts`. See `CLAUDE.md` › Pixel-art pipeline.
+- `PX_PER_UNIT` moved to `pixel/pix.ts` (re-exported from `sprite.ts`), so the title art no longer pulls three.
+- Fixed: camera shake used remaining ms as its scale (offsets of ±75 units blanked whole frames during explosions, boss phases and pit deaths). Now normalised by total duration.
+- Fixed: subtitle overlapped the baked "PWA" line on the title (moved to 38%).
+- Fixed: key hints hidden on coarse pointers (touch). Their CSS was overridden by the later `display: flex` rule, so the rule now sits after it.
+- Verified in headless Chromium (software GL) at 1280x720, 390x844 and 844x390: title, stage start, running, jump, shoot (muzzle flash at barrel tip), soldier alert/firing/dying, platform, turret from both sides, drone, grenade flight and blast, boss phase 1, game over.
+- Memory: each page load creates 102 GL objects, once. After 8 grenades the count is stable (353 across two idle windows). No per-frame creation was seen.
+- Not verified: stage clear, stage 2 start and stage 2 pit (the boss did not die in the scripted run), boss phase 3 and boss dying (same cause), shadow under the feet (too faint to confirm in crops).
 
 ## Known Gaps / Next Steps
 

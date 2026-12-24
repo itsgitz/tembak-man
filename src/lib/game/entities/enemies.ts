@@ -3,6 +3,8 @@ import type { Entity, World } from '../types.js';
 let nextId = 100;
 
 export const TELEGRAPH_MS = 400;
+/** Render hint only: ms of muzzle flash after a shot. No gameplay effect. */
+export const FLASH_MS = 120;
 
 interface SoldierEntity extends Entity {
   type: 'enemy-soldier';
@@ -48,6 +50,7 @@ export function createSoldier(x: number, y: number, patrolRange = 5): SoldierEnt
     update(dt: number, world: World): void {
       // patrol movement
       this.x += this.vx * (dt / 1000);
+      if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
       if (Math.abs(this.x - this.patrolOrigin) >= this.patrolRange) {
         this.patrolDir *= -1;
         this.vx = 2 * this.patrolDir;
@@ -63,6 +66,7 @@ export function createSoldier(x: number, y: number, patrolRange = 5): SoldierEnt
         if (this.shootTimer <= 0) {
           this.shootTimer = 2000;
           if (player) {
+            this.muzzleFlash = FLASH_MS;
             const dir = player.x > this.x ? 1 : -1;
             world.spawn({ type: 'bullet-enemy', x: this.x + 0.4, y: this.y + 1, vx: dir * 12, vy: 0, w: 0.4, h: 0.15 });
           }
@@ -99,11 +103,13 @@ export function createTurret(x: number, y: number): TurretEntity {
 
       this.shootTimer -= dt;
       this.telegraph = this.shootTimer > 0 && this.shootTimer <= TELEGRAPH_MS;
+      if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
 
       if (this.shootTimer <= 0) {
         this.shootTimer = 1500;
         this.telegraph = false;
         if (player) {
+          this.muzzleFlash = FLASH_MS;
           const dx = player.x - this.x;
           const dy = player.y - this.y;
           const len = Math.hypot(dx, dy) || 1;
@@ -136,10 +142,12 @@ export function createDrone(x: number, y: number, altitude = 6): DroneEntity {
 
       this.shootTimer -= dt;
       this.telegraph = this.shootTimer > 0 && this.shootTimer <= TELEGRAPH_MS;
+      if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
 
       if (this.shootTimer <= 0) {
         this.shootTimer = 1800;
         this.telegraph = false;
+        this.muzzleFlash = FLASH_MS;
         world.spawn({ type: 'bullet-enemy', x: this.x + 0.6, y: this.y - 0.4, vx: 0, vy: -8, w: 0.3, h: 0.3 });
       }
     },

@@ -16,6 +16,16 @@ export interface AnimState {
   aimAngle?: number;
   telegraph?: boolean;
   alert?: boolean;
+  /** Current hit points (actors with hp only). */
+  hp?: number;
+  /** Maximum hit points (actors with hp only). */
+  hpMax?: number;
+  /** Hitbox width in world units. The group origin is at hitbox bottom-centre. */
+  w: number;
+  /** Hitbox height in world units. */
+  h: number;
+  /** Milliseconds of white hit-flash left (starts at 80 after an hp drop). Absent when not flashing. */
+  hitFlash?: number;
 }
 
 export interface AnimLocal {
@@ -23,6 +33,25 @@ export interface AnimLocal {
   [key: string]: number;
 }
 
+/**
+ * Optional death hook, set on group.userData.die (needs group.userData.parts too).
+ * Called every frame while the mesh is dying instead of the default spin.
+ * tMs = ms elapsed since death began.
+ */
+export type DieFn = (
+  root: THREE.Object3D,
+  parts: AnimatedParts,
+  tMs: number,
+  local: AnimLocal,
+) => void;
+
+/**
+ * Optional group.userData keys read by the renderer:
+ * - parts, animate: per-frame animation (see AnimateFn)
+ * - die: DieFn; used with parts when present
+ * - dieMs: death animation length in ms (default 180)
+ * - explodeAtStart: fire the FX burst at death start instead of at the end
+ */
 export type AnimateFn = (
   root: THREE.Object3D,
   parts: AnimatedParts,

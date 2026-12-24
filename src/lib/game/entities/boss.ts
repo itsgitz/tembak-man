@@ -2,6 +2,7 @@ import type { Entity, World } from '../types.js';
 import { createBossAI } from '../systems/boss-ai.js';
 
 const TELEGRAPH_MS = 400;
+const MUZZLE_FLASH_MS = 80;
 
 let nextId = 500;
 
@@ -11,6 +12,8 @@ export interface BossEntity extends Entity {
   hpMax: number;
   shootTimer: number;
   phase: number;
+  /** Render hint only: ms of muzzle flash left after a shot. */
+  muzzleFlash?: number;
 }
 
 export function createBoss(x: number, y: number, hp: number, onStageClear: () => void): BossEntity {
@@ -29,9 +32,11 @@ export function createBoss(x: number, y: number, hp: number, onStageClear: () =>
     shootTimer: ai.cadence,
     phase: 1,
     telegraph: false,
+    muzzleFlash: 0,
 
     update(dt: number, world: World): void {
       ai.update(this.hp);
+      if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
       this.phase = ai.phase;
 
       // chase player
@@ -49,6 +54,7 @@ export function createBoss(x: number, y: number, hp: number, onStageClear: () =>
       if (this.shootTimer <= 0) {
         this.shootTimer = ai.cadence;
         this.telegraph = false;
+        this.muzzleFlash = MUZZLE_FLASH_MS;
         this._firePattern(ai.pattern, world);
       }
     },

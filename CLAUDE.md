@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run game-core unit tests (133 tests, all pass)
+- `bun test` — run game-core unit tests (263 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -17,13 +17,13 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 - **UI:** Svelte 5 (runes), SvelteKit, `@sveltejs/adapter-static` (swap to `adapter-vercel` for Vercel deploy)
 - **Game core:** plain TypeScript — no Svelte/Three.js imports (keeps it `bun test`-able)
-- **Renderer:** Three.js, orthographic camera, procedural geometry
+- **Renderer:** Three.js, orthographic camera, pixel-art sprites (procedural pixel buffers baked to atlases, see Milestone 4)
 - **PWA:** `@vite-pwa/sveltekit` (Workbox precache)
 - **Deploy:** Vercel (https://metal-slug-pwa.vercel.app/)
 
-## Project State (as of Milestone 3)
+## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 133 game-core tests pass.
+All core gameplay implemented and working. 263 tests pass (bun test).
 
 ### What exists
 
@@ -51,7 +51,7 @@ All core gameplay implemented and working. 133 game-core tests pass.
 - `audio/music.ts` — `createMusicPlayer(ctx, musicGain)` — chiptune lookahead sequencer (25ms interval, 0.1s schedule-ahead, catch-up clamp for backgrounded tabs); 16-step patterns per theme × intensity; `tick()` exposed for tests
 
 **Render layer (`src/lib/game/render/`)**
-- `scene.ts` — `SceneContext`: WebGLRenderer + OrthographicCamera (frustum height 20) + lights; `getHalfWidth()` exposes real half-width (halfH × aspect, updates on resize) — game core needs it via `GameInstance.setHalfView`
+- `scene.ts` — `SceneContext`: WebGLRenderer + OrthographicCamera (frustum height 15 units, bottom at y=-2, centre `CAMERA_CENTRE_Y = 5.5`) + lights; `getHalfWidth()` exposes real half-width (halfH × aspect, updates on resize) — game core needs it via `GameInstance.setHalfView`
 - `renderer.ts` — `MeshEntry` animate/parts/local; `shake(intensity, ms)` (transient camera offset, never written back); `setStageTheme(theme)` (terrain textures + background foreground); dying queue: EXPLODABLE entities get 180ms fall/spin death anim then `fxPool.explode(kind)` (page no longer triggers FX on `enemy-death` — renderer owns it); blob shadows acquired/placed per SHADOWED entity; `deepDispose` frees geometry+material+texture on mesh removal; `triggerMuzzleSmoke(x, y)`
 - `factories/types.ts` — `AnimState` includes `aimAngle?`, `telegraph?`, `alert?`
 - `factories/player-mesh.ts` — hip/shoulder pivots, walk cycle (`local.walkT`), facing flip, jump tuck, invincibility blink, muzzle flash quad
@@ -80,7 +80,7 @@ All core gameplay implemented and working. 133 game-core tests pass.
 
 - Game core (`src/lib/game/`) must never import from `svelte` or `three` — except `state.svelte.ts` (thin bridge) and `audio/sfx.ts` (presentation layer, WebAudio OK)
 - Never mutate `$state` per frame inside the game loop — push to runes store on value change only
-- All game assets are procedural Three.js primitives — no external sprites, GLTF, or copyrighted assets
+- All game assets are procedural (pixel buffers built in code) — no external sprites, GLTF, or copyrighted assets
 - No audio files — all SFX synthesized via WebAudio oscillators/noise buffers
 
 ## Testing
@@ -106,6 +106,18 @@ function makeWorld(entities: Entity[]): World {
   };
 }
 ```
+
+## Pixel-art pipeline (Milestone 4)
+
+- `render/pixel/pix.ts` — pure pixel buffer (`Pix`), `PX_PER_UNIT = 16`, shading ramps, no three. `sprite.ts` re-exports `PX_PER_UNIT`.
+- `render/pixel/sprite.ts` — `bakeSheet(key, build)` packs anim frames into one cached atlas; `createSprite(sheet, opts)` makes a plane (own geometry + material, shared texture); `setFrame(anim, i)` edits UVs in place.
+- `render/factories/*-frames.ts` — pure frame builders (no three, no DOM). They return `Record<anim, Pix[]>`. Unit-tested where useful (`boss-frames.test.ts`, `sprite-frames.test.ts`).
+- `render/factories/*-mesh.ts` — thin three wrappers over the frame builders (player, soldier, turret, drone, boss, grenade, fx, gate).
+- `scripts/sprite-sheet.ts` — contact sheet for a builder export. Usage: `bun scripts/sprite-sheet.ts <module path> <builder export name> <out.png> [scale=6]`.
+- Death: a mesh factory sets `group.userData.die` (hook), `dieMs` (duration) and optionally `explodeAtStart`. The renderer plays the death, then fires the FX (unless `explodeAtStart`, which fires on death start).
+- Hitboxes: entity `x` is the left edge and `y` the bottom of the hitbox. The mesh anchors bottom-centre to that origin.
+- Boss spawn: `bossSpawnY: 1` (the ground top is y=1). Camera: see `scene.ts` above.
+- Shake: `renderer.shake(intensity, ms)` decays linearly over its full duration. Fixed in Milestone 4 (it had used remaining ms as the scale, which threw the camera far off-screen).
 
 ## Animation Architecture
 

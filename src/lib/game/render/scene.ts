@@ -12,7 +12,10 @@ export interface SceneContext {
   dispose(): void;
 }
 
-const FRUSTUM_HEIGHT = 20;
+/** Visible world height in units. Bottom edge sits at y = -2, top at y = 13. */
+export const FRUSTUM_HEIGHT = 15;
+/** Camera centre y so that the visible bottom is y = -2. */
+export const CAMERA_CENTRE_Y = 5.5;
 
 export function createScene(container: HTMLElement): SceneContext {
   const width = container.clientWidth;
@@ -25,13 +28,14 @@ export function createScene(container: HTMLElement): SceneContext {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  // no flat background — sky is a geometry mesh
-  scene.background = new THREE.Color(0x0b1428);
+  // clear colour matches the sky horizon; the sky plane covers the frustum, and setTheme
+  // swaps this per stage theme
+  scene.background = new THREE.Color(0x9ad8c8);
 
   const halfH = FRUSTUM_HEIGHT / 2;
   let currentHalfW = halfH * aspect;
   const camera = new THREE.OrthographicCamera(-currentHalfW, currentHalfW, halfH, -halfH, 0.1, 100);
-  camera.position.set(0, halfH, 50);
+  camera.position.set(0, CAMERA_CENTRE_Y, 50);
 
   // lighting: cool ambient + warm key + hemisphere fill
   const ambient = new THREE.AmbientLight(0x6677aa, 0.45);

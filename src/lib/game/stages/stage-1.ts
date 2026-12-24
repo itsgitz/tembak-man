@@ -26,7 +26,7 @@ export const stage1: StageConfig = {
     { x: 140, type: 'enemy-drone',   count: 2, formation: 'staggered', altitude: 6 },
     { x: 155, type: 'enemy-soldier', count: 1, formation: 'line' },
   ],
-  bossTrigger: { x: 165, lockCamera: true, bossSpawnX: 175, bossSpawnY: 0 },
+  bossTrigger: { x: 165, lockCamera: true, bossSpawnX: 175, bossSpawnY: 1 },
   endGate: { x: 195, type: 'boss-cleared' },
   bossHp: 300,
 };

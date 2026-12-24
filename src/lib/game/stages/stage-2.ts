@@ -32,7 +32,7 @@ export const stage2: StageConfig = {
     { x: 175, type: 'enemy-soldier', count: 1, formation: 'line' },
     { x: 200, type: 'enemy-soldier', count: 2, formation: 'spread' },
   ],
-  bossTrigger: { x: 210, lockCamera: true, bossSpawnX: 220, bossSpawnY: 0 },
+  bossTrigger: { x: 210, lockCamera: true, bossSpawnX: 220, bossSpawnY: 1 },
   endGate: { x: 245, type: 'boss-cleared' },
   bossHp: 500,
 };

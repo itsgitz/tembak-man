@@ -21,6 +21,8 @@ import { stage2 } from './stages/stage-2.js';
 
 const STAGES: StageConfig[] = [stage1, stage2];
 let entityIdCounter = 10000;
+// stage clear shows for the boss death (1.4 s) plus about 1.8 s of text before the next stage starts
+export const STAGE_CLEAR_MS = 3200;
 
 export interface GameInstance {
   start(): void;
@@ -217,7 +219,7 @@ export function createGame(
     if (stageIndex < STAGES.length - 1) {
       loop.transition('stage-clear');
       setScreen('stage-clear');
-      setTimeout(() => initStage(stageIndex + 1), 3000);
+      setTimeout(() => initStage(stageIndex + 1), STAGE_CLEAR_MS);
     } else {
       loop.transition('victory');
       setScreen('victory');
@@ -229,6 +231,8 @@ export function createGame(
     const elapsed = lastTime ? timestamp - lastTime : 0;
     lastTime = timestamp;
     loop.tick(elapsed, world);
+    // presentation only: the simulation stays paused off the playing screen, but death animations keep drawing
+    if (loop.getScreen() !== 'playing') onRender(entities, 1, cameraX);
     rafId = requestAnimationFrame(gameLoop);
   }
 

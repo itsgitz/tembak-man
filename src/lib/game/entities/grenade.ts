@@ -6,6 +6,8 @@ let nextId = 2000;
 const GRAVITY = 20;
 const FUSE = 2000; // ms
 const SPLASH_RADIUS = 3;
+/** Top surface of flat ground (ground segments use y=0, height=1). */
+export const GROUND_TOP = 1;
 
 export interface GrenadeEntity extends Entity {
   type: 'grenade';
@@ -31,8 +33,8 @@ export function createGrenade(x: number, y: number, vx: number, vy: number): Gre
       this.x += this.vx * (dt / 1000);
       this.y += this.vy * (dt / 1000);
 
-      // bounce off ground
-      if (this.y <= 0) { this.y = 0; this.vy = Math.abs(this.vy) * 0.4; this.vx *= 0.8; }
+      // bounce off the ground top (y = GROUND_TOP), never below it
+      if (this.y <= GROUND_TOP) { this.y = GROUND_TOP; this.vy = Math.abs(this.vy) * 0.4; this.vx *= 0.8; }
 
       if (this.fuse <= 0 && !this.exploded) {
         this.exploded = true;

@@ -2,7 +2,7 @@ import { test, expect, describe } from 'bun:test';
 import { createPlayer, damagePlayer, PLAYER_MOVE_SPEED, PLAYER_JUMP_FORCE } from './player.js';
 import { createSoldier, createTurret, createDrone, TELEGRAPH_MS } from './enemies.js';
 import { createBullet } from './bullet.js';
-import { createGrenade, GRENADE_SPLASH_RADIUS } from './grenade.js';
+import { createGrenade, GRENADE_SPLASH_RADIUS, GROUND_TOP } from './grenade.js';
 import { createActionMap } from '../systems/input.js';
 import type { World } from '../types.js';
 
@@ -123,7 +123,24 @@ describe('grenade', () => {
     g.vy = -10;
     const world = makeWorld([g]);
     g.update(16, world);
-    expect(g.y).toBeGreaterThanOrEqual(0);
+    expect(g.y).toBeGreaterThanOrEqual(GROUND_TOP);
+  });
+
+  test('never sinks below the ground top (y = 1)', () => {
+    const g = createGrenade(0, 5, 0, 0);
+    const world = makeWorld([g]);
+    for (let i = 0; i < 300; i++) {
+      g.update(16, world);
+      expect(g.y).toBeGreaterThanOrEqual(GROUND_TOP);
+    }
+  });
+
+  test('comes to rest on the ground top, not at y = 0', () => {
+    const g = createGrenade(0, 4, 0, 0);
+    const world = makeWorld([g]);
+    for (let i = 0; i < 120; i++) g.update(16, world); // ~2 s, fuse not yet spent
+    expect(g.alive).toBe(true);
+    expect(g.y).toBeCloseTo(GROUND_TOP, 1);
   });
 
   test('explodes after fuse and kills nearby enemies', () => {
