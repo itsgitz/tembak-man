@@ -87,3 +87,19 @@ describe('spawn trigger (right-edge lookahead)', () => {
     expect(fired).toEqual([60, 90, 120]);
   });
 });
+
+describe('spawn manager halfView getter', () => {
+  test('reads the current halfView each update (rotation or resize)', () => {
+    let hv = 10;
+    const fired: number[] = [];
+    const mgr = createSpawnManager(
+      [{ x: 30, type: 'enemy-soldier', count: 1, formation: 'line' }],
+      { onSpawn: (e) => fired.push(e.x), halfView: () => hv },
+    );
+    mgr.update(0); // right edge 10: x 30 not yet due
+    expect(fired).toHaveLength(0);
+    hv = 35; // view widened (rotation)
+    mgr.update(0); // right edge 35: now due
+    expect(fired).toEqual([30]);
+  });
+});

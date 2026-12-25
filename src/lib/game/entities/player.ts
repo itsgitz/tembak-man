@@ -17,6 +17,8 @@ const BULLET_H = 0.15;
 const BULLET_UP_W = 0.2;
 const BULLET_UP_H = 0.5;
 export const PIT_DEATH_Y = -5;
+/** Grenades per life. Refilled at stage start, on respawn, and after a hit that costs a life. */
+export const MAX_GRENADES = 10;
 
 let nextId = 1;
 
@@ -30,6 +32,7 @@ export interface PlayerEntity extends Entity {
   grenadeCooldown: number;
   facingRight: boolean;
   aimUp: boolean;
+  grenades: number;
 }
 
 export function createPlayer(x: number, y: number): PlayerEntity {
@@ -49,6 +52,7 @@ export function createPlayer(x: number, y: number): PlayerEntity {
     grenadeCooldown: 0,
     facingRight: true,
     aimUp: false,
+    grenades: MAX_GRENADES,
 
     update(dt: number, world: World): void {
       const { actions } = world;
@@ -106,7 +110,8 @@ export function createPlayer(x: number, y: number): PlayerEntity {
       }
 
       // grenade
-      if (actions.grenade && this.grenadeCooldown <= 0) {
+      if (actions.grenade && this.grenadeCooldown <= 0 && this.grenades > 0) {
+        this.grenades -= 1;
         this.grenadeCooldown = GRENADE_COOLDOWN;
         world.spawn({ type: 'grenade', x: this.x + 0.5, y: this.y + 1, vx: this.facingRight ? 8 : -8, vy: 6, w: 0.4, h: 0.4 });
         world.emit({ type: 'grenade-throw', x: this.x + 0.5, y: this.y + 1 });

@@ -82,9 +82,9 @@ src/lib/game/
 - Jump edge: `actions.jump = true` for exactly 1 tick after keydown; `false` next tick after consumed
 - Grenade edge: same edge semantics as jump
 - Shoot held: `actions.shoot` remains `true` across multiple ticks while key held
-- Touch adapter: `touchstart` on jump button → `actions.jump = true` (edge); `touchstart` on AIM button → `actions.up = true` (held, released on `touchend`)
+- Touch adapter: press on jump button → `actions.jump = true` (edge, not cleared by release); press on AIM button → `actions.up = true` (held, cleared when its last pointer lifts)
 - Aim up: `up` held (ArrowUp / W), not an edge; Space jumps; vertical shots spawn at the muzzle; drones at altitude 6 and 8 are killed by a stationary player shooting up (`entities/aim-up.test.ts`)
-- Touch adapter: `touchend` on left button → `actions.left = false`
+- Touch adapter: last pointer lifts from the left button → `actions.left = false`; a slide from LEFT to RIGHT moves the press
 - Keyboard and touch can both write to same ActionMap without collision
 
 ### `systems/scoring.ts`

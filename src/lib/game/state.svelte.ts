@@ -8,6 +8,7 @@ export interface GameState {
   stageIndex: number;
   bossHp: number;
   bossHpMax: number;
+  grenades: number;
 }
 
 export const gameState = $state<GameState>({
@@ -18,6 +19,7 @@ export const gameState = $state<GameState>({
   stageIndex: 0,
   bossHp: 0,
   bossHpMax: 0,
+  grenades: 10,
 });
 
 export function setScreen(s: Screen): void {
@@ -32,6 +34,10 @@ export function addScore(points: number): void {
 
 export function setLives(n: number): void {
   if (gameState.lives !== n) gameState.lives = n;
+}
+
+export function setGrenades(n: number): void {
+  if (gameState.grenades !== n) gameState.grenades = n;
 }
 
 export function setBossHp(hp: number, max?: number): void {

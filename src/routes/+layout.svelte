@@ -48,8 +48,10 @@
 
   .update-banner {
     position: fixed;
-    bottom: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
     right: 16px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
     background: #1a1a2e;
     color: #f0e040;
     border: 1px solid #f0e040;
@@ -60,6 +62,7 @@
     z-index: 9999;
     font-family: 'Courier New', monospace;
     font-size: 0.85rem;
+    flex-wrap: wrap;
   }
 
   .update-banner button {

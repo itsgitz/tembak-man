@@ -131,17 +131,29 @@ While `up` is held, the player fires straight up instead of forward.
 - Bullet: `vx 0`, `vy 20`, hitbox 0.2 × 0.5, centred on the raised muzzle (`AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y` in `entities/player.ts`, 0.75 right and 2.25 up from the feet).
 - Works standing, running, jumping, facing either way.
 - `bullet.ts` culls any bullet above `VIEW_TOP` (13).
+- `systems/view-cull.ts` kills player bullets more than `halfView + 2` from the camera centre, and enemy bullets more than `halfView + 16` (enemies fire from off screen).
+
+### Grenade ammo
+
+- Each life starts with `MAX_GRENADES` (10) grenades. A throw uses one. At 0 the throw does nothing: no event, no cooldown.
+- Refill to 10 at stage start, on pit respawn, and after a hit that costs a life.
+- `gameState.grenades` mirrors the player value each update, for the HUD.
 
 Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, sets flag on `keydown` and expects game core to consume (reset) it after one tick.
 
 ### Touch Adapter
 
-On-screen buttons rendered as Svelte DOM elements overlaid on the canvas. Each button fires `touchstart`/`touchend` events that write to the same `ActionMap`. Button layout:
+On-screen buttons are Svelte DOM elements over the canvas, shown only on coarse pointers. One pointer listener on the touch layer tracks every finger by `pointerId`, and finds the button under each finger with `elementFromPoint`. A finger can slide between LEFT, RIGHT and AIM. Pressing a button sets its `ActionMap` flag, and a per-action hold count keeps it set while any finger still holds it.
+
+Layout, landscape (the phone is rotated by CSS in touch portrait, so this layout always applies):
 
 ```
-[←] [→]     [JUMP] [SHOOT] [GRENADE]   (landscape)
-left side    right side
+ bottom-left (left thumb)           bottom-right (right thumb)
+ [AIM]                              [GRENADE] [JUMP] [SHOOT]
+ [◄] [►]                                       (SHOOT is largest, in the corner)
 ```
+
+Release rules: `left`, `right`, `up` and `shoot` clear when their last finger lifts. `jump` and `grenade` are one-shot edges, so a release never clears them: the sim clears them after it reads them. A tap that starts and ends between two ticks still throws or jumps. The grenade button shows the ammo count and looks disabled at 0; a press at 0 does nothing.
 
 Touch adapter writes the same `ActionMap` as keyboard — game core is unaware of the input source.
 
@@ -174,7 +186,7 @@ if (newPhase !== currentPhase) enterPhase(newPhase)
 
 Boss death (hp ≤ 0) → triggers stage-clear (or victory for stage 2) via `World`.
 
-**Boss camera lock:** when boss spawns, camera stops horizontal scrolling and the arena is bounded. Player cannot scroll past the boss spawn point. This is set as a flag in the stage config's `bossTrigger`.
+**Boss arena:** on boss trigger the arena is `[min(bossSpawnX − 17, player.x), bossSpawnX + 17]`. The camera follows the player inside the arena. If the arena is narrower than the view, the camera centres. The player and the boss cannot leave the arena; the boss stops its velocity at the edge. The boss enters from just off screen, never in view. Outside the fight the player stays in `[cameraMinX, cameraMaxX − w]`.
 
 ## Score & Lives
 

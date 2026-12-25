@@ -4,6 +4,7 @@
   import { createScene } from '$lib/game/render/scene.js';
   import { createRenderer } from '$lib/game/render/renderer.js';
   import { createGame } from '$lib/game/game.js';
+  import { prewarmTasks, prewarmStartCount } from '$lib/game/render/prewarm.js';
   import { createAudioEngine } from '$lib/game/audio/sfx.js';
   import type { GameInstance } from '$lib/game/game.js';
   import type { SceneContext } from '$lib/game/render/scene.js';
@@ -11,9 +12,15 @@
   import type { AudioEngine } from '$lib/game/audio/sfx.js';
   import type { Entity } from '$lib/game/types.js';
   import { getTitleArt, ART_W, ART_H } from '$lib/ui/title-art.js';
-  import { helmetIcon, speakerIcon } from '$lib/ui/icons.js';
+  import {
+    heroFaceIcon, grenadeIcon, speakerIcon, arrowLeftIcon, arrowRightIcon,
+    jumpIcon, bulletIcon, gunUpIcon,
+  } from '$lib/ui/icons.js';
   import PixelText from '$lib/ui/PixelText.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
+
+  type Action = 'left' | 'right' | 'up' | 'jump' | 'shoot' | 'grenade';
+  const ACTIONS: Action[] = ['left', 'right', 'up', 'jump', 'shoot', 'grenade'];
 
   let container: HTMLDivElement;
   let artCanvas: HTMLCanvasElement | undefined = $state();
@@ -25,9 +32,19 @@
   let unsubBus: (() => void) | null = null;
   let muted = $state(false);
   let flashOpacity = $state(0);
+  // touch icon zoom: 4 on roots 370 px high and taller (buttons 64 px and up), else 3
+  let iconScale = $state(3);
+  // coarse pointer (touch phone or tablet): the title is tappable and the touch buttons show
+  let touchMode = $state(false);
 
   const STAGE_THEMES = ['jungle', 'industrial'] as const;
   const SEGMENTS = 20;
+
+  // touch holds end when the HUD leaves the screen (stage clear, game over): the controls unmount before
+  // their fingers lift, so the release never arrives and a stale hold count would block the next press
+  $effect(() => {
+    if (gameState.screen !== 'playing') resetTouch();
+  });
 
   // music + stage theme follow screen state; a new stage starts with no meshes left from the last one
   $effect(() => {
@@ -61,16 +78,137 @@
     groundFill = rgbAt(ART_H - 1);
   });
 
+  // ---- prewarm: one task per idle slot while the menu shows; START runs only the stage-1 essentials ----
+  let prewarmNext = 0;
+  let cancelIdle: (() => void) | null = null;
+
+  function prewarmOne(): void {
+    if (prewarmNext >= prewarmTasks.length) return;
+    const run = () => {
+      cancelIdle = null;
+      const task = prewarmTasks[prewarmNext++];
+      try { task(); } catch (err) { console.warn('prewarm task failed', err); }
+      prewarmOne();
+    };
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(run);
+      cancelIdle = () => window.cancelIdleCallback(id);
+    } else {
+      const id = globalThis.setTimeout(run, 50);
+      cancelIdle = () => globalThis.clearTimeout(id);
+    }
+  }
+
+  // START runs only the first-frame tasks. Every other task keeps running one per idle slot.
+  function flushPrewarm(): void {
+    while (prewarmNext < prewarmStartCount) {
+      const task = prewarmTasks[prewarmNext++];
+      try { task(); } catch (err) { console.warn('prewarm task failed', err); }
+    }
+  }
+
+  // ---- fullscreen + landscape lock: best effort on touch, never blocks the game start ----
+  function requestLandscape(): void {
+    const lock = () => {
+      try {
+        const orientation = screen.orientation as unknown as { lock?: (o: string) => Promise<void> } | undefined;
+        orientation?.lock?.('landscape')?.catch?.(() => {});
+      } catch { /* unsupported (iPhone Safari) */ }
+    };
+    try {
+      const pending = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+      if (pending && typeof pending.then === 'function') pending.then(lock, lock);
+      else lock();
+    } catch {
+      lock();
+    }
+  }
+
+  // ---- touch input: one owner per pointer, one hold count per action ----
+  const activePointers = new Set<number>();
+  const owners = new Map<number, Action>();
+  const holdCount: Record<Action, number> = { left: 0, right: 0, up: 0, jump: 0, shoot: 0, grenade: 0 };
+  let pressed = $state<Record<Action, boolean>>({ left: false, right: false, up: false, jump: false, shoot: false, grenade: false });
+
+  function press(a: Action): void {
+    if (a === 'grenade' && gameState.grenades <= 0) return; // empty: the button looks disabled
+    holdCount[a]++;
+    if (holdCount[a] === 1) {
+      pressed[a] = true;
+      if (game) game.getActions()[a] = true;
+    }
+  }
+
+  // jump and grenade are one-shot edges: the sim clears them after it reads them, so a release must
+  // not clear them (a tap that starts and ends between two ticks would be lost)
+  const HELD: Action[] = ['left', 'right', 'up', 'shoot'];
+
+  function release(a: Action): void {
+    if (holdCount[a] === 0) return;
+    holdCount[a]--;
+    if (holdCount[a] === 0) {
+      pressed[a] = false;
+      if (game && HELD.includes(a)) game.getActions()[a] = false;
+    }
+  }
+
+  // a finger moves from one button to another: the old action releases, the new one presses
+  function setOwner(id: number, next: Action | null): void {
+    const prev = owners.get(id) ?? null;
+    if (prev === next) return;
+    if (prev) { owners.delete(id); release(prev); }
+    if (next) { owners.set(id, next); press(next); }
+  }
+
+  function actionAt(x: number, y: number): Action | null {
+    const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-action]');
+    return (hit?.dataset.action as Action | undefined) ?? null;
+  }
+
+  function touchDown(e: PointerEvent): void {
+    e.preventDefault();
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    activePointers.add(e.pointerId);
+    setOwner(e.pointerId, actionAt(e.clientX, e.clientY));
+  }
+
+  function touchMove(e: PointerEvent): void {
+    if (!activePointers.has(e.pointerId)) return;
+    setOwner(e.pointerId, actionAt(e.clientX, e.clientY));
+  }
+
+  function touchUp(e: PointerEvent): void {
+    activePointers.delete(e.pointerId);
+    setOwner(e.pointerId, null);
+  }
+
+  // drop every touch hold: rotation, tab hidden, or any lost input
+  function resetTouch(): void {
+    activePointers.clear();
+    owners.clear();
+    for (const a of ACTIONS) { holdCount[a] = 0; pressed[a] = false; }
+    if (game) {
+      game.releaseAll();
+      const acts = game.getActions();
+      acts.jump = false;
+      acts.grenade = false;
+    }
+  }
+
   function toggleMute() {
     muted = !muted;
     audio?.setMuted(muted);
     localStorage.setItem('sfx-muted', muted ? '1' : '0');
   }
 
+  // the menu is tappable on touch; the guard makes sure only one start ever runs
   function startGame() {
-    if (!sceneCtx || !renderer) return;
+    if (game || !sceneCtx || !renderer || !audio) return;
+    resetTouch();
+    if (touchMode) requestLandscape();
+    flushPrewarm();
     const r = renderer;
-    const a = audio!;
+    const a = audio;
     a.resume(); // satisfy autoplay policy on first user gesture
     const g = createGame(container, (entities: Entity[], alpha: number, cameraX: number) => {
       r.syncEntities(entities);
@@ -99,29 +237,46 @@
   function handleRestart() {
     game?.stop();
     game = null;
+    resetTouch();
     startGame();
   }
 
-  function handleResume() {
-    startGame();
+  // resize the canvas to the layout size of the container (unaffected by the CSS rotation)
+  function syncSize() {
+    if (!sceneCtx || !container) return;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w === 0 || h === 0) return;
+    iconScale = h >= 370 ? 4 : 3;
+    sceneCtx.resize(w, h);
+    game?.setHalfView(sceneCtx.getHalfWidth());
   }
 
   onMount(() => {
+    touchMode = window.matchMedia('(pointer: coarse)').matches;
     sceneCtx = createScene(container);
     renderer = createRenderer(sceneCtx);
     audio = createAudioEngine();
     muted = localStorage.getItem('sfx-muted') === '1';
     audio.setMuted(muted);
 
-    const handleResize = () => {
-      if (!container || !sceneCtx) return;
-      sceneCtx.resize(container.clientWidth, container.clientHeight);
-      game?.setHalfView(sceneCtx.getHalfWidth());
-    };
-    window.addEventListener('resize', handleResize);
+    const ro = new ResizeObserver(() => syncSize());
+    ro.observe(container);
+
+    // rotation (portrait <-> landscape) and tab switches can swallow touch-end events
+    const orientationQuery = window.matchMedia('(orientation: portrait)');
+    const onOrientation = () => resetTouch();
+    orientationQuery.addEventListener('change', onOrientation);
+    const onVisibility = () => { if (document.visibilityState === 'hidden') resetTouch(); };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    prewarmOne();
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      ro.disconnect();
+      orientationQuery.removeEventListener('change', onOrientation);
+      document.removeEventListener('visibilitychange', onVisibility);
+      cancelIdle?.();
     };
   });
 
@@ -133,20 +288,13 @@
     sceneCtx?.dispose();
   });
 
-  // Touch button handlers
-  function touchPress(action: 'left' | 'right' | 'up' | 'jump' | 'shoot' | 'grenade') {
-    if (!game) return;
-    const actions = game.getActions();
-    actions[action] = true;
-  }
-
-  function touchRelease(action: 'left' | 'right' | 'up' | 'shoot') {
-    if (!game) return;
-    const actions = game.getActions();
-    actions[action] = false;
-  }
-
-  const buildHelmet = () => helmetIcon();
+  const buildHero = () => heroFaceIcon();
+  const buildGrenade = () => grenadeIcon();
+  const buildArrowLeft = () => arrowLeftIcon();
+  const buildArrowRight = () => arrowRightIcon();
+  const buildJump = () => jumpIcon();
+  const buildBullet = () => bulletIcon();
+  const buildGunUp = () => gunUpIcon();
   const buildSpeakerOn = () => speakerIcon(false);
   const buildSpeakerOff = () => speakerIcon(true);
   const pad7 = (n: number) => n.toString().padStart(7, '0');
@@ -159,9 +307,10 @@
   <!-- HUD -->
   {#if gameState.screen === 'playing'}
     <div class="hud">
-      <div class="hud-left">
+      <div class="hud-left panel">
         <PixelText text="SCORE {pad7(gameState.score)}" scale={2} />
         <PixelText text="HI {pad7(gameState.hiScore)}" color={0xffffff} scale={2} />
+        <PixelText text="STAGE {gameState.stageIndex + 1}" color={0xbfe8ff} scale={2} />
       </div>
       <div class="hud-center">
         {#if gameState.bossHpMax > 0}
@@ -175,69 +324,66 @@
           </div>
         {/if}
       </div>
-      <div class="hud-right">
-        <div class="lives">
-          <PixelIcon build={buildHelmet} scale={2} label="Lives" />
+      <div class="hud-right panel">
+        <div class="counter" role="img" aria-label="Lives {Math.max(0, gameState.lives)}" title="Lives">
+          <PixelIcon build={buildHero} scale={3} label="Lives" />
           <PixelText text="X{Math.max(0, gameState.lives)}" color={0xffffff} scale={2} />
         </div>
-        <PixelText text="STAGE {gameState.stageIndex + 1}" color={0xbfe8ff} scale={2} />
+        <div class="counter" class:empty={gameState.grenades <= 0} role="img" aria-label="Grenades {gameState.grenades}" title="Grenades">
+          <PixelIcon build={buildGrenade} scale={3} label="Grenades" />
+          <PixelText text="X{gameState.grenades}" color={gameState.grenades > 0 ? 0xffffff : 0xff5a4a} scale={2} />
+        </div>
         <button class="mute-btn" onclick={toggleMute} aria-label={muted ? 'Unmute sound' : 'Mute sound'} aria-pressed={muted} title="Toggle sound">
           <PixelIcon build={muted ? buildSpeakerOff : buildSpeakerOn} scale={3} />
         </button>
       </div>
     </div>
 
-    <!-- Touch controls -->
-    <div class="touch-controls">
-      <div class="dpad">
-        <button
-          class="btn dpad-aim"
-          aria-label="Aim up (hold)"
-          ontouchstart={() => touchPress('up')}
-          ontouchend={() => touchRelease('up')}
-          ontouchcancel={() => touchRelease('up')}
-        >AIM</button>
-        <button
-          class="btn dpad-left"
-          aria-label="Left"
-          ontouchstart={() => touchPress('left')}
-          ontouchend={() => touchRelease('left')}
-          ontouchcancel={() => touchRelease('left')}
-        >◄</button>
-        <button
-          class="btn dpad-right"
-          aria-label="Right"
-          ontouchstart={() => touchPress('right')}
-          ontouchend={() => touchRelease('right')}
-          ontouchcancel={() => touchRelease('right')}
-        >►</button>
-        <button
-          class="btn dpad-jump"
-          aria-label="Jump"
-          ontouchstart={() => touchPress('jump')}
-          ontouchend={() => {}}
-        >▲</button>
-      </div>
-      <div class="action-btns">
-        <button
-          class="btn btn-grenade"
-          aria-label="Grenade"
-          ontouchstart={() => touchPress('grenade')}
-          ontouchend={() => {}}
-        >G</button>
-        <button
-          class="btn btn-shoot"
-          aria-label="Shoot"
-          ontouchstart={() => touchPress('shoot')}
-          ontouchend={() => touchRelease('shoot')}
-        >S</button>
-      </div>
+    <!-- Touch controls: landscape layout. Left thumb: ◄ ► with AIM above. Right thumb: SHOOT, JUMP, GRENADE. -->
+    <div
+      class="touch-controls"
+      role="group"
+      aria-label="Touch controls"
+      onpointerdown={touchDown}
+      onpointermove={touchMove}
+      onpointerup={touchUp}
+      onpointercancel={touchUp}
+      onlostpointercapture={touchUp}
+      oncontextmenu={(e) => e.preventDefault()}
+    >
+      <button type="button" class="act act-left" class:pressed={pressed.left} data-action="left" aria-label="Left">
+        <PixelIcon build={buildArrowLeft} scale={iconScale} />
+      </button>
+      <button type="button" class="act act-right" class:pressed={pressed.right} data-action="right" aria-label="Right">
+        <PixelIcon build={buildArrowRight} scale={iconScale} />
+      </button>
+      <button type="button" class="act act-up" class:pressed={pressed.up} data-action="up" aria-label="Aim up (hold)">
+        <PixelIcon build={buildGunUp} scale={iconScale} />
+      </button>
+      <button type="button" class="act act-shoot" class:pressed={pressed.shoot} data-action="shoot" aria-label="Shoot">
+        <PixelIcon build={buildBullet} scale={iconScale - 1} />
+      </button>
+      <button type="button" class="act act-jump" class:pressed={pressed.jump} data-action="jump" aria-label="Jump">
+        <PixelIcon build={buildJump} scale={iconScale} />
+      </button>
+      <button
+        type="button"
+        class="act act-grenade"
+        class:pressed={pressed.grenade}
+        class:empty={gameState.grenades <= 0}
+        data-action="grenade"
+        aria-label="Grenade, {gameState.grenades} left"
+      >
+        <PixelIcon build={buildGrenade} scale={iconScale} />
+        <span class="badge" aria-hidden="true">{gameState.grenades}</span>
+      </button>
     </div>
   {/if}
 
-  <!-- Menu screen: 480x270 baked frame; covers landscape, fills portrait with the art's own colours -->
+  <!-- Menu screen: 480x270 baked frame; covers landscape, fills portrait with the art's own colours.
+       On touch, a tap anywhere starts the game (the START button bubbles to here; startGame runs once). -->
   {#if gameState.screen === 'menu'}
-    <div class="title-screen" style:--sky={skyFill} style:--ground={groundFill}>
+    <div class="title-screen" role="presentation" style:--sky={skyFill} style:--ground={groundFill} onclick={touchMode ? startGame : undefined}>
       <div class="fill fill-top" aria-hidden="true"></div>
       <div class="title-stage">
         <canvas class="title-art" bind:this={artCanvas} aria-hidden="true"></canvas>
@@ -289,25 +435,57 @@
 </div>
 
 <style>
-  :global(body) {
-    margin: 0;
-    background: #1a0e1c;
-  }
-
+  /* The root is a size container: inner CSS uses cqw/cqh and @container, which stay correct
+     when the root is rotated (touch portrait), because they follow the root's own layout size. */
   .root {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    container-type: size;
+    container-name: game;
     background: #1a0e1c;
     overflow: hidden;
     font-family: 'Courier New', monospace;
     --gold: #ffe060;
     --steel: #b4bccb;
     --ink: #120812;
+    /* safe-area insets in content space (landscape: physical sides match) */
+    --sa-t: env(safe-area-inset-top);
+    --sa-r: env(safe-area-inset-right);
+    --sa-b: env(safe-area-inset-bottom);
+    --sa-l: env(safe-area-inset-left);
+  }
+
+  /* Touch portrait: the root turns 90 degrees clockwise. Content left = physical top, content right =
+     physical bottom, content top = physical right, content bottom = physical left. The vw/vh lines are
+     fallbacks; each dvw/dvh line after them wins where supported. */
+  @media (orientation: portrait) and (pointer: coarse) {
+    .root {
+      width: 100vh;
+      width: 100dvh;
+      height: 100vw;
+      height: 100dvw;
+      transform-origin: 0 0;
+      transform: translateX(100vw) rotate(90deg);
+      transform: translateX(100dvw) rotate(90deg);
+      --sa-t: env(safe-area-inset-right);
+      --sa-r: env(safe-area-inset-bottom);
+      --sa-b: env(safe-area-inset-left);
+      --sa-l: env(safe-area-inset-top);
+    }
+  }
+
+  :global(body) {
+    margin: 0;
+    background: #1a0e1c;
   }
 
   .canvas-container {
     position: absolute;
     inset: 0;
+    touch-action: none;
   }
 
   .canvas-container :global(canvas) {
@@ -334,20 +512,26 @@
     transition: opacity 0.3s ease-out;
   }
 
-  /* HUD */
+  button {
+    touch-action: manipulation;
+  }
+
+  /* HUD: left panel, boss bar in the middle, right panel. The boss bar shrinks, or takes its own row. */
   .hud {
     position: absolute;
-    top: 0; left: 0; right: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    padding: 8px 12px;
+    top: calc(8px + var(--sa-t));
+    left: calc(10px + var(--sa-l));
+    right: calc(10px + var(--sa-r));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 8px;
+    align-items: start;
     pointer-events: none;
     z-index: 10;
   }
 
   /* arcade panel behind each HUD group: dark, semi-opaque, thin metal rim */
-  .hud-left, .hud-right {
+  .panel {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -357,25 +541,36 @@
     box-shadow: inset 0 0 0 1px rgba(180, 188, 203, 0.35), 0 2px 0 var(--ink);
   }
 
-  .hud-right {
-    align-items: flex-end;
+  .hud-left { grid-column: 1; min-width: 0; }
+  .hud-right { grid-column: 3; align-items: flex-end; }
+
+  .hud-center {
+    grid-column: 2;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    padding-top: 4px;
   }
 
-  .lives {
+  .counter {
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+
+  .counter.empty {
+    opacity: 0.85;
   }
 
   .mute-btn {
     background: #241a2e;
     border: 2px solid var(--ink);
     box-shadow: inset 0 0 0 1px #7a6a8a, 0 2px 0 var(--ink);
-    padding: 6px;
+    padding: 4px;
     cursor: pointer;
     pointer-events: all;
-    min-width: 48px;
-    min-height: 48px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
   }
@@ -384,6 +579,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .boss-label {
@@ -393,10 +590,11 @@
     text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink);
   }
 
-  /* segmented boss bar in a riveted metal frame */
+  /* segmented boss bar in a riveted metal frame; segments scale with the root width */
   .boss-bar {
     display: flex;
-    gap: 2px;
+    gap: 1px;
+    min-width: 0;
     padding: 3px;
     background: linear-gradient(#e6ecf2, #7c8498 50%, #2a2c44);
     border: 2px solid var(--ink);
@@ -404,8 +602,9 @@
   }
 
   .seg {
-    width: 8px;
-    height: 12px;
+    width: clamp(3px, 0.9cqw, 8px);
+    min-width: 0;
+    height: clamp(8px, 2.6cqh, 12px);
     background: #3a1a28;
     border: 1px solid var(--ink);
   }
@@ -414,78 +613,113 @@
     background: linear-gradient(#ffe060, #ff8a2a 60%, #d8302a);
   }
 
-  /* Touch controls: chunky arcade buttons, at least 48px */
+  /* narrow root: the boss bar gets its own row under the panels */
+  @container game (max-width: 480px) {
+    .hud { row-gap: 4px; }
+    .hud-center { grid-column: 1 / -1; grid-row: 2; }
+  }
+
+  /* Touch controls. Sizes follow the root height, so 568x320 through 932x430 never overlap. */
   .touch-controls {
+    --b: clamp(52px, 17cqh, 74px);   /* main button */
+    --s: calc(var(--b) * 1.25);      /* SHOOT */
+    --g: clamp(6px, 2cqh, 10px);     /* gap */
+    --mb: calc(clamp(8px, 3cqh, 14px) + var(--sa-b));
+    --ml: calc(clamp(8px, 3cqh, 14px) + var(--sa-l));
+    --mr: calc(clamp(8px, 3cqh, 14px) + var(--sa-r));
     position: absolute;
-    bottom: 16px;
-    left: 0; right: 0;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 16px;
+    inset: 0;
     pointer-events: none;
     z-index: 10;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   @media (pointer: fine) {
     .touch-controls { display: none; }
   }
 
-  /* left cluster: AIM above, LEFT and RIGHT on one row, JUMP below the centre. Grid cells never overlap. */
-  .dpad {
+  .act {
+    position: absolute;
     display: grid;
-    grid-template-columns: repeat(3, var(--btn));
-    grid-template-rows: repeat(3, var(--btn));
-    gap: var(--gap);
-    --btn: 64px;
-    --gap: 4px;
-    pointer-events: all;
-  }
-
-  .action-btns {
-    display: flex;
-    gap: 14px;
-    align-items: flex-end;
-    pointer-events: all;
-  }
-
-  .btn {
-    width: 64px;
-    height: 64px;
-    min-width: 48px;
-    min-height: 48px;
+    place-items: center;
+    padding: 0;
+    width: var(--b);
+    height: var(--b);
     border: 3px solid var(--ink);
-    border-radius: 6px;
+    border-radius: 8px;
     background: linear-gradient(#f4eedc, #b8ae94 55%, #7a6a52);
-    color: var(--ink);
-    font: bold 22px 'Courier New', monospace;
-    box-shadow: inset 0 -4px 0 rgba(0,0,0,0.25), 0 4px 0 var(--ink);
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 4px 0 var(--ink);
+    opacity: 0.6;
+    pointer-events: auto;
+    touch-action: none;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
-    touch-action: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
-  /* idle at 55% so the hero stays visible behind the buttons; full strength while pressed */
-  .btn {
-    opacity: 0.55;
-    transition: opacity 0.08s;
-  }
-
-  .btn:active {
+  /* pressed state is a class (set from the pointer tracker), so it stays correct with several fingers */
+  .act.pressed {
     opacity: 1;
     transform: translateY(3px);
-    box-shadow: inset 0 -2px 0 rgba(0,0,0,0.25), 0 1px 0 var(--ink);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 1px 0 var(--ink);
+    filter: brightness(1.2);
   }
 
-  .dpad-aim { grid-column: 2; grid-row: 1; }
-  .dpad-left { grid-column: 1; grid-row: 2; }
-  .dpad-right { grid-column: 3; grid-row: 2; }
-  .dpad-jump { grid-column: 2; grid-row: 3; }
+  .act :global(canvas) {
+    pointer-events: none;
+  }
 
-  .btn-shoot { background: linear-gradient(#ff8a6a, #d8302a 55%, #7a1420); color: #fff; }
-  .btn-grenade { background: linear-gradient(#9ad0ff, #2a6ad8 55%, #1a3a7a); color: #fff; }
+  /* left thumb: ◄ ► side by side, AIM centred above them */
+  .act-left { left: var(--ml); bottom: var(--mb); }
+  .act-right { left: calc(var(--ml) + var(--b) + var(--g)); bottom: var(--mb); }
+  .act-up {
+    left: calc(var(--ml) + var(--b) / 2 + var(--g) / 2);
+    bottom: calc(var(--mb) + var(--b) + var(--g));
+  }
 
-  /* Title screen. Landscape: the 16:9 frame covers the viewport (no letterbox). Excess width is
+  /* right thumb: SHOOT in the corner (largest), JUMP and GRENADE to its left */
+  .act-shoot { right: var(--mr); bottom: var(--mb); width: var(--s); height: var(--s); }
+  .act-jump { right: calc(var(--mr) + var(--s) + var(--g)); bottom: var(--mb); }
+  .act-grenade { right: calc(var(--mr) + var(--s) + var(--b) + var(--g) * 2); bottom: var(--mb); }
+
+  .act-shoot { background: linear-gradient(#ff8a6a, #d8302a 55%, #7a1420); }
+  .act-grenade { background: linear-gradient(#9ad0ff, #2a6ad8 55%, #1a3a7a); }
+
+  .act-grenade.empty {
+    filter: grayscale(1) brightness(0.7);
+    opacity: 0.4;
+  }
+
+  /* ammo badge on the grenade button */
+  .badge {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--gold);
+    border-radius: 13px;
+    background: #120812;
+    color: #fff0a0;
+    font: bold 15px/1 'Courier New', monospace;
+    text-shadow: none;
+    box-shadow: 0 2px 0 #000;
+  }
+
+  .act-grenade.empty .badge {
+    color: #ff5a4a;
+  }
+
+  /* Title screen. Landscape: the 16:9 frame covers the root (no letterbox). Excess width is
      cropped 25% left / 75% right; excess height is cropped at the bottom so the logo stays whole. */
   .title-screen {
     position: absolute;
@@ -502,11 +736,11 @@
   }
 
   .title-stage {
-    --w: max(100vw, calc(100vh * 16 / 9));
+    --w: max(100cqw, calc(100cqh * 16 / 9));
     position: absolute;
     width: var(--w);
     height: calc(var(--w) * 9 / 16);
-    left: calc((100vw - var(--w)) * 0.25);
+    left: calc((100cqw - var(--w)) * 0.25);
     top: 0;
     overflow: hidden;
   }
@@ -519,14 +753,14 @@
     image-rendering: pixelated;
   }
 
-  /* Portrait: art at full width (contain); sky colour above it, ground colour below it */
-  @media (orientation: portrait) {
-    .title-screen { position: fixed; }
+  /* Portrait root (desktop window only; touch portrait is rotated to landscape):
+     art at full width (contain); sky colour above it, ground colour below it */
+  @container game (orientation: portrait) {
     .title-stage {
       position: relative;
       left: 0;
       top: 0;
-      --w: 100vw;
+      --w: 100cqw;
       flex: none;
     }
     .fill { display: block; flex: 1 1 0; position: relative; }
@@ -565,8 +799,8 @@
   /* HI-SCORE sits in a dark arcade panel, top-right of the menu */
   .hi-score {
     position: absolute;
-    top: 8px;
-    right: 12px;
+    top: calc(8px + var(--sa-t));
+    right: calc(12px + var(--sa-r));
     margin: 0;
     padding: 4px 8px;
     background: rgba(12, 6, 16, 0.72);
@@ -593,9 +827,9 @@
   .title-screen > .start-btn {
     position: absolute;
     left: 50%;
-    bottom: 44px;
+    bottom: calc(44px + var(--sa-b));
     transform: translateX(-50%);
-    font-size: clamp(1rem, 2.6vh, 1.4rem);
+    font-size: clamp(1rem, 2.6cqh, 1.4rem);
     padding: 10px 28px;
     white-space: nowrap;
     z-index: 2;
@@ -616,7 +850,7 @@
   .start-btn {
     min-height: 48px;
     padding: 12px 36px;
-    font: bold clamp(1rem, 3vh, 1.25rem) 'Courier New', monospace;
+    font: bold clamp(1rem, 3cqh, 1.25rem) 'Courier New', monospace;
     letter-spacing: 0.12em;
     background: linear-gradient(#fff3a0, var(--gold) 55%, #c8801a);
     color: var(--ink);
@@ -630,13 +864,20 @@
   .start-btn:hover { transform: translateY(-2px); }
   .start-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 
-  /* PRESS START style blink; off under prefers-reduced-motion */
+  /* PRESS START style pulse: brightness and glow only. The button never hides, so it always takes taps. */
   .blink {
-    animation: blink 1s steps(2, start) infinite;
+    animation: pulse 1s ease-in-out infinite;
   }
 
-  @keyframes blink {
-    to { visibility: hidden; }
+  @keyframes pulse {
+    0%, 100% {
+      filter: brightness(1);
+      box-shadow: inset 0 -4px 0 rgba(0,0,0,0.25), 0 5px 0 var(--ink), 0 0 0 0 rgba(255, 224, 96, 0);
+    }
+    50% {
+      filter: brightness(1.15);
+      box-shadow: inset 0 -4px 0 rgba(0,0,0,0.25), 0 5px 0 var(--ink), 0 0 16px 4px rgba(255, 224, 96, 0.55);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -659,7 +900,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: clamp(8px, 2vh, 16px);
+    gap: clamp(8px, 2cqh, 16px);
     background: rgba(12, 6, 16, 0.72);
     color: white;
     text-align: center;
@@ -683,17 +924,20 @@
     .overlay--delayed { animation: overlay-in 0.001s linear 1.3s both; }
   }
 
-  /* Landscape phones: compact spacing so the text and buttons fit */
   /* touch devices have no keyboard: the key hints would only sit on top of the art */
   @media (pointer: coarse) {
     .keys { display: none; }
   }
 
-  @media (max-height: 500px) {
+  /* short roots (landscape phones): compact spacing so the text and buttons fit */
+  @container game (max-height: 500px) {
     .overlay { gap: 6px; }
-    .title-screen > .start-btn { font-size: 0.95rem; padding: 6px 18px; bottom: 40px; }
+    .title-screen > .start-btn { font-size: 0.95rem; padding: 6px 18px; bottom: calc(40px + var(--sa-b)); }
     .keys { font-size: 0.7rem; }
-    .dpad { --btn: 56px; --gap: 4px; }
-    .btn { width: 56px; height: 56px; }
+  }
+
+  /* touch landscape: no key bar, so START drops onto the ground strip and stays off the hero's face and gun */
+  @media (pointer: coarse) {
+    .title-screen > .start-btn { bottom: calc(10px + var(--sa-b)); }
   }
 </style>

@@ -10,7 +10,8 @@ export default defineConfig({
       manifest: {
         name: 'Metal Slug PWA',
         short_name: 'MetalSlug',
-        display: 'standalone',
+        display: 'fullscreen',
+        display_override: ['fullscreen', 'standalone'],
         orientation: 'landscape',
         theme_color: '#1a1a2e',
         background_color: '#1a1a2e',

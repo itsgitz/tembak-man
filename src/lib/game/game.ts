@@ -4,22 +4,26 @@ import { createEventBus } from './events.js';
 import type { GameEvent, GameEventListener } from './events.js';
 import { createLoop } from './loop.js';
 import { createActionMap, KeyboardAdapter, consumeEdges } from './systems/input.js';
-import { processCollisions } from './systems/collision.js';
+import { processCollisions, BOSS_POINTS } from './systems/collision.js';
 import { Scoring } from './systems/scoring.js';
 import { createSpawnManager } from './systems/spawning.js';
 import { createHitStop } from './systems/hitstop.js';
-import { createPlayer } from './entities/player.js';
+import { createPlayer, MAX_GRENADES } from './entities/player.js';
 import { createSoldier, createTurret, createDrone } from './entities/enemies.js';
 import { createBoss } from './entities/boss.js';
 import { createBullet } from './entities/bullet.js';
 import { createGrenade } from './entities/grenade.js';
 import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
-import { gameState, setScreen, addScore, setLives, setBossHp, advanceStage, resetForStage } from './state.svelte.js';
+import { cullBulletsOutOfView } from './systems/view-cull.js';
+import { createArena, bossSpawnInArena, clampCameraCentre, clampX, BOSS_W, type Arena } from './systems/arena.js';
+import { gameState, setScreen, addScore, setLives, setBossHp, setGrenades, advanceStage, resetForStage } from './state.svelte.js';
 import { stage1 } from './stages/stage-1.js';
 import { stage2 } from './stages/stage-2.js';
 
 const STAGES: StageConfig[] = [stage1, stage2];
+/** Gap, in world units, between the hero and a boss-arena wall. */
+const ARENA_WALL_MARGIN = 3;
 let entityIdCounter = 10000;
 // stage clear shows for the boss death (1.4 s) plus about 1.8 s of text before the next stage starts
 export const STAGE_CLEAR_MS = 3200;
@@ -31,6 +35,8 @@ export interface GameInstance {
   getEntities(): Entity[];
   getCameraX(): number;
   setHalfView(n: number): void;
+  /** Release held keys and buttons. Call on rotation, resize or visibility change. */
+  releaseAll(): void;
   onResize(): void;
   subscribe(listener: GameEventListener): () => void;
 }
@@ -55,7 +61,9 @@ export function createGame(
   let scoring = new Scoring(3);
   let stageIndex = 0;
   let bossLocked = false;
-  let bossLockX = 0;
+  /** Boss arena: set when the boss fight starts, null otherwise. */
+  let arena: Arena | null = null;
+  let stageClearStarted = false;
   let bossSpawned = false;
   let lastBossPhase = 0;
   let spawnMgr = createSpawnManager([], { onSpawn: () => {} });
@@ -72,6 +80,17 @@ export function createGame(
         if (ent.alive) ent.update(dt, world);
       }
 
+      // bullets that left the view are removed, so the mesh pool never runs dry
+      cullBulletsOutOfView(entities, cameraX, halfView);
+
+      // keep the boss inside the arena; stop its velocity at the edge
+      const stage = STAGES[stageIndex];
+      const bossNow = entities.find(e => e.type === 'boss' && e.alive);
+      if (bossNow && arena) {
+        const bx = clampX(bossNow.x, BOSS_W, arena.left, arena.right);
+        if (bx !== bossNow.x) { bossNow.x = bx; bossNow.vx = 0; }
+      }
+
       // process collisions
       processCollisions(world, {
         score: scoring.score,
@@ -82,16 +101,24 @@ export function createGame(
         onStageClear() { handleStageClear(); },
       });
 
+      // a grenade can kill the boss outside collision: award the boss kill once, here
+      if (bossSpawned && !stageClearStarted && !entities.some(e => e.type === 'boss' && e.alive)) {
+        scoring.onEnemyKilled('enemy-soldier');
+        addScore(BOSS_POINTS);
+        handleStageClear();
+      }
+
       // spawning
       spawnMgr.update(cameraX);
 
-      // boss trigger
-      const stage = STAGES[stageIndex];
+      // boss trigger: the arena is built around the boss, and the boss enters from off screen
       if (!bossSpawned && cameraX >= stage.bossTrigger.x) {
         bossSpawned = true;
         bossLocked = true;
-        bossLockX = stage.bossTrigger.bossSpawnX;
-        entities.push(createBoss(stage.bossTrigger.bossSpawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => handleStageClear()));
+        const trigPlayer = entities.find(e => e.type === 'player' && e.alive);
+        arena = createArena(stage.bossTrigger.bossSpawnX, trigPlayer ? trigPlayer.x : stage.bossTrigger.bossSpawnX);
+        const spawnX = bossSpawnInArena(stage.bossTrigger.bossSpawnX, cameraX, halfView, arena);
+        entities.push(createBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => handleStageClear()));
         // spawn end-gate entity (collision handler already handles it)
         entities.push({
           id: entityIdCounter++,
@@ -127,18 +154,27 @@ export function createGame(
           bus.emit({ type: 'game-over' });
         } else {
           // respawn at stage start
-          entities.push(createPlayer(5, 1));
+          entities.push(createPlayer(arena ? arena.left + 1 : 5, 1));
         }
       }
 
-      // camera follow (re-find in case of respawn)
+      // camera follow and player bounds (re-find in case of respawn)
       const livePlayer = entities.find(e => e.type === 'player' && e.alive) as any;
       if (livePlayer) {
+        // the player stays inside the arena during the boss fight, and inside the stage otherwise
+        // (a margin off the arena walls, so the screen edge never cuts the hero)
+        const lo = arena ? arena.left + ARENA_WALL_MARGIN : stage.cameraMinX;
+        const hi = arena ? arena.right - ARENA_WALL_MARGIN : stage.cameraMaxX;
+        const px = clampX(livePlayer.x, livePlayer.w, lo, hi);
+        if (px !== livePlayer.x) { livePlayer.x = px; livePlayer.vx = 0; }
+
         const dir = livePlayer.facingRight ? 1 : -1;
-        const target = bossLocked
-          ? bossLockX
-          : Math.max(stage.cameraMinX + halfView, Math.min(stage.cameraMaxX - halfView, livePlayer.x + dir * 3));
+        // the camera may reach the real walls, so the margin shows as space between the hero and the screen edge
+        const target = clampCameraCentre(
+          livePlayer.x + dir * 3, halfView, arena ? arena.left : stage.cameraMinX, arena ? arena.right : stage.cameraMaxX,
+        );
         cameraX += (target - cameraX) * 0.1;
+        setGrenades(livePlayer.grenades);
       }
 
       // dead-sweep
@@ -178,22 +214,24 @@ export function createGame(
 
   function initStage(idx: number): void {
     stageIndex = idx;
+    stageClearStarted = false;
     const stage = STAGES[idx];
     entities = [];
     bossLocked = false;
-    bossLockX = 0;
+    arena = null;
     bossSpawned = false;
     lastBossPhase = 0;
-    cameraX = stage.cameraMinX + halfView;
+    cameraX = clampCameraCentre(stage.cameraMinX + halfView, halfView, stage.cameraMinX, stage.cameraMaxX);
 
     // spawn terrain entities
     for (const seg of stage.ground) entities.push(createGround(seg));
     for (const p of stage.platforms) entities.push(createPlatform(p));
 
     entities.push(createPlayer(5, 1));
+    setGrenades(MAX_GRENADES);
 
     spawnMgr = createSpawnManager(stage.spawns, {
-      halfView,
+      halfView: () => halfView,
       margin: 2,
       onSpawn(entry) {
         for (let i = 0; i < entry.count; i++) {
@@ -213,6 +251,8 @@ export function createGame(
   }
 
   function handleStageClear(): void {
+    if (stageClearStarted) return; // the boss kill is handled once, whichever path made it
+    stageClearStarted = true;
     scoring.onStageClear();
     addScore(1000 * scoring.lives);
 
@@ -262,6 +302,7 @@ export function createGame(
     getEntities: () => entities,
     getCameraX: () => cameraX,
     setHalfView(n: number): void { halfView = n; },
+    releaseAll(): void { kb.releaseHeld(); },
     onResize(): void { /* handled by scene resize */ },
     subscribe: (listener) => bus.subscribe(listener),
   };

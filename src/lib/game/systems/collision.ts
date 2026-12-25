@@ -1,6 +1,7 @@
 import type { Entity, World } from '../types.js';
+import { MAX_GRENADES } from '../entities/player.js';
 
-type DamageablePlayer = Entity & { invincibleTimer?: number };
+type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number };
 
 export function overlaps(a: Entity, b: Entity): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -50,6 +51,8 @@ const SCORE_TABLE: Partial<Record<Entity['type'], number>> = {
   'enemy-drone': 150,
   'boss': 5000,
 };
+/** Points for a boss kill. Shared with game.ts, which awards it when a grenade finishes the boss. */
+export const BOSS_POINTS = SCORE_TABLE['boss'] ?? 0;
 
 const triggeredGates = new WeakSet<Entity>();
 
@@ -135,6 +138,7 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
           // i-frames
           player.invincible = true;
           (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
+          (player as DamageablePlayer).grenades = MAX_GRENADES;
           world.emit({ type: 'player-hit' });
           const next = ctx.lives - 1;
           ctx.onLivesChange(next);
@@ -160,6 +164,7 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
           player.vy = KNOCKBACK_VY;
           player.invincible = true;
           (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
+          (player as DamageablePlayer).grenades = MAX_GRENADES;
           world.emit({ type: 'player-hit' });
           const next = ctx.lives - 1;
           ctx.onLivesChange(next);
@@ -180,6 +185,8 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
         case 'player|end-gate':
         case 'end-gate|player': {
           const gate = a.type === 'end-gate' ? a : b;
+          // a boss-cleared gate opens only when the boss is dead (the arena now reaches the gate)
+          if (world.entities.some((e) => e.type === 'boss' && e.alive)) break;
           if (!triggeredGates.has(gate)) {
             triggeredGates.add(gate);
             ctx.onStageClear?.();

@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run game-core unit tests (284 tests, all pass)
+- `bun test` — run game-core unit tests (321 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -23,7 +23,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 284 tests pass (bun test).
+All core gameplay implemented and working. 321 tests pass (bun test).
 
 ### What exists
 
@@ -32,10 +32,11 @@ All core gameplay implemented and working. 284 tests pass (bun test).
 - `events.ts` — pure `GameEvent` union + `createEventBus()`; `explosion`/`enemy-death` carry optional `kind?: ExplosionKind` (`soldier|turret|drone|boss|grenade`)
 - `loop.ts` — fixed-timestep 60 Hz game loop with state machine (NEVER add freeze logic here — hit-stop lives in orchestrator)
 - `state.svelte.ts` — thin Svelte 5 runes bridge for HUD values (score, lives, bossHp, screen, stageIndex)
-- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade, jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`
+- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, max `MAX_GRENADES = 10`; at 0 no throw), jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`
 - `entities/enemies.ts` — soldier (patrol + `alert` state: holds fire until player within `alertRange` 12u), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
-- `entities/bullet.ts` — linear trajectory, off-screen cull
+- `entities/bullet.ts` — linear trajectory, off-screen cull (|x| > 500 or y out of band)
+- `systems/view-cull.ts` — `isBulletOutOfView` / `cullBulletsOutOfView`: player bullets culled past `cameraX ± (halfView+2)`, enemy bullets past `± (halfView+16)`; keeps the 40-mesh bullet pool from running dry
 - `entities/grenade.ts` — arc/bounce/fuse/splash; emits `explosion` with `kind:'grenade'`; `GRENADE_DAMAGE = 50` vs boss
 - `entities/terrain.ts` — `createGround(GroundSegment)` / `createPlatform(Platform)` → static `TerrainEntity` with `terrainKind`
 - `systems/collision.ts` — `overlaps`, `resolveTerrainLanding` (one-way platforms), `processCollisions`; player hits apply knockback (`KNOCKBACK_VX=8`, `KNOCKBACK_VY=5`) + i-frames (`INVINCIBILITY_DURATION=1500`), damage skipped while `invincible`; `enemy-death` events carry `kind`
@@ -43,7 +44,8 @@ All core gameplay implemented and working. 284 tests pass (bun test).
 - `systems/input.ts` — `ActionMap`, `KeyboardAdapter`, `consumeEdges`
 - `systems/scoring.ts` — points, lives, hi-score localStorage; `SCORE_TABLE`: soldier 100, turret 200, drone 150, boss 5000
 - `systems/boss-ai.ts` — 3-phase (HP thresholds 66%/33%), cadence + speed + pattern per phase
-- `systems/spawning.ts` — spawn trigger fires when `spawn.x <= cameraX + halfView + margin` (enemy enters just off right screen edge); `createSpawnManager(spawns, { onSpawn, halfView, margin })`; halfView/margin default 0 = legacy center-crossing
+- `systems/spawning.ts` — spawn trigger fires when `spawn.x <= cameraX + halfView + margin` (enemy enters just off right screen edge); `createSpawnManager(spawns, { onSpawn, halfView, margin })`; `halfView` is a number or a getter read each update (rotation/resize); margin default 0 = legacy center-crossing
+- `systems/arena.ts` — `ARENA_HALF = 22`, `createArena(bossSpawnX, playerX)`, `clampCameraCentre(target, halfView, min, max)` (centres when the range is narrower than the view), `clampX`, `bossSpawnInArena`, `BOSS_W`
 - `stages/types.ts` — `StageConfig` has required `theme: 'jungle' | 'industrial'` (`StageTheme`)
 - `stages/stage-1.ts` — Jungle Outpost, 200u, theme jungle, first spawn x:50 (must be > initial right edge ~35.5)
 - `stages/stage-2.ts` — Industrial Fortress, 250u, theme industrial, pit gap 100..115
@@ -70,7 +72,10 @@ All core gameplay implemented and working. 284 tests pass (bun test).
 - Mute toggle persisted to `localStorage['sfx-muted']`
 
 **game.ts orchestrator**
-- `halfView` field (default 10 for headless/tests; real value injected via `setHalfView`); used by camera clamp, initStage cameraX, spawn manager
+- `halfView` field (default 10 for headless/tests; real value injected via `setHalfView`); used by camera clamp, initStage cameraX, spawn manager, bullet cull
+- Boss arena: on boss trigger, `createArena` builds `[min(bossSpawnX-17, playerX), bossSpawnX+17]`; camera, player and boss are clamped to it while the boss is alive or the arena is set. Outside it the player is clamped to `[cameraMinX, cameraMaxX-w]`. The boss spawns at `bossSpawnInArena` (just off screen)
+- `releaseAll()` releases held actions (call on rotation/visibility change); `setGrenades` syncs `gameState.grenades` each update
+- `render/prewarm.ts` — `prewarmTasks` (one idempotent task per idle slot) and `prewarmSprites()`: bakes unit sprite sheets, terrain textures and scenery for both themes
 - Hit-stop: `hitStop.tick()` early-return at top of onUpdate
 - Boss spawned at `stage.bossTrigger.x` (camera-gated), end-gate spawned simultaneously
 - Pit death check → kill + respawn or game over
@@ -135,6 +140,18 @@ entry.animate(entry.mesh, entry.parts, { vx, vy, grounded, facingRight, muzzleFl
 Walk cycles use `local.walkT` (persistent per-mesh accumulator, not entity x-position).
 
 Facing flip: `group.scale.x = facingRight ? 1 : -1` — mirrors the whole group.
+
+## UI and touch (mobile)
+
+- Forced landscape on touch phones (`(orientation: portrait) and (pointer: coarse)`): the whole `.root` turns 90 degrees clockwise by CSS (`translateX(100dvw) rotate(90deg)`, vw/vh fallbacks). Title, game, HUD, buttons and overlays stay landscape. When the viewport really is landscape, the rule switches off. Desktop windows are never rotated.
+- Fullscreen and `screen.orientation.lock('landscape')` run on the START or TRY AGAIN tap, on touch only. Every rejection is caught; nothing waits for them. iPhone Safari has no lock.
+- Inner CSS uses `cqw`/`cqh` and `@container game (...)`, because `.root` is `container-type: size` and rotation does not change its layout size. Do not add `vh`, `vw` or `orientation` media queries inside `.root`.
+- Safe-area insets: `--sa-t/-r/-b/-l` on `.root`. In the rotated state they map: content left = physical top, content right = physical bottom, content top = physical right, content bottom = physical left.
+- The canvas is sized from `.canvas-container` `clientWidth`/`clientHeight` by a `ResizeObserver`, which also updates `halfView`.
+- Touch input: pointer events on the touch layer, one owner per `pointerId`, one hold count per action (`press`/`release`). Touch holds reset on any screen change, on orientation change, and when the tab is hidden. `jump` and `grenade` are edges and are never cleared on release.
+- HUD: lives shows the hero face icon; the grenade counter (`X{n}`) sits under it and turns red at 0. The boss bar shrinks, and takes its own row under `@container game (max-width: 480px)`.
+- Boss arena: the arena is `±ARENA_HALF` (22) around the boss spawn. The hero keeps `ARENA_WALL_MARGIN` (3) from each wall, so the view never cuts the hero. The end gate opens only when the boss is dead.
+- Prewarm (`render/prewarm.ts`): the menu runs one task per idle slot. START runs only `prewarmStartCount` tasks (player, jungle ground and platform). The rest continue in idle slots, stage 1 before stage 2.
 
 ## Docs
 

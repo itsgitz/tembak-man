@@ -169,6 +169,27 @@ bun test           # run game-core unit tests
 - Fixed: bullets above the top of the view are culled (`VIEW_TOP`).
 - Not changed: a player bullet still kills a drone in one hit (the drone's hp of 2 does not apply to player shots).
 
+### Game-core fixes (grenade ammo, boss arena, bullet cull)
+
+- Player bullets outside the view are culled, so late-stage bullets stay visible.
+- Grenades are limited to 10 per life, refilled on stage start, respawn and life loss.
+- Boss fight uses a bounded arena (±17 around the boss spawn) instead of a fixed camera point.
+- Spawn manager and camera clamp read the current `halfView` (rotation/resize safe).
+- `releaseAll()` added; `prewarmTasks` added for first-START lag.
+- `bun test`: 321 pass.
+
+### Phase 10 — Mobile UI and round-2 fixes
+
+- Touch portrait is forced to landscape by CSS rotation of `.root` (container units inside). START and TRY AGAIN request fullscreen and a landscape lock on touch, best effort.
+- Touch buttons use pointer events with per-finger tracking. Fixed: a release cleared the one-shot `jump`/`grenade` edges, so a fast tap could be lost.
+- Fixed: a grenade that killed the boss did not clear the stage (no stage clear, no boss score). `game.ts` now awards the boss kill once, whichever path made it.
+- Fixed: a touch hold open at stage clear or game over left a stale hold count, so the next press on the next stage did nothing. Holds now reset on every screen change.
+- START cost, `startGame()` synchronous time, with 4x CPU throttle: right after load 415 ms (before) → 218 ms (after); after 3 s 21 ms → 16 ms. At 6x: 591 ms → 241 ms; after 3 s 25 ms → 34 ms. The remainder is the player sprite bake, which the first frame needs.
+- End-to-end on real stage data (scratch copy: lives only): run and fire to the boss, live bullets equal visible bullet meshes at every sample; fast taps on JUMP and GRENADE work; boss kill, stage clear, stage 2 with 10 grenades; game over and TRY AGAIN by touch; portrait/landscape change in the boss fight keeps the hero in view.
+- Fixed: the end gate cleared the stage even while the boss was alive. It now opens only when the boss is dead.
+- Fixed: at the arena walls the hero was cut by the screen edge. The hero now keeps a 3-unit margin from each wall (the sprite is centred on its hitbox) (`ARENA_WALL_MARGIN`).
+- Changed: `ARENA_HALF` 17 → 22. With 17 the arena (34 units) was barely wider than the 844x390 view (32.4 units), so the camera hardly moved. The arena is now 44 units wide and the camera travels about 8.5 units in landscape. This is a design change: set `ARENA_HALF` back to 17 to restore the old arena.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |
