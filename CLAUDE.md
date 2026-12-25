@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (346 tests, all pass)
+- `bun test` — run unit tests (355 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 346 tests pass (bun test).
+All core gameplay implemented and working. 355 tests pass (bun test).
 
 ### What exists
 
@@ -155,6 +155,11 @@ Facing flip: `group.scale.x = facingRight ? 1 : -1` — mirrors the whole group.
 - HUD: lives shows the hero face icon; the grenade counter (`X{n}`) sits under it and turns red at 0. The boss bar shrinks, and takes its own row under `@container game (max-width: 480px)`.
 - Boss arena: the arena is `±ARENA_HALF` (22) around the boss spawn. The hero keeps `ARENA_WALL_MARGIN` (3) from each wall, so the view never cuts the hero. The end gate opens only when the boss is dead.
 - Prewarm (`render/prewarm.ts`): the menu runs one task per idle slot. START runs only `prewarmStartCount` tasks (player, jungle ground and platform). The rest continue in idle slots, stage 1 before stage 2.
+
+## PWA and offline
+
+- `src/routes/+layout.svelte` registers `/sw.js` by hand in production only, after `load`. It shows the update banner when a new worker waits (`src/lib/pwa/updates.ts`). The banner stays hidden while playing.
+- Offline is verified in headless Chromium (`/` and `/?x=1` with the network off). See `docs/06-pwa-deploy.md`.
 
 ## Docs
 

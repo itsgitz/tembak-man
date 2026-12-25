@@ -10,7 +10,7 @@ export default defineConfig({
       manifest: {
         name: 'TembakMan',
         short_name: 'TembakMan',
-        description: 'A side-scrolling run-and-gun game that runs in your browser.',
+        description: 'A side-scrolling run-and-gun game that runs in your browser and works offline.',
         display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
         orientation: 'landscape',

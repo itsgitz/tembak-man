@@ -22,10 +22,11 @@ export default defineConfig({
       manifest: {
         name: 'TembakMan',
         short_name: 'TembakMan',
-        description: 'A side-scrolling run-and-gun game that runs in your browser.',
+        description: 'A side-scrolling run-and-gun game that runs in your browser and works offline.',
         theme_color: '#1a1a2e',
         background_color: '#1a1a2e',
-        display: 'standalone',
+        display: 'fullscreen',
+        display_override: ['fullscreen', 'standalone'],
         orientation: 'landscape',
         start_url: '/',
         icons: [
@@ -44,18 +45,30 @@ export default defineConfig({
 
 ### Why `registerType: 'prompt'`
 
-Auto-update (`autoUpdate`) silently reloads the game mid-session if a new version is deployed. For a game, this is disruptive. `prompt` shows a banner ("New version available — reload?") that the player can dismiss or act on. Implement the banner in `+layout.svelte` using the `useRegisterSW` hook from `virtual:pwa-register/svelte`.
+Auto-update (`autoUpdate`) silently reloads the game mid-session if a new version is deployed. For a game, this is disruptive. `prompt` keeps the new worker waiting until the player taps **Update** in the banner.
+
+### What is in place (no virtual module)
+
+The project does not use the `useRegisterSW` hook or `virtual:pwa-register`. `src/routes/+layout.svelte` does the work by hand:
+
+- **Registration:** in production builds only (`import.meta.env.PROD`), it calls `navigator.serviceWorker.register('/sw.js', { scope: '/' })` after the window `load` event. Failures are caught and logged as a warning. Dev mode registers nothing.
+- **Banner rule:** the banner shows only when a new worker is waiting and an old worker still controls the page. A first install never shows it. This is checked at load (already waiting) and on `updatefound` + `statechange` (found later). The rule lives in `src/lib/pwa/updates.ts`.
+- **Update check:** when the page becomes visible again, it calls `registration.update()`, at most once per 10 minutes.
+- **Apply:** Update posts `SKIP_WAITING` to the waiting worker. Only the tab that was tapped reloads, once, on `controllerchange`. A 3 s fallback reload covers the case where `controllerchange` never fires. A double tap is safe.
+- **Placement:** the banner is hidden while `gameState.screen === 'playing'`, so it never covers the game controls. It shows on the menu and on game over. In touch portrait it is turned 90 degrees clockwise with the game root, at the content's top-left, inside the safe-area insets. "Later" hides it for the rest of the page session.
 
 ## Offline Play
 
 Because the game has **no backend API** and **all assets are procedural** (generated in JS/Three.js), the only files needed for a full offline session are the built JS, CSS, and HTML. Workbox precaching the `**/*.{js,css,html}` glob covers the complete app.
 
-There is no runtime caching strategy needed — nothing is fetched at runtime. Once the service worker is installed and the shell is precached, the game runs fully offline forever (until a new version prompts update).
+There is no runtime caching strategy needed — nothing is fetched at runtime. Once the service worker is installed and the shell is precached, the game runs fully offline (until a new version prompts update).
+
+`/` is precached, and navigations such as `/?x=1` are served from the same entry when offline. Verified in headless Chromium with the network off and the server stopped.
 
 ## Web App Manifest Notes
 
 - `orientation: 'landscape'` — prevents portrait lock prompts on mobile for a side-scroller
-- `display: 'standalone'` — hides browser chrome when installed; maximizes canvas area
+- `display: 'fullscreen'` (with `display_override: ['fullscreen', 'standalone']`) — hides browser chrome when installed; maximizes canvas area
 - Icons must exist in `static/icons/`. Generate from a single source PNG using any icon generator (squoosh, pwa-asset-generator). At MVP, even a placeholder colored square suffices for installability.
 
 ## Vercel Deployment

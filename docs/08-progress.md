@@ -198,6 +198,16 @@ bun test           # run game-core unit tests
 - Fixed: the hero torso and muzzle flash vanished on shots after about half a second of running (`RUN_BOB` index not wrapped, NaN position).
 - `bun test`: 346 pass.
 
+### Offline play and update banner (PWA fix)
+
+- Bug: nothing registered `sw.js`, so the game did not work offline. Fixed: `+layout.svelte` registers it by hand in production builds, after `load`.
+- Update banner: shows when a new worker waits while an old one controls the page (at load, or found later). Hidden while playing. Update sends `SKIP_WAITING`, then one reload in the tapped tab (3 s fallback). Later hides it for the page session. Turned like the game root in touch portrait.
+- Update check on becoming visible, at most once per 10 minutes.
+- Pure rules in `src/lib/pwa/updates.ts` with `updates.test.ts` (9 tests).
+- Manifest and meta description again say "works offline". Display is `fullscreen`.
+- Verified (headless Chromium, static server): first visit registers, offline reload of `/` and `/?x=1` plays, update flow with a real old build, visibility-path banner, dev mode has no registration, banner shots at 844x390, 390x844 rotated, 568x320, 1280x720.
+- `bun test`: 355 pass.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |
