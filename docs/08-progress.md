@@ -162,7 +162,7 @@ bun test           # run game-core unit tests
 
 ### Aim up (vertical shooting)
 
-- Hold ArrowUp / W (touch: AIM button) to fire straight up. Drones at altitude 6 to 8 are now reachable from the ground.
+- Hold ArrowUp / W (touch: push the stick up) to fire straight up. Drones at altitude 6 to 8 are now reachable from the ground.
 - Space jumps. ArrowUp and W no longer jump.
 - Single-letter keys match in any case. Held keys release on window blur.
 - Fixed: player bullets now honour spawn `w`/`h` (horizontal shots keep their old 0.4 × 0.15 hitbox).
@@ -189,6 +189,14 @@ bun test           # run game-core unit tests
 - Fixed: the end gate cleared the stage even while the boss was alive. It now opens only when the boss is dead.
 - Fixed: at the arena walls the hero was cut by the screen edge. The hero now keeps a 3-unit margin from each wall (the sprite is centred on its hitbox) (`ARENA_WALL_MARGIN`).
 - Changed: `ARENA_HALF` 17 → 22. With 17 the arena (34 units) was barely wider than the 844x390 view (32.4 units), so the camera hardly moved. The arena is now 44 units wide and the camera travels about 8.5 units in landscape. This is a design change: set `ARENA_HALF` back to 17 to restore the old arena.
+
+### Touch layout B: floating stick
+
+- Left, right and AIM buttons replaced by a floating analog stick (`ui/touch/`). Digital output: left, right, up; dead zone 0.22, hysteresis 0.08.
+- SHOOT, JUMP and GRENADE are round, in the prototype B positions. The stick zone is outside the button layer and sits below the HUD.
+- `resetTouch()` cancels the stick. The same finger does not resume until it lifts and touches again.
+- Fixed: the hero torso and muzzle flash vanished on shots after about half a second of running (`RUN_BOB` index not wrapped, NaN position).
+- `bun test`: 340 pass.
 
 ## Known Gaps / Next Steps
 

@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run game-core unit tests (321 tests, all pass)
+- `bun test` — run unit tests (340 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -23,7 +23,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 321 tests pass (bun test).
+All core gameplay implemented and working. 340 tests pass (bun test).
 
 ### What exists
 
@@ -149,6 +149,8 @@ Facing flip: `group.scale.x = facingRight ? 1 : -1` — mirrors the whole group.
 - Safe-area insets: `--sa-t/-r/-b/-l` on `.root`. In the rotated state they map: content left = physical top, content right = physical bottom, content top = physical right, content bottom = physical left.
 - The canvas is sized from `.canvas-container` `clientWidth`/`clientHeight` by a `ResizeObserver`, which also updates `halfView`.
 - Touch input: pointer events on the touch layer, one owner per `pointerId`, one hold count per action (`press`/`release`). Touch holds reset on any screen change, on orientation change, and when the tab is hidden. `jump` and `grenade` are edges and are never cleared on release.
+- Left thumb: floating stick (`src/lib/ui/touch/FloatingStick.svelte`; pure maths and tests in `stick.ts` / `stick.test.ts`). The ring appears under the thumb and trails it past its radius. Digital output: left, right, up only (dead zone 0.22, x 0.30, up 0.50, hysteresis 0.08; down turns nothing on). Its zone is the left 45 %, below the HUD, and sits outside the button layer. Output goes through the same hold counts. `resetTouch()` cancels it; the same finger does not resume until it lifts and touches again.
+- Right thumb: round SHOOT (largest, corner), JUMP and GRENADE (45-degree arc) with `data-action`, using the delegated pointer code (slide between buttons). Controls are hidden for `pointer: fine`.
 - HUD: lives shows the hero face icon; the grenade counter (`X{n}`) sits under it and turns red at 0. The boss bar shrinks, and takes its own row under `@container game (max-width: 480px)`.
 - Boss arena: the arena is `±ARENA_HALF` (22) around the boss spawn. The hero keeps `ARENA_WALL_MARGIN` (3) from each wall, so the view never cuts the hero. The end gate opens only when the boss is dead.
 - Prewarm (`render/prewarm.ts`): the menu runs one task per idle slot. START runs only `prewarmStartCount` tasks (player, jungle ground and platform). The rest continue in idle slots, stage 1 before stage 2.

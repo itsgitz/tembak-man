@@ -12,15 +12,15 @@
   import type { AudioEngine } from '$lib/game/audio/sfx.js';
   import type { Entity } from '$lib/game/types.js';
   import { getTitleArt, ART_W, ART_H } from '$lib/ui/title-art.js';
-  import {
-    heroFaceIcon, grenadeIcon, speakerIcon, arrowLeftIcon, arrowRightIcon,
-    jumpIcon, bulletIcon, gunUpIcon,
-  } from '$lib/ui/icons.js';
+  import { heroFaceIcon, grenadeIcon, speakerIcon, jumpIcon, bulletIcon } from '$lib/ui/icons.js';
   import PixelText from '$lib/ui/PixelText.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
+  import FloatingStick from '$lib/ui/touch/FloatingStick.svelte';
+  import { NONE, type StickOut } from '$lib/ui/touch/stick.js';
 
   type Action = 'left' | 'right' | 'up' | 'jump' | 'shoot' | 'grenade';
   const ACTIONS: Action[] = ['left', 'right', 'up', 'jump', 'shoot', 'grenade'];
+  const STICK_ACTIONS = ['left', 'right', 'up'] as const;
 
   let container: HTMLDivElement;
   let artCanvas: HTMLCanvasElement | undefined = $state();
@@ -152,6 +152,17 @@
     }
   }
 
+  // the floating stick drives left, right and up through the same hold counts as the buttons
+  let stick = $state<{ cancel(): void } | undefined>();
+  let stickOut: StickOut = NONE;
+  function onStick(out: StickOut): void {
+    for (const a of STICK_ACTIONS) {
+      if (out[a] === stickOut[a]) continue;
+      if (out[a]) press(a); else release(a);
+    }
+    stickOut = out;
+  }
+
   // a finger moves from one button to another: the old action releases, the new one presses
   function setOwner(id: number, next: Action | null): void {
     const prev = owners.get(id) ?? null;
@@ -184,6 +195,8 @@
 
   // drop every touch hold: rotation, tab hidden, or any lost input
   function resetTouch(): void {
+    stick?.cancel(); // may release stick directions; the counts are zeroed below anyway
+    stickOut = NONE;
     activePointers.clear();
     owners.clear();
     for (const a of ACTIONS) { holdCount[a] = 0; pressed[a] = false; }
@@ -290,11 +303,8 @@
 
   const buildHero = () => heroFaceIcon();
   const buildGrenade = () => grenadeIcon();
-  const buildArrowLeft = () => arrowLeftIcon();
-  const buildArrowRight = () => arrowRightIcon();
   const buildJump = () => jumpIcon();
   const buildBullet = () => bulletIcon();
-  const buildGunUp = () => gunUpIcon();
   const buildSpeakerOn = () => speakerIcon(false);
   const buildSpeakerOff = () => speakerIcon(true);
   const pad7 = (n: number) => n.toString().padStart(7, '0');
@@ -339,7 +349,9 @@
       </div>
     </div>
 
-    <!-- Touch controls: landscape layout. Left thumb: ◄ ► with AIM above. Right thumb: SHOOT, JUMP, GRENADE. -->
+    <!-- Touch controls: landscape layout. Left thumb: floating stick (its own pointer zone, outside the
+         button layer). Right thumb: SHOOT, JUMP, GRENADE. -->
+    <FloatingStick bind:this={stick} onchange={onStick} />
     <div
       class="touch-controls"
       role="group"
@@ -351,17 +363,8 @@
       onlostpointercapture={touchUp}
       oncontextmenu={(e) => e.preventDefault()}
     >
-      <button type="button" class="act act-left" class:pressed={pressed.left} data-action="left" aria-label="Left">
-        <PixelIcon build={buildArrowLeft} scale={iconScale} />
-      </button>
-      <button type="button" class="act act-right" class:pressed={pressed.right} data-action="right" aria-label="Right">
-        <PixelIcon build={buildArrowRight} scale={iconScale} />
-      </button>
-      <button type="button" class="act act-up" class:pressed={pressed.up} data-action="up" aria-label="Aim up (hold)">
-        <PixelIcon build={buildGunUp} scale={iconScale} />
-      </button>
       <button type="button" class="act act-shoot" class:pressed={pressed.shoot} data-action="shoot" aria-label="Shoot">
-        <PixelIcon build={buildBullet} scale={iconScale - 1} />
+        <PixelIcon build={buildBullet} scale={iconScale} />
       </button>
       <button type="button" class="act act-jump" class:pressed={pressed.jump} data-action="jump" aria-label="Jump">
         <PixelIcon build={buildJump} scale={iconScale} />
@@ -621,12 +624,12 @@
 
   /* Touch controls. Sizes follow the root height, so 568x320 through 932x430 never overlap. */
   .touch-controls {
-    --b: clamp(52px, 17cqh, 74px);   /* main button */
-    --s: calc(var(--b) * 1.25);      /* SHOOT */
+    --b: clamp(52px, 17cqh, 74px);   /* round button */
+    --s: calc(var(--b) * 1.6);       /* SHOOT */
     --g: clamp(6px, 2cqh, 10px);     /* gap */
     --mb: calc(clamp(8px, 3cqh, 14px) + var(--sa-b));
-    --ml: calc(clamp(8px, 3cqh, 14px) + var(--sa-l));
     --mr: calc(clamp(8px, 3cqh, 14px) + var(--sa-r));
+    --ink: #120812;
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -648,11 +651,11 @@
     padding: 0;
     width: var(--b);
     height: var(--b);
-    border: 3px solid var(--ink);
-    border-radius: 8px;
-    background: linear-gradient(#f4eedc, #b8ae94 55%, #7a6a52);
-    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 4px 0 var(--ink);
-    opacity: 0.6;
+    border: 2px solid rgba(244, 238, 220, 0.9);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fffdf2, #e2d9bd 50%, #8a7c5e 100%);
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22), 0 3px 0 var(--ink);
+    opacity: 0.85;
     pointer-events: auto;
     touch-action: none;
     cursor: pointer;
@@ -666,7 +669,7 @@
   .act.pressed {
     opacity: 1;
     transform: translateY(3px);
-    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 1px 0 var(--ink);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22), 0 1px 0 var(--ink);
     filter: brightness(1.2);
   }
 
@@ -674,39 +677,41 @@
     pointer-events: none;
   }
 
-  /* left thumb: ◄ ► side by side, AIM centred above them */
-  .act-left { left: var(--ml); bottom: var(--mb); }
-  .act-right { left: calc(var(--ml) + var(--b) + var(--g)); bottom: var(--mb); }
-  .act-up {
-    left: calc(var(--ml) + var(--b) / 2 + var(--g) / 2);
-    bottom: calc(var(--mb) + var(--b) + var(--g));
+  /* hub: SHOOT in the corner (largest); JUMP to its left; GRENADE up and left, on a 45-degree arc */
+  .act-shoot {
+    right: var(--mr);
+    bottom: var(--mb);
+    width: var(--s);
+    height: var(--s);
+    background: radial-gradient(circle at 35% 30%, #ffc0a6, #d8302a 55%, #7a1420);
   }
-
-  /* right thumb: SHOOT in the corner (largest), JUMP and GRENADE to its left */
-  .act-shoot { right: var(--mr); bottom: var(--mb); width: var(--s); height: var(--s); }
-  .act-jump { right: calc(var(--mr) + var(--s) + var(--g)); bottom: var(--mb); }
-  .act-grenade { right: calc(var(--mr) + var(--s) + var(--b) + var(--g) * 2); bottom: var(--mb); }
-
-  .act-shoot { background: linear-gradient(#ff8a6a, #d8302a 55%, #7a1420); }
-  .act-grenade { background: linear-gradient(#9ad0ff, #2a6ad8 55%, #1a3a7a); }
+  .act-jump {
+    right: calc(var(--mr) + var(--s) + var(--g));
+    bottom: calc(var(--mb) + var(--s) / 2 - var(--b) / 2);
+  }
+  .act-grenade {
+    right: calc(var(--mr) + var(--s) / 2 + (var(--s) / 2 + var(--g) + var(--b) / 2) * 0.7071 - var(--b) / 2);
+    bottom: calc(var(--mb) + var(--s) / 2 + (var(--s) / 2 + var(--g) + var(--b) / 2) * 0.7071 - var(--b) / 2);
+    background: radial-gradient(circle at 35% 30%, #d6ecff, #2a6ad8 55%, #1a3a7a);
+  }
 
   .act-grenade.empty {
     filter: grayscale(1) brightness(0.7);
     opacity: 0.4;
   }
 
-  /* ammo badge on the grenade button */
+  /* ammo count on the grenade button */
   .badge {
     position: absolute;
-    top: -10px;
-    right: -10px;
+    top: -12px;
+    right: -6px;
     min-width: 26px;
     height: 26px;
     padding: 0 5px;
     box-sizing: border-box;
     display: grid;
     place-items: center;
-    border: 2px solid var(--gold);
+    border: 2px solid #ffe060;
     border-radius: 13px;
     background: #120812;
     color: #fff0a0;

@@ -101,7 +101,7 @@ interface ActionMap {
   jump: boolean        // edge: true only first frame key is pressed (Space)
   shoot: boolean       // held: true while key held
   grenade: boolean     // edge: true only first frame
-  up: boolean          // held: aim straight up (ArrowUp / W, touch AIM button); optional for older test worlds
+  up: boolean          // held: aim straight up (ArrowUp / W, touch stick pushed up); optional for older test worlds
 }
 ```
 
@@ -143,14 +143,16 @@ Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, set
 
 ### Touch Adapter
 
-On-screen buttons are Svelte DOM elements over the canvas, shown only on coarse pointers. One pointer listener on the touch layer tracks every finger by `pointerId`, and finds the button under each finger with `elementFromPoint`. A finger can slide between LEFT, RIGHT and AIM. Pressing a button sets its `ActionMap` flag, and a per-action hold count keeps it set while any finger still holds it.
+Left thumb: a floating analog stick (`ui/touch/FloatingStick.svelte`, maths in `ui/touch/stick.ts`). Its digital output drives `left`, `right` and `up` only. The ring appears under the thumb and trails it past its radius. Down turns nothing on. Its hit zone is the left 45 % below the HUD, outside the button layer.
+
+Right thumb: round SHOOT, JUMP and GRENADE buttons. One pointer listener on that layer tracks every finger by `pointerId`, and finds the button under each finger with `elementFromPoint`. A finger can slide between the three buttons. Pressing a button sets its `ActionMap` flag, and a per-action hold count keeps it set while any finger still holds it. The stick uses the same hold counts.
 
 Layout, landscape (the phone is rotated by CSS in touch portrait, so this layout always applies):
 
 ```
- bottom-left (left thumb)           bottom-right (right thumb)
- [AIM]                              [GRENADE] [JUMP] [SHOOT]
- [◄] [►]                                       (SHOOT is largest, in the corner)
+ left thumb                         right thumb
+ [stick zone, floating ring]        [GRENADE] [JUMP] [SHOOT]
+                                               (SHOOT is largest, in the corner)
 ```
 
 Release rules: `left`, `right`, `up` and `shoot` clear when their last finger lifts. `jump` and `grenade` are one-shot edges, so a release never clears them: the sim clears them after it reads them. A tap that starts and ends between two ticks still throws or jumps. The grenade button shows the ammo count and looks disabled at 0; a press at 0 does nothing.

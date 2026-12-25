@@ -64,46 +64,11 @@ const COPPER = 0xc8742e;
 const COPPER_LIGHT = 0xe8905a;
 const SPARK = 0xfff0c0;
 
-/** Solid triangle pointing left, 9x9 px. Apex at the left centre, wide base on the right. */
-export function arrowLeftIcon(): Pix {
-  const p = new Pix(9, 9);
-  for (let x = 0; x < 9; x++) {
-    const half = Math.floor(x / 2);
-    for (let y = 4 - half; y <= 4 + half; y++) p.px(x, y, DARK);
-  }
-  return p;
-}
-
-/** Solid triangle pointing right, 9x9 px. */
-export function arrowRightIcon(): Pix {
-  const p = new Pix(9, 9);
-  for (let x = 0; x < 9; x++) {
-    const half = Math.floor((8 - x) / 2);
-    for (let y = 4 - half; y <= 4 + half; y++) p.px(x, y, DARK);
-  }
-  return p;
-}
-
 /** Solid block arrow pointing up, 11x11 px: a wide head over a thick shaft. Used for JUMP. */
 export function jumpIcon(): Pix {
   const p = new Pix(11, 11);
   for (let r = 0; r <= 5; r++) for (let x = 5 - r; x <= 5 + r; x++) p.px(x, r, DARK);
   for (let y = 5; y <= 10; y++) for (let x = 3; x <= 7; x++) p.px(x, y, DARK);
-  return p;
-}
-
-/** Crosshair ring with an up arrowhead inside it, 11x11 px. Used for AIM (hold to aim up). */
-export function gunUpIcon(): Pix {
-  const p = new Pix(11, 11);
-  for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
-    const d = Math.hypot(x - 5, y - 5);
-    if (d >= 3.6 && d <= 5) p.px(x, y, DARK);
-  }
-  // arrowhead inside the ring: apex at the top, then a shaft down the middle
-  p.px(5, 2, DARK);
-  for (let x = 4; x <= 6; x++) p.px(x, 3, DARK);
-  for (let x = 3; x <= 7; x++) p.px(x, 4, DARK);
-  for (let y = 5; y <= 8; y++) for (let x = 4; x <= 6; x++) p.px(x, y, DARK);
   return p;
 }
 
