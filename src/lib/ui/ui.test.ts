@@ -50,11 +50,16 @@ test('logo M and W are different 9x11 masks with diagonals', () => {
   expect(bits(logoGlyph('H'))).not.toBe(m);
 });
 
-test('logo line fills about 65% of the 480 px frame at scale 3', () => {
-  const share = (logoWidth('METAL SLUG') * 3 + 3 * 6) / ART_W;
+test('TEMBAKMAN logo has B, K, N glyphs distinct from each other and from the rest', () => {
+  const set = ['B', 'K', 'N', 'M', 'W', 'H'].map((k) => bits(logoGlyph(k)));
+  expect(new Set(set).size).toBe(set.length);
+});
+
+test('TEMBAKMAN logo line fills 60-72% of the 480 px frame at scale 3', () => {
+  const share = (logoWidth('TEMBAKMAN') * 3 + 3 * 6) / ART_W;
   expect(share).toBeGreaterThan(0.6);
   expect(share).toBeLessThan(0.72);
-  expect(buildLogo('METAL SLUG', 3).w).toBeGreaterThan(0);
+  expect(buildLogo('TEMBAKMAN', 3).w).toBeGreaterThan(0);
 });
 
 test('title art is 480x270 and memoised (same object on repeat calls)', () => {

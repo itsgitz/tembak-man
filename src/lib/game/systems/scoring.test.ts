@@ -83,4 +83,52 @@ describe('hi-score persistence', () => {
     expect(s.loadHiScore()).toBe(0);
     expect(() => s.saveHiScore()).not.toThrow();
   });
+  test('old metalSlugPwa key migrates to tembakMan key and keeps the old key', () => {
+    const storage = new Map<string, string>([['metalSlugPwa:hiScore', '4200']]);
+    const s = new Scoring(3, {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, v),
+    });
+    expect(s.loadHiScore()).toBe(4200);
+    expect(storage.get('tembakMan:hiScore')).toBe('4200');
+    expect(storage.get('metalSlugPwa:hiScore')).toBe('4200');
+  });
+  test('new tembakMan key wins over old metalSlugPwa key', () => {
+    const storage = new Map<string, string>([
+      ['tembakMan:hiScore', '900'],
+      ['metalSlugPwa:hiScore', '4200'],
+    ]);
+    const s = new Scoring(3, {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, v),
+    });
+    expect(s.loadHiScore()).toBe(900);
+    expect(storage.get('tembakMan:hiScore')).toBe('900');
+  });
+  test('no stored score under either key gives 0 and writes nothing', () => {
+    const storage = new Map<string, string>();
+    const s = new Scoring(3, {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, v),
+    });
+    expect(s.loadHiScore()).toBe(0);
+    expect(storage.size).toBe(0);
+  });
+  test('invalid old value behaves as no score and is not migrated', () => {
+    const storage = new Map<string, string>([['metalSlugPwa:hiScore', 'abc']]);
+    const s = new Scoring(3, {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, v),
+    });
+    expect(s.loadHiScore()).toBe(0);
+    expect(storage.has('tembakMan:hiScore')).toBe(false);
+  });
+  test('migration still returns the old score when writing the new key throws', () => {
+    const storage = new Map<string, string>([['metalSlugPwa:hiScore', '777']]);
+    const s = new Scoring(3, {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: () => { throw new Error('quota'); },
+    });
+    expect(s.loadHiScore()).toBe(777);
+  });
 });

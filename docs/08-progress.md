@@ -1,4 +1,4 @@
-# Metal Slug PWA — Build Progress
+# TembakMan — Build Progress
 
 ## How to Run Locally
 
@@ -196,7 +196,7 @@ bun test           # run game-core unit tests
 - SHOOT, JUMP and GRENADE are round, in the prototype B positions. The stick zone is outside the button layer and sits below the HUD.
 - `resetTouch()` cancels the stick. The same finger does not resume until it lifts and touches again.
 - Fixed: the hero torso and muzzle flash vanished on shots after about half a second of running (`RUN_BOB` index not wrapped, NaN position).
-- `bun test`: 340 pass.
+- `bun test`: 346 pass.
 
 ## Known Gaps / Next Steps
 
@@ -204,7 +204,7 @@ bun test           # run game-core unit tests
 |------|----------|-------|
 | Visual play-through (browser test) | High | Headless browsers unavailable in env — verify manually in browser |
 | Swap to `adapter-vercel` for deploy | Low | Switch back before deploying; requires Node ≤22 locally OR Vercel CI handles it |
-| Custom icons (non-placeholder) | Low | Replace solid-color PNGs with actual Metal Slug-style art |
+| Custom icons (non-placeholder) | Low | Replace solid-color PNGs with final pixel art |
 | Power-ups / weapon variety | Low | Candidate for Milestone 4 (heavy MG, spread shot, health pickup) |
 
 ---

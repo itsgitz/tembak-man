@@ -4,6 +4,7 @@
   import { createScene } from '$lib/game/render/scene.js';
   import { createRenderer } from '$lib/game/render/renderer.js';
   import { createGame } from '$lib/game/game.js';
+  import { Scoring } from '$lib/game/systems/scoring.js';
   import { prewarmTasks, prewarmStartCount } from '$lib/game/render/prewarm.js';
   import { createAudioEngine } from '$lib/game/audio/sfx.js';
   import type { GameInstance } from '$lib/game/game.js';
@@ -270,6 +271,8 @@
     sceneCtx = createScene(container);
     renderer = createRenderer(sceneCtx);
     audio = createAudioEngine();
+    // show the stored hi-score on the menu before the first start
+    gameState.hiScore = new Scoring(3).loadHiScore();
     muted = localStorage.getItem('sfx-muted') === '1';
     audio.setMuted(muted);
 
@@ -391,7 +394,7 @@
       <div class="title-stage">
         <canvas class="title-art" bind:this={artCanvas} aria-hidden="true"></canvas>
         <div class="scan" aria-hidden="true"></div>
-        <h1 class="sr-only">METAL SLUG PWA</h1>
+        <h1 class="sr-only">TembakMan</h1>
       </div>
       <div class="fill fill-bottom"></div>
       {#if gameState.hiScore > 0}

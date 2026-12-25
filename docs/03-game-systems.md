@@ -212,14 +212,25 @@ Boss death (hp ≤ 0) → triggers stage-clear (or victory for stage 2) via `Wor
 ### High Score (localStorage)
 
 ```typescript
-const LS_KEY = 'metalSlugPwa:hiScore'
+const LS_KEY = 'tembakMan:hiScore'
+const LEGACY_LS_KEY = 'metalSlugPwa:hiScore'  // pre-rename key; read once, never deleted
 
 function loadHiScore(): number {
   try {
-    return parseInt(localStorage.getItem(LS_KEY) ?? '0', 10) || 0
+    const raw = localStorage.getItem(LS_KEY)
+    if (raw !== null) return parseHiScore(raw)
+    const legacy = localStorage.getItem(LEGACY_LS_KEY)
+    const score = parseHiScore(legacy)
+    if (legacy !== null && score > 0) localStorage.setItem(LS_KEY, String(score))  // migrate
+    return score
   } catch {
     return 0  // private browsing / storage blocked
   }
+}
+
+// Digits only; missing or invalid text counts as no score
+function parseHiScore(raw: string | null): number {
+  return raw !== null && /^\d+$/.test(raw.trim()) ? parseInt(raw, 10) : 0
 }
 
 function saveHiScore(score: number): void {

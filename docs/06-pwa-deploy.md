@@ -20,9 +20,9 @@ export default defineConfig({
     SvelteKitPWA({
       registerType: 'prompt',   // show "update available" UI, don't auto-reload
       manifest: {
-        name: 'Metal Slug PWA',
-        short_name: 'MetalSlug',
-        description: 'Run-and-gun side-scroller. Plays offline.',
+        name: 'TembakMan',
+        short_name: 'TembakMan',
+        description: 'A side-scrolling run-and-gun game that runs in your browser.',
         theme_color: '#1a1a2e',
         background_color: '#1a1a2e',
         display: 'standalone',

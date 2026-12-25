@@ -8,8 +8,9 @@ export default defineConfig({
     SvelteKitPWA({
       registerType: 'prompt',
       manifest: {
-        name: 'Metal Slug PWA',
-        short_name: 'MetalSlug',
+        name: 'TembakMan',
+        short_name: 'TembakMan',
+        description: 'A side-scrolling run-and-gun game that runs in your browser.',
         display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
         orientation: 'landscape',

@@ -1,8 +1,8 @@
-# Metal Slug PWA — Overview
+# TembakMan — Overview
 
 ## Pitch
 
-Browser-based 2.5D side-scrolling run-and-gun game in the spirit of Metal Slug. Runs offline as a Progressive Web App. Stateless — no server, no database, no login. Anyone can open the URL and play immediately, like the Chrome dinosaur game.
+Browser-based 2.5D side-scrolling run-and-gun game. Runs offline as a Progressive Web App. Stateless — no server, no database, no login. Anyone can open the URL and play immediately, like the Chrome dinosaur game.
 
 ## MVP Feature List
 
@@ -36,7 +36,7 @@ Browser-based 2.5D side-scrolling run-and-gun game in the spirit of Metal Slug. 
 - No backend server, database, or API
 - No WebSockets or real-time multiplayer
 - No user sessions, accounts, or auth
-- No copyrighted Metal Slug assets (sprites, audio) — all assets procedural geometry + colors
+- All assets are original and procedural (sprites, audio) — geometry and colors built in code
 - No GLTF/OBJ model loading pipeline in MVP
 - No ECS (entity-component system) — flat entity array is sufficient at this scale
 

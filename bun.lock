@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "metal-slug-pwa",
+      "name": "tembak-man",
       "dependencies": {
         "three": "^0.170.0",
       },

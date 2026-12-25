@@ -28,6 +28,9 @@ const STROKES: Record<string, Pt[][]> = {
   G: [[[R, 2.6], [6.4, T], [2.8, T], [L, 3.4], [L, 8.0], [2.8, B], [6.2, B], [R, 7.8], [R, 6.2], [C + 0.6, 6.2]]],
   P: [[[L, B], [L, T], [6.4, T], [R, 2.8], [R, 4.2], [6.4, MID], [L, MID]]],
   W: [[[0.9, T], [2.4, B], [C, 4.3], [6.6, B], [8.1, T]]],
+  B: [[[L, B], [L, T], [6.2, T], [R, 3.0], [6.2, MID], [L, MID]], [[L, MID], [6.8, MID], [R, 7.4], [6.8, B], [L, B]]],
+  K: [[[L, T], [L, B]], [[R, T], [L, 7.0]], [[3.6, 5.2], [R, B]]],
+  N: [[[L, B], [L, T], [R, B], [R, T]]],
 };
 
 function distToSeg(px: number, py: number, a: Pt, b: Pt): number {

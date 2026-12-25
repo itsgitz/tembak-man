@@ -1,4 +1,4 @@
-# Metal Slug PWA — Claude Code Instructions
+# TembakMan — Claude Code Instructions
 
 ## Runtime & Package Manager
 
@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (340 tests, all pass)
+- `bun test` — run unit tests (346 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -19,11 +19,12 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 - **Game core:** plain TypeScript — no Svelte/Three.js imports (keeps it `bun test`-able)
 - **Renderer:** Three.js, orthographic camera, pixel-art sprites (procedural pixel buffers baked to atlases, see Milestone 4)
 - **PWA:** `@vite-pwa/sveltekit` (Workbox precache)
-- **Deploy:** Vercel (https://metal-slug-pwa.vercel.app/)
+- **Repo:** https://github.com/itsgitz/tembak-man
+- **Deploy:** Vercel (https://tembak-man.lkscc.my.id)
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 340 tests pass (bun test).
+All core gameplay implemented and working. 346 tests pass (bun test).
 
 ### What exists
 
@@ -85,7 +86,7 @@ All core gameplay implemented and working. 340 tests pass (bun test).
 
 - Game core (`src/lib/game/`) must never import from `svelte` or `three` — except `state.svelte.ts` (thin bridge) and `audio/sfx.ts` (presentation layer, WebAudio OK)
 - Never mutate `$state` per frame inside the game loop — push to runes store on value change only
-- All game assets are procedural (pixel buffers built in code) — no external sprites, GLTF, or copyrighted assets
+- All game assets are original and procedural (pixel buffers built in code) — no external sprites or GLTF files; all assets are original
 - No audio files — all SFX synthesized via WebAudio oscillators/noise buffers
 
 ## Testing

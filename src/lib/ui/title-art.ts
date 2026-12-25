@@ -16,6 +16,8 @@ export const ART_H = 270;
 
 /** Top third of the frame, where the logo sits. Darkened so the lettering reads. */
 const TOP_THIRD = 90;
+/** Logo top in art px: centred in the darkened top third (logo is 54 px tall at scale 3). */
+const LOGO_Y = 18;
 /** Ground top line in art px. Hero, soldiers and tank stand on it. */
 const GROUND_TOP = 246;
 /** Industrial layers keep their ground at tile row 208; shift so it lands on GROUND_TOP. */
@@ -112,10 +114,8 @@ export function buildTitleArt(): Pix {
   p.blit(hero, 0, GROUND_TOP + 4 - hero.h);
 
   // logo over the darkened top third
-  const logo = buildLogo('METAL SLUG', 3);
-  const sub = buildLogo('PWA', 2);
-  p.blit(logo, Math.floor((ART_W - logo.w) / 2), 8);
-  p.blit(sub, Math.floor((ART_W - sub.w) / 2), 8 + logo.h + 2);
+  const logo = buildLogo('TEMBAKMAN', 3);
+  p.blit(logo, Math.floor((ART_W - logo.w) / 2), LOGO_Y);
   return p;
 }
 
