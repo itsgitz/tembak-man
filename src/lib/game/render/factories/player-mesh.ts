@@ -112,7 +112,7 @@ function animatePlayer(
   }
 
   // shoot frames have no baked bob: shift torso and flash by the run bob so they track the legs
-  const runBob = shooting && moving ? RUN_BOB[legIdx] / PX : 0;
+  const runBob = shooting && moving ? RUN_BOB[legIdx % RUN_BOB.length] / PX : 0;
   torso.position.y = runBob;
   flash.position.y = TIP_Y + runBob;
   flashUp.position.y += runBob;
