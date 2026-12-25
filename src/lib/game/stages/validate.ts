@@ -1,7 +1,11 @@
 import type { StageConfig } from './types.js';
 
 export function validateStage(config: StageConfig): void {
-  const { length, cameraMaxX, spawns, bossTrigger, endGate, platforms } = config;
+  const { length, cameraMaxX, spawns, bossTrigger, endGate, platforms, bosses } = config;
+
+  if (!bosses || bosses.length === 0) {
+    throw new Error(`stage ${config.id} needs at least one boss in bosses`);
+  }
 
   if (cameraMaxX !== length) {
     throw new Error(`cameraMaxX (${cameraMaxX}) must equal length (${length})`);

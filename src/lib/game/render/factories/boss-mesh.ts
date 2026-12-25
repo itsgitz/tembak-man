@@ -7,6 +7,7 @@ import {
   BOSS_MUZZLE_PX,
   BOSS_TURRET_PX,
   BOSS_DIE_MS,
+  DEFAULT_BOSS,
   bossDeathPose,
   buildBossCannonFrames,
   buildBossEyeFrames,
@@ -15,14 +16,17 @@ import {
   buildBossMuzzleFrames,
   buildBossTrackFrames,
   buildBossTurretFrames,
+  type BossKind,
 } from './boss-frames.js';
+import { BOSS_SKINS } from './bosses/index.js';
 
-// Pixel-art war tank. Presentation only (render/). Hitbox 4x3 units; the art is larger on purpose.
+// Pixel-art boss. Presentation only (render/). Hitbox 4x3 units; the art is larger on purpose.
 // Group origin = hitbox bottom-centre = ground line. Sprites are authored facing RIGHT; root.scale.x flips.
+// Legs, wheels and belt play their moving cycle only while the boss moves ('roll'); otherwise they rest ('still').
 
 const DIE_MS = BOSS_DIE_MS;
-const MS_PER_HULL_FRAME = 110;
 const BELT_PX_PER_UNIT = PX_PER_UNIT; // belt travel: 1 world unit = 16 px of track scroll
+const MOVE_EPS = 0.05; // units/s below which the boss counts as stopped
 
 // damage index 0..2 by phase 1..3
 const HULL_ANIM = ['d1', 'd2', 'd3'] as const;
@@ -34,6 +38,11 @@ function bodySprite(key: string, build: SheetBuild, order: number): SpriteMesh {
   const s = createSprite(bakeSheet(key, build));
   s.renderOrder = bandOrder(RENDER_BAND.boss, order);
   return s;
+}
+
+/** Sheet key per kind: the sprite cache must not mix two bosses. */
+function keyOf(name: string, kind: BossKind): string {
+  return `boss-${name}-${kind}`;
 }
 
 function animateBoss(
@@ -49,12 +58,18 @@ function animateBoss(
   const di = phase <= 1 ? 0 : phase === 2 ? 1 : 2;
   const hit = (state.hitFlash ?? 0) > 0;
 
-  // hull: idle engine vibration (2 frames)
-  (parts.hull as SpriteMesh).setFrame(hit ? HULL_HIT[di] : HULL_ANIM[di], Math.floor(state.tMs / MS_PER_HULL_FRAME));
+  // hull: idle shake (2 frames); the period is per kind (engine shake, or slower breathing)
+  const idleMs = (root.userData.idleFrameMs as number | undefined) ?? 110;
+  (parts.hull as SpriteMesh).setFrame(hit ? HULL_HIT[di] : HULL_ANIM[di], Math.floor(state.tMs / idleMs));
 
-  // tracks: scroll with the belt speed; sign of vx gives direction
-  local.trackPx = (local.trackPx ?? 0) + (state.vx * BELT_PX_PER_UNIT * dt) / 1000;
-  (parts.tracks as SpriteMesh).setFrame(hit ? 'rollh' : 'roll', Math.floor(local.trackPx));
+  // legs, wheels and belt: step only while moving; sign of vx gives direction
+  const moving = Math.abs(state.vx) > MOVE_EPS;
+  if (moving) {
+    local.trackPx = (local.trackPx ?? 0) + (state.vx * BELT_PX_PER_UNIT * dt) / 1000;
+    (parts.tracks as SpriteMesh).setFrame(hit ? 'rollh' : 'roll', Math.floor(local.trackPx));
+  } else {
+    (parts.tracks as SpriteMesh).setFrame(hit ? 'stillh' : 'still', 0);
+  }
 
   (parts.turret as SpriteMesh).setFrame(hit ? HULL_HIT[di] : HULL_ANIM[di], 0);
   (parts.cannon as SpriteMesh).setFrame(hit ? 'idleh' : 'idle', 0);
@@ -81,8 +96,10 @@ function animateBoss(
     if (state.telegraph) muzzle.setFrame('charge', Math.floor(state.tMs / 90));
   }
 
-  // eyes: steady glow, brighter while charging
-  (parts.eyes as SpriteMesh).setFrame(state.telegraph ? 'hot' : 'eyes', Math.floor(state.tMs / 220));
+  // eyes: steady glow, brighter while charging; phase 3 shows the broken eye
+  const broken = phase >= 3;
+  const eyeAnim = broken ? (state.telegraph ? 'brokenhot' : 'broken') : state.telegraph ? 'hot' : 'eyes';
+  (parts.eyes as SpriteMesh).setFrame(eyeAnim, Math.floor(state.tMs / 220));
 
   // damage smoke and flames from phase 2
   const fx = parts.fx as SpriteMesh;
@@ -121,29 +138,29 @@ function dieBoss(
 }
 
 // Local x is centred on the hitbox (boss w = 4): the group origin is at hitbox bottom-centre.
-export function createBossMesh(_phase = 1): THREE.Group {
+export function createBossMesh(kind: BossKind = DEFAULT_BOSS): THREE.Group {
   const group = new THREE.Group();
 
-  const hull = bodySprite('boss-hull', buildBossHullFrames, 1);
-  const tracks = bodySprite('boss-tracks', buildBossTrackFrames, 2);
+  const hull = bodySprite(keyOf('hull', kind), () => buildBossHullFrames(kind), 1);
+  const tracks = bodySprite(keyOf('tracks', kind), () => buildBossTrackFrames(kind), 2);
 
   // turret pivot at turret centre; turret and cannon sprites offset so the pivot is the tank's ground-zero frame
   const turretPivot = new THREE.Group();
   turretPivot.position.set(0, BOSS_TURRET_PX / PX_PER_UNIT, 0);
-  const turret = bodySprite('boss-turret', buildBossTurretFrames, 3);
+  const turret = bodySprite(keyOf('turret', kind), () => buildBossTurretFrames(kind), 3);
   turret.position.set(0, -BOSS_TURRET_PX / PX_PER_UNIT, 0);
 
   // main cannon pivots for recoil; its origin is the ground line again
   const cannonPivot = new THREE.Group();
   cannonPivot.position.set(0, -BOSS_TURRET_PX / PX_PER_UNIT, 0);
-  const cannon = bodySprite('boss-cannon', buildBossCannonFrames, 4);
+  const cannon = bodySprite(keyOf('cannon', kind), () => buildBossCannonFrames(kind), 4);
 
   const muzzle = createSprite(bakeSheet('boss-muzzle', buildBossMuzzleFrames), { anchorX: 0.5, anchorY: 0.5 });
   muzzle.renderOrder = bandOrder(RENDER_BAND.boss, 5);
   muzzle.position.set(BOSS_MUZZLE_PX.x / PX_PER_UNIT, BOSS_MUZZLE_PX.y / PX_PER_UNIT, 0.02);
 
-  const eyes = bodySprite('boss-eyes', buildBossEyeFrames, 6);
-  const fx = bodySprite('boss-fx', buildBossFxFrames, 7);
+  const eyes = bodySprite(keyOf('eyes', kind), () => buildBossEyeFrames(kind), 6);
+  const fx = bodySprite(keyOf('fx', kind), () => buildBossFxFrames(kind), 7);
 
   turretPivot.add(turret, cannonPivot);
   cannonPivot.add(cannon, muzzle);
@@ -162,6 +179,7 @@ export function createBossMesh(_phase = 1): THREE.Group {
     fx,
   };
   group.userData.parts = parts;
+  group.userData.idleFrameMs = BOSS_SKINS[kind].idleFrameMs;
   group.userData.animate = animateBoss as AnimateFn;
   group.userData.die = dieBoss as DieFn;
   group.userData.dieMs = DIE_MS;

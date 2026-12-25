@@ -8,6 +8,8 @@ export interface GameState {
   stageIndex: number;
   bossHp: number;
   bossHpMax: number;
+  /** Name of the boss on screen (BOSS_NAMES), empty when none. */
+  bossName: string;
   grenades: number;
 }
 
@@ -19,6 +21,7 @@ export const gameState = $state<GameState>({
   stageIndex: 0,
   bossHp: 0,
   bossHpMax: 0,
+  bossName: '',
   grenades: 10,
 });
 
@@ -45,6 +48,10 @@ export function setBossHp(hp: number, max?: number): void {
   if (max !== undefined && gameState.bossHpMax !== max) gameState.bossHpMax = max;
 }
 
+export function setBossName(name: string): void {
+  if (gameState.bossName !== name) gameState.bossName = name;
+}
+
 export function advanceStage(): void {
   gameState.stageIndex = gameState.stageIndex + 1;
 }
@@ -53,4 +60,5 @@ export function resetForStage(stageIndex: number): void {
   gameState.stageIndex = stageIndex;
   gameState.bossHp = 0;
   gameState.bossHpMax = 0;
+  gameState.bossName = '';
 }

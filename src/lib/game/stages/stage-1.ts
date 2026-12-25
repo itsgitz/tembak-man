@@ -4,6 +4,7 @@ export const stage1: StageConfig = {
   id: 1,
   name: 'Jungle Outpost',
   theme: 'jungle',
+  bosses: ['komodo', 'kumbang'],
   length: 200,
   cameraMinX: 0,
   cameraMaxX: 200,

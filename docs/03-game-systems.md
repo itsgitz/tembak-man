@@ -190,6 +190,13 @@ Boss death (hp ≤ 0) → triggers stage-clear (or victory for stage 2) via `Wor
 
 **Boss arena:** on boss trigger the arena is `[min(bossSpawnX − 17, player.x), bossSpawnX + 17]`. The camera follows the player inside the arena. If the arena is narrower than the view, the camera centres. The player and the boss cannot leave the arena; the boss stops its velocity at the edge. The boss enters from just off screen, never in view. Outside the fight the player stays in `[cameraMinX, cameraMaxX − w]`.
 
+## Heroes and Bosses
+
+- Heroes (`src/lib/game/heroes.ts`) play the same. The player entity has an optional `hero` hint; the renderer draws it with `createPlayerMesh(hero)`. Core code never imports three or svelte.
+- Bosses: `StageConfig.bosses` lists the kinds for a stage. `pickBossKind(kinds, random)` picks one at stage start. The boss entity has an optional `bossKind` hint. AI, hitbox and HP do not depend on the kind.
+- Hero storage: `readStoredHero` / `writeStoredHero` on `localStorage['tembakMan:hero']`. A missing, throwing or unknown value reads as the default (`caping`).
+- Selection screen: `HeroSelect.svelte` (the `select` screen). Its rules are in `CLAUDE.md`.
+
 ## Score & Lives
 
 ### Scoring

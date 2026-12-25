@@ -1,9 +1,14 @@
-// Pure pixel frames for the player commando. No three.js, no DOM (scripts/sprite-sheet.ts can load it).
+// Pure pixel frames for the player rig. No three.js, no DOM (scripts/sprite-sheet.ts can load it).
+// One rig draws every hero: the look (ramps, face, shirt, lower legs) comes from a HeroSkin in ./heroes/.
 // Frame: 64x56, feet at the bottom centre (x=32, y=56), facing right. Gun barrel centreline at y=41
 // (15px above the feet), muzzle tip at x=52 (20px right of centre).
 // Layers: LEGS (own sprite), TORSO (own sprite, includes head, arms, gun), FLASH (22x16, own sheet).
+// Builders that draw a hero take `hero: HeroId = DEFAULT_HERO`.
 
-import { Pix, RAMPS, type Ramp } from '../pixel/pix.js';
+import { Pix, RAMPS } from '../pixel/pix.js';
+import { DEFAULT_HERO, type HeroId } from '../../heroes.js';
+import { HERO_SKINS } from './heroes/index.js';
+import { OUT, type HeroSkin, type TorsoPose } from './heroes/skin.js';
 
 export const FRAME_W = 64;
 export const FRAME_H = 56;
@@ -13,7 +18,6 @@ export const FLASH_H = 16;
 export const FLASH_UP_W = 16;
 export const FLASH_UP_H = 16;
 
-const CX = 32;
 /** Muzzle tip in frame pixels. */
 export const MUZZLE_X = 52;
 export const MUZZLE_Y = 41;
@@ -27,19 +31,7 @@ export const AIM_MUZZLE_Y = 20;
 /** Downward recoil in px for aim-up shoot frames 0..2 (the gun pushes down as it fires). */
 export const AIM_SHOOT_KICK = [2, 1, 0] as const;
 
-// Local ramps. Shadows drift to purple, lights to warm yellow.
-const HAIR: Ramp = [0x1e1014, 0x3a2418, 0x5e3a22, 0x84562e, 0xa87a46];
-const TROUSER: Ramp = [0x1a2030, 0x2c3648, 0x4a5a72, 0x6e7f96, 0x9aa8bc];
-const TROUSER_FAR: Ramp = [0x101420, 0x1a2030, 0x2c3648, 0x3e4a60, 0x56647a];
-// Far-leg knee pad: dark blue-grey, not lime.
-const KNEE_FAR: Ramp = [0x141a28, 0x243044, 0x384860, 0x4e6078, 0x6a7e96];
-const BOOT_FAR: Ramp = [0x1a1020, 0x2a1a18, 0x4a2a22, 0x6a3a2a, 0x84503a];
-const SKIN_FAR: Ramp = [0x3a2034, 0x5e3a3a, 0x8a5a54, 0xb0806a, 0xd4a88a];
-const WHITE: Ramp = [0x3a3a5a, 0x7a7a94, 0xb4b4c4, 0xdcdce6, 0xfafaff];
-const OUT = 0x120c14;
-const EYE_WHITE = 0xf4f4f4;
 
-const PALETTE_FACE = { K: OUT, W: EYE_WHITE, S: 0xd4a88a, D: 0x8a5a54 };
 
 // Two-joint leg IK. Hip to ankle, knee bends forward (+x).
 const THIGH = 7;
@@ -60,16 +52,10 @@ function ik(hx: number, hy: number, ax: number, ay: number): [number, number] {
   return [mx + sgn * -uy * h, my + sgn * ux * h];
 }
 
-function drawLeg(p: Pix, hx: number, hy: number, ax: number, ay: number, far: boolean): void {
+function drawLeg(p: Pix, skin: HeroSkin, hx: number, hy: number, ax: number, ay: number, far: boolean): void {
   const [kx, ky] = ik(hx, hy, ax, ay);
-  const trousers = far ? TROUSER_FAR : TROUSER;
-  const boot = far ? BOOT_FAR : RAMPS.leather;
-  p.capsule(hx, hy, kx, ky, 3.4, 2.9, trousers);
-  p.capsule(kx, ky, ax, ay, 2.9, 2.4, trousers);
-  p.ellipse(kx, ky, 2.3, 2.1, far ? KNEE_FAR : RAMPS.olivePaint, { dither: false });
-  // small boot, 8x5, toe points right
-  p.poly([[ax - 3, ay], [ax + 3, ay], [ax + 5, ay + 3], [ax + 5, ay + 4], [ax - 3, ay + 4]], boot);
-  p.rect(ax - 3, ay + 4, 8, 1, boot[0]);
+  p.capsule(hx, hy, kx, ky, 3.4, 2.9, far ? skin.trouserFar : skin.trouser);
+  skin.drawLowerLeg(p, kx, ky, ax, ay, far);
 }
 
 interface LegPose {
@@ -81,13 +67,13 @@ interface LegPose {
 const HIP_Y = 42;
 const GROUND_Y = 51;
 
-function drawLegs(pose: LegPose): Pix {
+function drawLegs(skin: HeroSkin, pose: LegPose): Pix {
   const p = new Pix(FRAME_W, FRAME_H);
   const hy = HIP_Y - pose.bob;
   // pelvis block under the belt, then the two legs
-  p.poly([[24, 41 - pose.bob], [38, 41 - pose.bob], [37, 45 - pose.bob], [25, 45 - pose.bob]], TROUSER);
-  drawLeg(p, 29, hy, pose.fx, pose.fy, true);
-  drawLeg(p, 33, hy, pose.nx, pose.ny, false);
+  p.poly([[24, 41 - pose.bob], [38, 41 - pose.bob], [37, 45 - pose.bob], [25, 45 - pose.bob]], skin.trouser);
+  drawLeg(p, skin, 29, hy, pose.fx, pose.fy, true);
+  drawLeg(p, skin, 33, hy, pose.nx, pose.ny, false);
   return p.outline();
 }
 
@@ -99,161 +85,73 @@ function runAnkle(phiIn: number, hipX: number): [number, number] {
   return [x, GROUND_Y - lift];
 }
 
-export function buildPlayerLegsFrames(): Record<string, Pix[]> {
-  const idle = drawLegs({ nx: 33, ny: GROUND_Y, fx: 29, fy: GROUND_Y, bob: 0 });
+export function buildPlayerLegsFrames(hero: HeroId = DEFAULT_HERO): Record<string, Pix[]> {
+  const skin = HERO_SKINS[hero];
+  const idle = drawLegs(skin, { nx: 33, ny: GROUND_Y, fx: 29, fy: GROUND_Y, bob: 0 });
   const run: Pix[] = [];
   for (let i = 0; i < 8; i++) {
     const phi = i / 8;
     const [nx, ny] = runAnkle(phi, 33);
     const [fx, fy] = runAnkle(phi + 0.5, 29);
-    run.push(drawLegs({ nx, ny, fx, fy, bob: RUN_BOB[i] }));
+    run.push(drawLegs(skin, { nx, ny, fx, fy, bob: RUN_BOB[i] }));
   }
-  const jumpUp = drawLegs({ nx: 38, ny: 45, fx: 30, fy: 46, bob: 0 });
-  const fall = drawLegs({ nx: 40, ny: GROUND_Y, fx: 21, fy: GROUND_Y, bob: 0 });
+  const jumpUp = drawLegs(skin, { nx: 38, ny: 45, fx: 30, fy: 46, bob: 0 });
+  const fall = drawLegs(skin, { nx: 40, ny: GROUND_Y, fx: 21, fy: GROUND_Y, bob: 0 });
   return { idle: [idle], run, jumpUp: [jumpUp], fall: [fall] };
 }
 
-// ---------- torso (head, vest, arms, gun) ----------
+// ---------- torso (head, body, arms, gun) ----------
 
-interface TorsoPose {
-  bob: number;
-  kick: number;
-  flutter: number;
+function drawBody(p: Pix, skin: HeroSkin, pose: TorsoPose, aim = false): void {
+  skin.drawBody(p, pose, aim);
+  skin.drawHead(p, pose.flutter, aim);
 }
 
-const HEAD_X = 23;
-const HEAD_Y = 12;
-const HEAD_ROWS = [
-  '....dHH.dHH.....',
-  '..dHHhHHHhHHd...',
-  '.dHHhhHHhhHHHHd.',
-  '.dHHHhHHHhHHHHHd',
-  'dHHHHHHHHHHHdHHd',
-  'rRRRROOOOOORRRR.',
-  'rrRRRRRRRRRRRRr.',
-  'dHHtsSSSSSSSSS..',
-  'dHssSSSSKKKSKK..',
-  '.dtSsSSSWWKSWK..',
-  '.dsSsSSSWWKSWK..',
-  '..tssSSSSSSSSSS.',
-  '...tsSSSSSStSSS.',
-  '...ttsSSSSSSSS..',
-  '....tssSSKKKS...',
-  '.....ttssSSSs...',
-];
-const HEAD_PALETTE = {
-  H: 0x5e3a22, h: 0x94643a, d: 0x34201a,
-  R: 0xd8322a, r: 0x8a1a2a, O: 0xff7a4a,
-  S: 0xf6c796, s: 0xdc9a6c, t: 0xa8644c,
-  W: 0xffffff, K: 0x1a1016,
-};
-const VEST: Ramp = [0x3a2030, 0x6a3a22, 0x9a5a2e, 0xc47a3a, 0xe8a050];
-const SLEEVE_DARK = [OUT];
-
-// Aim-up head: the eyes move up one row (rows 7..9), so the commando looks up along the barrel.
-const HEAD_ROWS_UP = [
-  '....dHH.dHH.....',
-  '..dHHhHHHhHHd...',
-  '.dHHhhHHhhHHHHd.',
-  '.dHHHhHHHhHHHHHd',
-  'dHHHHHHHHHHHdHHd',
-  'rRRRROOOOOORRRR.',
-  'rrRRRRRRRRRRRRr.',
-  'dHHtsSSKKKSKKSS.',
-  'dHssSSSWWKSWKS..',
-  '.dtSsSSSSSSSSS..',
-  '.dsSsSSSWWKSWK..',
-  '..tssSSSSSSSSSS.',
-  '...tsSSSSSStSSS.',
-  '...ttsSSSSSSSS..',
-  '....tssSSKKKS...',
-  '.....ttssSSSs...',
-];
-
-function drawHead(p: Pix, flutter: number, lookUp = false): void {
-  // bandana tails stream back from the back of the bandana row (y 17..21)
-  p.poly([[23, 17], [13, 14 + flutter], [7, 16 + flutter], [12, 18], [23, 19]], RAMPS.vestRed);
-  p.poly([[23, 19], [11, 20 - flutter], [5, 23 - flutter], [11, 23], [23, 21]], RAMPS.vestRed);
-  p.line(7, 16 + flutter, 12, 18, 0x4a1230);
-  p.bitmap(HEAD_X, HEAD_Y, lookUp ? HEAD_ROWS_UP : HEAD_ROWS, HEAD_PALETTE);
-}
-
-function drawBody(p: Pix, pose: TorsoPose, aim = false): void {
-  // far arm: behind the body. Horizontal: reaches forward to the foregrip. Aim-up: raised behind the head.
-  if (aim) {
-    p.capsule(26, 31, 28, 25, 2.4, 2.1, SKIN_FAR);
-  } else {
-    p.capsule(26, 31, 32, 38, 2.4, 2.1, SKIN_FAR);
-    p.capsule(32, 38, 39, 41, 2.1, 1.9, SKIN_FAR);
-  }
-  // rounded shoulders, 15px wide tapering to a 12px waist at y=40
-  p.poly(
-    [[24, 28], [38, 28], [39, 31], [38, 36], [37, 40], [25, 40], [24, 36], [23, 31]],
-    WHITE,
-  );
-  // shirt V at the collar
-  p.poly([[29, 28], [33, 28], [31, 32]], WHITE, { shade: 4 });
-  // vest panels with richer tan and shading
-  p.poly([[23, 30], [28, 29], [29, 40], [25, 40], [23, 36]], VEST);
-  p.poly([[34, 29], [39, 30], [39, 36], [37, 40], [33, 40]], VEST);
-  p.line(28, 29, 29, 40, 0x1e1018);
-  p.line(34, 29, 33, 40, 0x1e1018);
-  p.line(23, 31, 28, 29, 0x1e1018);
-  // pouches
-  p.box(24, 34, 4, 4, VEST);
-  p.box(35, 34, 4, 4, VEST);
-  // belt at y 40-41 with buckle
-  p.rect(24, 40, 15, 2, RAMPS.leather[2]);
-  p.rect(31, 40, 3, 2, RAMPS.steel[3]);
-  drawHead(p, pose.flutter, aim);
-}
-
-/** Aim-up gun: arm raised with the elbow out, barrel straight up from the receiver. */
-function drawGunAimAssembly(p: Pix): void {
-  // near arm: sleeve up from the shoulder, skin forearm up to the grip
-  p.capsule(38, 31, 44, 37, 3.4, 3.0, SLEEVE_DARK);
-  p.capsule(38, 31, 44, 37, 2.6, 2.3, WHITE);
-  p.capsule(44, 37, 44, 33, 2.4, 2.2, SLEEVE_DARK);
-  p.capsule(44, 37, 44, 33, 1.8, 1.6, RAMPS.skin);
-  // receiver (5 wide, 8 tall) and barrel (3 wide) pointing up
-  p.box(41, 24, 6, 8, RAMPS.gunmetal);
-  p.box(43, AIM_MUZZLE_Y, 3, 4, RAMPS.gunmetal);
-  p.rect(43, AIM_MUZZLE_Y, 1, 4, RAMPS.gunmetal[4]); // lit left edge of the barrel
-  p.rect(46, 24, 1, 8, RAMPS.gunmetal[1]); // shaded right edge of the receiver
-  p.px(44, AIM_MUZZLE_Y, OUT); // muzzle tip
-  p.px(43, 23, RAMPS.fire[3]); // orange ring at the barrel root
-  // magazine behind the receiver, glove on the grip
-  p.box(39, 27, 2, 5, RAMPS.gunmetal);
-  p.ellipse(44.5, 33, 2.2, 2.0, RAMPS.leather, { dither: false });
-}
-
-function drawGunAssembly(p: Pix): void {
-  // near arm: short white sleeve, skin forearm, dark contour, glove on the grip
-  p.capsule(38, 31, 40, 36, 3.6, 3.2, SLEEVE_DARK);
-  p.capsule(38, 31, 40, 36, 2.8, 2.5, WHITE);
-  p.capsule(40, 36, 40, 44, 2.6, 2.2, SLEEVE_DARK);
-  p.capsule(40, 36, 40, 44, 2.1, 1.9, RAMPS.skin);
+/** Horizontal gun: near arm down to the grip, stock, receiver, barrel with the muzzle at MUZZLE_X. */
+function drawGunAssembly(p: Pix, skin: HeroSkin): void {
+  const { sleeve, forearm } = skin.arm;
+  p.capsule(38, 31, 40, 36, 3.6, 3.2, sleeve);
+  p.capsule(40, 36, 40, 44, 2.6, 2.2, sleeve);
+  p.capsule(40, 36, 40, 44, 2.1, 1.9, forearm);
   // stock, receiver (8px tall), barrel
-  p.poly([[29, 37], [34, 36], [34, 45], [29, 44]], RAMPS.wood);
+  p.poly([[29, 37], [34, 36], [34, 45], [29, 44]], skin.stock);
   p.box(34, 37, 12, 8, RAMPS.gunmetal);
   p.rect(46, 40, 7, 1, RAMPS.gunmetal[4]);
   p.rect(46, 41, 7, 1, RAMPS.gunmetal[2]);
   p.rect(45, 40, 1, 2, RAMPS.fire[3]); // orange ring at barrel root
-  p.px(52, 40, OUT);
-  p.px(52, 41, OUT);
-  // magazine and wood foregrip
+  p.px(MUZZLE_X, 40, OUT);
+  p.px(MUZZLE_X, 41, OUT);
+  // magazine and foregrip
   p.box(38, 45, 3, 6, RAMPS.gunmetal);
-  p.box(45, 43, 3, 4, RAMPS.wood);
+  p.box(45, 43, 3, 4, skin.stock);
   // glove on the grip
   p.ellipse(39.5, 45.5, 2.2, 2.2, RAMPS.leather, { dither: false });
   p.px(40, 44, 0x4a2a22);
 }
 
-function drawTorso(pose: TorsoPose): Pix {
+/** Aim-up gun: arm raised with the elbow out, barrel straight up from the receiver. */
+function drawGunAimAssembly(p: Pix, skin: HeroSkin): void {
+  const { sleeve, forearm } = skin.arm;
+  p.capsule(38, 31, 44, 37, 3.4, 3.0, sleeve);
+  p.capsule(44, 37, 44, 33, 2.4, 2.2, sleeve);
+  p.capsule(44, 37, 44, 33, 1.8, 1.6, forearm);
+  // receiver (6 wide, 8 tall) and barrel (3 wide) pointing up
+  p.box(41, 24, 6, 8, RAMPS.gunmetal);
+  p.box(43, AIM_MUZZLE_Y, 3, 4, RAMPS.gunmetal);
+  p.rect(43, AIM_MUZZLE_Y, 1, 4, RAMPS.gunmetal[4]); // lit left edge of the barrel
+  p.rect(46, 24, 1, 8, RAMPS.gunmetal[1]); // shaded right edge of the receiver
+  p.px(AIM_MUZZLE_X, AIM_MUZZLE_Y, OUT); // muzzle tip
+  p.px(43, 23, RAMPS.fire[3]); // orange ring at the barrel root
+  // stock behind the receiver, glove on the grip
+  p.box(39, 27, 2, 5, skin.stock);
+  p.ellipse(44.5, 33, 2.2, 2.0, RAMPS.leather, { dither: false });
+}
+
+function drawTorso(skin: HeroSkin, pose: TorsoPose): Pix {
   const body = new Pix(FRAME_W, FRAME_H);
-  drawBody(body, pose);
+  drawBody(body, skin, pose);
   const gun = new Pix(FRAME_W, FRAME_H);
-  drawGunAssembly(gun);
+  drawGunAssembly(gun, skin);
   // body moves with bob; gun assembly moves with bob and recoil
   const out = new Pix(FRAME_W, FRAME_H);
   out.blit(body, 0, -pose.bob);
@@ -261,17 +159,11 @@ function drawTorso(pose: TorsoPose): Pix {
   return out.outline();
 }
 
-interface AimTorsoPose {
-  bob: number;
-  kick: number;
-  flutter: number;
-}
-
-function drawTorsoAim(pose: AimTorsoPose): Pix {
+function drawTorsoAim(skin: HeroSkin, pose: TorsoPose): Pix {
   const body = new Pix(FRAME_W, FRAME_H);
-  drawBody(body, { bob: 0, kick: 0, flutter: pose.flutter }, true);
+  drawBody(body, skin, { bob: 0, kick: 0, flutter: pose.flutter }, true);
   const gun = new Pix(FRAME_W, FRAME_H);
-  drawGunAimAssembly(gun);
+  drawGunAimAssembly(gun, skin);
   const out = new Pix(FRAME_W, FRAME_H);
   out.blit(body, 0, -pose.bob);
   // the gun recoils down: kick is in px, positive moves it down
@@ -280,41 +172,43 @@ function drawTorsoAim(pose: AimTorsoPose): Pix {
 }
 
 /** Aim-up torso frames: same bob and flutter cycles as the horizontal anims, gun pointing up. */
-export function buildPlayerAimTorsoFrames(): Record<string, Pix[]> {
+export function buildPlayerAimTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<string, Pix[]> {
+  const skin = HERO_SKINS[hero];
   const idle: Pix[] = [
-    drawTorsoAim({ bob: 0, kick: 0, flutter: 0 }),
-    drawTorsoAim({ bob: 0, kick: 0, flutter: 1 }),
-    drawTorsoAim({ bob: 1, kick: 0, flutter: 2 }),
-    drawTorsoAim({ bob: 1, kick: 0, flutter: 1 }),
+    drawTorsoAim(skin, { bob: 0, kick: 0, flutter: 0 }),
+    drawTorsoAim(skin, { bob: 0, kick: 0, flutter: 1 }),
+    drawTorsoAim(skin, { bob: 1, kick: 0, flutter: 2 }),
+    drawTorsoAim(skin, { bob: 1, kick: 0, flutter: 1 }),
   ];
   const run: Pix[] = [];
   const flutterRun = [0, 1, 2, 1, 0, 1, 2, 1];
-  for (let i = 0; i < 8; i++) run.push(drawTorsoAim({ bob: RUN_BOB[i], kick: 0, flutter: flutterRun[i] }));
-  const shoot = AIM_SHOOT_KICK.map((kick, i) => drawTorsoAim({ bob: 0, kick, flutter: 2 - i }));
-  const jump = [drawTorsoAim({ bob: 0, kick: 0, flutter: 2 })];
+  for (let i = 0; i < 8; i++) run.push(drawTorsoAim(skin, { bob: RUN_BOB[i], kick: 0, flutter: flutterRun[i] }));
+  const shoot = AIM_SHOOT_KICK.map((kick, i) => drawTorsoAim(skin, { bob: 0, kick, flutter: 2 - i }));
+  const jump = [drawTorsoAim(skin, { bob: 0, kick: 0, flutter: 2 })];
   return { aimIdle: idle, aimRun: run, aimShoot: shoot, aimJump: jump };
 }
 
-export function buildPlayerTorsoFrames(): Record<string, Pix[]> {
+export function buildPlayerTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<string, Pix[]> {
+  const skin = HERO_SKINS[hero];
   const idle: Pix[] = [
-    drawTorso({ bob: 0, kick: 0, flutter: 0 }),
-    drawTorso({ bob: 0, kick: 0, flutter: 1 }),
-    drawTorso({ bob: 1, kick: 0, flutter: 2 }),
-    drawTorso({ bob: 1, kick: 0, flutter: 1 }),
+    drawTorso(skin, { bob: 0, kick: 0, flutter: 0 }),
+    drawTorso(skin, { bob: 0, kick: 0, flutter: 1 }),
+    drawTorso(skin, { bob: 1, kick: 0, flutter: 2 }),
+    drawTorso(skin, { bob: 1, kick: 0, flutter: 1 }),
   ];
   const run: Pix[] = [];
   const flutterRun = [0, 1, 2, 1, 0, 1, 2, 1];
-  for (let i = 0; i < 8; i++) run.push(drawTorso({ bob: RUN_BOB[i], kick: 0, flutter: flutterRun[i] }));
-  const shoot = SHOOT_KICK.map((kick, i) => drawTorso({ bob: 0, kick, flutter: 2 - i }));
+  for (let i = 0; i < 8; i++) run.push(drawTorso(skin, { bob: RUN_BOB[i], kick: 0, flutter: flutterRun[i] }));
+  const shoot = SHOOT_KICK.map((kick, i) => drawTorso(skin, { bob: 0, kick, flutter: 2 - i }));
   const jump = [
-    drawTorso({ bob: 0, kick: 0, flutter: 2 }),
-    drawTorso({ bob: 0, kick: 0, flutter: 0 }),
+    drawTorso(skin, { bob: 0, kick: 0, flutter: 2 }),
+    drawTorso(skin, { bob: 0, kick: 0, flutter: 0 }),
   ];
   // aim-up anims share this sheet (same 64x56 frame), so one torso sprite covers both aims
-  return { idle, run, shoot, jump, ...buildPlayerAimTorsoFrames() };
+  return { idle, run, shoot, jump, ...buildPlayerAimTorsoFrames(hero) };
 }
 
-// ---------- muzzle flash ----------
+// ---------- muzzle flash (shared by every hero) ----------
 
 function flameStar(p: Pix, cx: number, cy: number, reach: number, inner: number, color: number, rot: number): void {
   const pts: [number, number][] = [];
@@ -382,11 +276,11 @@ function upFlash(frame: Pix, kickDown: number): CompositeFlash {
 }
 
 /** Full-body composites (96x56, body centred at x=48) for the contact sheet. */
-export function buildPlayerFrames(): Record<string, Pix[]> {
-  const legs = buildPlayerLegsFrames();
-  const torso = buildPlayerTorsoFrames();
+export function buildPlayerFrames(hero: HeroId = DEFAULT_HERO): Record<string, Pix[]> {
+  const legs = buildPlayerLegsFrames(hero);
+  const torso = buildPlayerTorsoFrames(hero);
   const flash = buildPlayerFlashFrames().flash;
-  const aim = buildPlayerAimTorsoFrames();
+  const aim = buildPlayerAimTorsoFrames(hero);
   const flashUp = buildPlayerFlashUpFrames().flashUp;
   return {
     idle: torso.idle.map((t) => composite(legs.idle[0], t)),
@@ -401,8 +295,8 @@ export function buildPlayerFrames(): Record<string, Pix[]> {
 }
 
 /** Head close-up of the idle pose, for a 16x hero inspection. */
-export function buildPlayerHeroFrames(): Record<string, Pix[]> {
-  const full = buildPlayerFrames().idle[0];
+export function buildPlayerHeroFrames(hero: HeroId = DEFAULT_HERO): Record<string, Pix[]> {
+  const full = buildPlayerFrames(hero).idle[0];
   const crop = new Pix(30, 26);
   crop.blit(full, -(COMPOSITE_PAD + 16), -8);
   return { hero: [crop] };

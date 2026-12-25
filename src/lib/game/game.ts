@@ -17,7 +17,9 @@ import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
 import { createArena, bossSpawnInArena, clampCameraCentre, clampX, BOSS_W, type Arena } from './systems/arena.js';
-import { gameState, setScreen, addScore, setLives, setBossHp, setGrenades, advanceStage, resetForStage } from './state.svelte.js';
+import { gameState, setScreen, addScore, setLives, setBossHp, setBossName, setGrenades, advanceStage, resetForStage } from './state.svelte.js';
+import { pickBossKind, BOSS_NAMES, type BossKind } from './bosses.js';
+import { DEFAULT_HERO, type HeroId } from './heroes.js';
 import { stage1 } from './stages/stage-1.js';
 import { stage2 } from './stages/stage-2.js';
 
@@ -27,6 +29,13 @@ const ARENA_WALL_MARGIN = 3;
 let entityIdCounter = 10000;
 // stage clear shows for the boss death (1.4 s) plus about 1.8 s of text before the next stage starts
 export const STAGE_CLEAR_MS = 3200;
+
+export interface GameOptions {
+  /** Hero to play. Gameplay is the same for every hero. */
+  hero?: HeroId;
+  /** Returns [0, 1). Picks the stage boss. Injected for tests; defaults to Math.random. */
+  random?: () => number;
+}
 
 export interface GameInstance {
   start(): void;
@@ -44,7 +53,12 @@ export interface GameInstance {
 export function createGame(
   canvas: HTMLElement,
   onRender: (entities: Entity[], alpha: number, cameraX: number) => void,
+  options: GameOptions = {},
 ): GameInstance {
+  const hero: HeroId = options.hero ?? DEFAULT_HERO;
+  const random = options.random ?? Math.random;
+  /** Boss for the current stage, picked when the stage starts. */
+  let stageBoss: BossKind = STAGES[0].bosses[0];
   let entities: Entity[] = [];
   let cameraX = 0;
   let halfView = 10;
@@ -118,7 +132,8 @@ export function createGame(
         const trigPlayer = entities.find(e => e.type === 'player' && e.alive);
         arena = createArena(stage.bossTrigger.bossSpawnX, trigPlayer ? trigPlayer.x : stage.bossTrigger.bossSpawnX);
         const spawnX = bossSpawnInArena(stage.bossTrigger.bossSpawnX, cameraX, halfView, arena);
-        entities.push(createBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => handleStageClear()));
+        entities.push(createBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => handleStageClear(), stageBoss));
+        setBossName(BOSS_NAMES[stageBoss]);
         // spawn end-gate entity (collision handler already handles it)
         entities.push({
           id: entityIdCounter++,
@@ -154,7 +169,7 @@ export function createGame(
           bus.emit({ type: 'game-over' });
         } else {
           // respawn at stage start
-          entities.push(createPlayer(arena ? arena.left + 1 : 5, 1));
+          entities.push(createPlayer(arena ? arena.left + 1 : 5, 1, hero));
         }
       }
 
@@ -227,7 +242,8 @@ export function createGame(
     for (const seg of stage.ground) entities.push(createGround(seg));
     for (const p of stage.platforms) entities.push(createPlatform(p));
 
-    entities.push(createPlayer(5, 1));
+    entities.push(createPlayer(5, 1, hero));
+    stageBoss = pickBossKind(stage.bosses, random);
     setGrenades(MAX_GRENADES);
 
     spawnMgr = createSpawnManager(stage.spawns, {

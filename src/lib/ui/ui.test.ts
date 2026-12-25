@@ -1,4 +1,6 @@
 import { test, expect } from 'bun:test';
+import { heroFaceIcon } from './icons.js';
+import { HERO_IDS, DEFAULT_HERO } from '../game/heroes.js';
 import { Pix } from '../game/render/pixel/pix.js';
 import { integerFit, upscale } from './scale.js';
 import { textWidth, glyphPix, glyphKeys, GLYPH_W, GLYPH_H } from './pixel-font.js';
@@ -66,4 +68,12 @@ test('title art is 480x270 and memoised (same object on repeat calls)', () => {
   const a = getTitleArt();
   expect([a.w, a.h]).toEqual([ART_W, ART_H]);
   expect(getTitleArt()).toBe(a);
+});
+
+test('every hero has a 12x12 face icon, and the three differ', () => {
+  const faces = HERO_IDS.map((h) => heroFaceIcon(h));
+  for (const f of faces) expect([f.w, f.h]).toEqual([12, 12]);
+  const sigs = faces.map((f) => Buffer.from(f.data).toString('hex'));
+  expect(new Set(sigs).size).toBe(HERO_IDS.length);
+  expect(heroFaceIcon().data).toEqual(heroFaceIcon(DEFAULT_HERO).data);
 });

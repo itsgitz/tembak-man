@@ -2,6 +2,7 @@ import { RENDER_BAND, bandOrder } from './render-bands.js';
 import * as THREE from 'three';
 import type { AnimatedParts, AnimState, AnimLocal, AnimateFn } from './types.js';
 import { bakeSheet, createSprite, type SpriteMesh } from '../pixel/sprite.js';
+import { DEFAULT_HERO, type HeroId } from '../../heroes.js';
 import {
   buildPlayerLegsFrames,
   buildPlayerTorsoFrames,
@@ -22,7 +23,7 @@ import {
   RUN_BOB,
 } from './player-frames.js';
 
-// Pixel sprite player: three sprites in one group (legs, torso, muzzle flash).
+// Pixel sprite player: legs, torso and muzzle flashes in one group. The look comes from the hero id.
 // Feet sit at the group origin (hitbox bottom-centre). 16 px = 1 world unit.
 
 const PX = 16;
@@ -33,8 +34,9 @@ const IDLE_FRAME_MS = 250;
 const FLASH_FRAME_MS = 27;
 const SHOOT_FRAME_MS = 27;
 
-const legsSheet = () => bakeSheet('player-legs', buildPlayerLegsFrames);
-const torsoSheet = () => bakeSheet('player-torso', buildPlayerTorsoFrames);
+// Sheet keys carry the hero id, so two heroes never share a cached atlas. Flash sheets are shared.
+const legsSheet = (hero: HeroId) => bakeSheet(`player-legs-${hero}`, () => buildPlayerLegsFrames(hero));
+const torsoSheet = (hero: HeroId) => bakeSheet(`player-torso-${hero}`, () => buildPlayerTorsoFrames(hero));
 const flashSheet = () => bakeSheet('player-flash', buildPlayerFlashFrames);
 const flashUpSheet = () => bakeSheet('player-flash-up', buildPlayerFlashUpFrames);
 
@@ -121,11 +123,11 @@ function animatePlayer(
   torso.setFrame(torsoAnim, torsoIdx);
 }
 
-export function createPlayerMesh(): THREE.Group {
+export function createPlayerMesh(hero: HeroId = DEFAULT_HERO): THREE.Group {
   const group = new THREE.Group();
 
-  const legs = createSprite(legsSheet(), { anchorX: 0.5, anchorY: 1, z: 0 });
-  const torso = createSprite(torsoSheet(), { anchorX: 0.5, anchorY: 1, z: 0.1 });
+  const legs = createSprite(legsSheet(hero), { anchorX: 0.5, anchorY: 1, z: 0 });
+  const torso = createSprite(torsoSheet(hero), { anchorX: 0.5, anchorY: 1, z: 0.1 });
   const flash = createSprite(flashSheet(), { anchorX: FLASH_ANCHOR_X / FLASH_W, anchorY: 0.5, z: 0.2 });
   flash.position.set(TIP_X, TIP_Y, 0.2);
   flash.visible = false;
@@ -145,6 +147,7 @@ export function createPlayerMesh(): THREE.Group {
   const animate: AnimateFn = animatePlayer;
   group.userData.parts = parts;
   group.userData.animate = animate;
+  group.userData.hero = hero;
 
   return group;
 }

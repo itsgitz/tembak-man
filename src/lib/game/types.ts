@@ -1,4 +1,6 @@
 import type { GameEvent } from './events.js';
+import type { HeroId } from './heroes.js';
+import type { BossKind } from './bosses.js';
 
 export type EntityType =
   | 'player'
@@ -35,6 +37,10 @@ export interface Entity {
   telegraph?: boolean;
   alert?: boolean;
   aimUp?: boolean;
+  /** Which hero this player is drawn as. Gameplay is the same for every hero. */
+  hero?: HeroId;
+  /** Which boss this entity is drawn as. */
+  bossKind?: BossKind;
 }
 
 export interface ActionMap {
@@ -56,4 +62,5 @@ export interface World {
   camera: { x: number };
 }
 
-export type Screen = 'menu' | 'playing' | 'stage-clear' | 'game-over' | 'victory';
+/** 'select' is the hero choice screen, opened from the title. */
+export type Screen = 'menu' | 'select' | 'playing' | 'stage-clear' | 'game-over' | 'victory';

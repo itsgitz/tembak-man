@@ -9,7 +9,8 @@
   let updateReady = $state(false);
   let dismissed = $state(false); // "Later": hidden for this page session
   // never over play: the controls sit under the banner's area
-  const showBanner = $derived(updateReady && !dismissed && gameState.screen !== 'playing');
+  // hidden on the hero choice screen too, so it never covers a card
+  const showBanner = $derived(updateReady && !dismissed && gameState.screen !== 'playing' && gameState.screen !== 'select');
 
   let reg: ServiceWorkerRegistration | null = null;
   let applying = false; // true only in the tab where the player tapped Update

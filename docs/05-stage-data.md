@@ -8,6 +8,8 @@ Stage configurations are TypeScript data files. The type lives in `src/lib/game/
 interface StageConfig {
   id: number
   name: string
+  theme: 'jungle' | 'industrial'  // terrain and scenery set
+  bosses: BossKind[]          // non-empty; one is picked at random when the stage starts
   length: number              // total stage width in world units
   cameraMinX: number          // leftmost camera X (usually 0)
   cameraMaxX: number          // rightmost camera X (usually = length)
@@ -84,6 +86,8 @@ Already-triggered spawns are removed from the pending set. Spawns are initialize
 
 ## Stage 1 — "Jungle Outpost" (Authoring Guide)
 
+**Bosses:** `['komodo', 'kumbang']`. One is picked at random per run, through the injected `random` in `createGame`.
+
 **Setting:** jungle/tropical. Enemy mix: mostly soldiers, 1 turret mid-stage, drone patrol near boss.
 
 **Layout sketch (200 world units):**
@@ -110,6 +114,8 @@ Platforms at: x=40 (y=4, w=15), x=85 (y=5, w=10), x=130 (y=3, w=20)
 - Boss HP: 300. Phase thresholds: P1 at 100%, P2 at 66%, P3 at 33%
 
 ## Stage 2 — "Industrial Fortress" (Authoring Guide)
+
+**Bosses:** `['truk']`.
 
 **Setting:** factory/industrial. Denser enemy mix, more turrets, more vertical platforms.
 

@@ -1,14 +1,11 @@
-import { test, expect, describe } from 'bun:test';
-import { prewarmTasks, prewarmSprites } from './prewarm.js';
+import { describe, test, expect } from 'bun:test';
+import { buildPrewarmTasks, prewarmStartCount } from './prewarm.js';
+import { HERO_IDS, type HeroId } from '../heroes.js';
 
 describe('prewarm', () => {
-  test('exports one task per idle slot, each a function', () => {
-    expect(prewarmTasks.length).toBeGreaterThan(0);
-    for (const t of prewarmTasks) expect(typeof t).toBe('function');
-  });
-
-  test('running all tasks twice does not throw', () => {
-    prewarmSprites();
-    expect(() => prewarmSprites()).not.toThrow();
+  test.each([...HERO_IDS])('all tasks for %s run, and run again, without errors', (hero: HeroId) => {
+    const tasks = buildPrewarmTasks(hero);
+    expect(tasks.length).toBeGreaterThan(prewarmStartCount);
+    for (const pass of [1, 2]) for (const task of tasks) expect(task, `pass ${pass}`).not.toThrow();
   });
 });

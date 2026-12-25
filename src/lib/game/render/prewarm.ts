@@ -1,6 +1,9 @@
 import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
 import { createBossMesh } from './factories/boss-mesh.js';
+import type { HeroId } from '../heroes.js';
+import { HERO_IDS } from '../heroes.js';
+import type { BossKind } from '../bosses.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.js';
@@ -22,25 +25,44 @@ const PROBE = { x: 0, width: 1, y: 0, height: 1 };
 const JUNGLE: StageTheme = 'jungle';
 const INDUSTRIAL: StageTheme = 'industrial';
 
-/**
- * Stage-1 work, in the order it is needed. The first START_TASK_COUNT tasks run inside the START tap:
- * the player sprite and the jungle ground and platform are on the first frame. The rest run in idle slots.
- */
-const STAGE_ONE_TASKS: (() => void)[] = [
-  () => { createPlayerMesh(); },
-  () => { createGroundMesh(PROBE, JUNGLE); },
-  () => { createPlatformMesh(PROBE, JUNGLE); },
-  // needed within seconds: first enemies (x 50 onwards) and the jungle scenery
-  () => { createSoldierMesh(); },
-  () => { createTurretMesh(); },
-  () => { createDroneMesh(); },
-  () => { terrainFrames(JUNGLE); },
-  () => { bakeScenery(JUNGLE); },
-  // needed later: boss arena and the end gate
-  () => { createGrenadeMesh(); },
-  () => { createBossMesh(); },
-  () => { createEndGateMesh(); },
-];
+/** Bake one hero's player sprite. Idempotent: a baked hero costs nothing. */
+export function bakeHero(hero: HeroId): void {
+  createPlayerMesh(hero);
+}
+
+/** Bake one boss kind's sprite sheets. Idempotent. */
+export function bakeBoss(kind: BossKind): void {
+  createBossMesh(kind);
+}
+
+/** Every task in order, for a menu visit. The given (last used) hero bakes first, the others in later idle slots. */
+export function buildPrewarmTasks(hero: HeroId): (() => void)[] {
+  const others = HERO_IDS.filter((h) => h !== hero);
+  return [
+    ...stageOneTasks(hero),
+    ...others.map((h) => () => bakeHero(h)),
+    ...STAGE_TWO_TASKS,
+  ];
+}
+
+function stageOneTasks(hero: HeroId): (() => void)[] {
+  return [
+    () => { bakeHero(hero); },
+    () => { createGroundMesh(PROBE, JUNGLE); },
+    () => { createPlatformMesh(PROBE, JUNGLE); },
+    // needed within seconds: first enemies (x 50 onwards) and the jungle scenery
+    () => { createSoldierMesh(); },
+    () => { createTurretMesh(); },
+    () => { createDroneMesh(); },
+    () => { terrainFrames(JUNGLE); },
+    () => { bakeScenery(JUNGLE); },
+    // needed later: boss arena and the end gate (both stage-1 bosses)
+    () => { createGrenadeMesh(); },
+    () => { bakeBoss('komodo'); },
+    () => { bakeBoss('kumbang'); },
+    () => { createEndGateMesh(); },
+  ];
+}
 
 /** Stage-2 work: industrial terrain and scenery. Idle slots only. */
 const STAGE_TWO_TASKS: (() => void)[] = [
@@ -48,15 +70,8 @@ const STAGE_TWO_TASKS: (() => void)[] = [
   () => { createPlatformMesh(PROBE, INDUSTRIAL); },
   () => { terrainFrames(INDUSTRIAL); },
   () => { bakeScenery(INDUSTRIAL); },
+  () => { bakeBoss('truk'); },
 ];
-
-/** Every task, in order. The first `prewarmStartCount` run in the START tap; the rest run in idle slots. */
-export const prewarmTasks: (() => void)[] = [...STAGE_ONE_TASKS, ...STAGE_TWO_TASKS];
 
 /** Number of leading tasks that START must finish before the first frame of stage 1. */
 export const prewarmStartCount: number = 3;
-
-/** Run every prewarm task now. Safe to call more than once. */
-export function prewarmSprites(): void {
-  for (const task of prewarmTasks) task();
-}

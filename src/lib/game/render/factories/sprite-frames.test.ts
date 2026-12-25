@@ -1,6 +1,10 @@
 import { test, expect, describe } from 'bun:test';
 import type { Pix } from '../pixel/pix.js';
-import { buildPlayerLegsFrames, buildPlayerTorsoFrames, buildPlayerFlashFrames, buildPlayerFrames, buildPlayerHeroFrames } from './player-frames.js';
+import {
+  buildPlayerLegsFrames, buildPlayerTorsoFrames, buildPlayerFlashFrames, buildPlayerFlashUpFrames, buildPlayerFrames, buildPlayerHeroFrames,
+} from './player-frames.js';
+import { HERO_IDS } from '../../heroes.js';
+import { BOSS_KINDS } from '../../bosses.js';
 import { buildSoldierFrames } from './soldier-frames.js';
 import {
   buildTurretBagsFrames, buildTurretDomeFrames, buildTurretGlowFrames, buildTurretBarrelFrames,
@@ -9,7 +13,7 @@ import {
 import {
   buildDroneHullFrames, buildDroneRotorFrames, buildDroneLightFrames, buildDroneNavFrames, buildDroneCompositeFrames,
 } from './drone-frames.js';
-import { buildBossFrames, buildBossCompositeFrames, buildBossDeathFrames } from './boss-frames.js';
+import { buildBossFrames, buildBossCompositeFrames, buildBossDeathFrames, buildBossMuzzleFrames } from './boss-frames.js';
 import {
   buildExplosionBig, buildExplosionSmall, buildExplosionCyan, buildDebris, buildSpark, buildSparkCyan,
   buildPuff, buildPlayerTracer, buildEnemyOrb,
@@ -21,16 +25,14 @@ import {
  */
 const BLANK_BY_DESIGN: Record<string, Record<string, number[]>> = {
   'drone nav': { blink: [1] },
-  'boss death': { death: [6, 7] }, // 6: blink-off, 7: boss gone
 };
+/** Boss death frames 6 (blink off) and 7 (boss gone) are blank for every kind. */
+for (const kind of BOSS_KINDS) BLANK_BY_DESIGN[`boss death ${kind}`] = { death: [6, 7] };
 
 /** Every sprite frame builder in the render layer. Each boss layer is its own sheet (own size). */
 const BUILDERS: Array<[string, () => Record<string, Pix[]>]> = [
-  ['player legs', buildPlayerLegsFrames],
-  ['player torso', buildPlayerTorsoFrames],
   ['player flash', buildPlayerFlashFrames],
-  ['player', buildPlayerFrames],
-  ['player hero', buildPlayerHeroFrames],
+  ['player flash up', buildPlayerFlashUpFrames],
   ['soldier', buildSoldierFrames],
   ['turret bags', buildTurretBagsFrames],
   ['turret dome', buildTurretDomeFrames],
@@ -43,15 +45,7 @@ const BUILDERS: Array<[string, () => Record<string, Pix[]>]> = [
   ['drone light', buildDroneLightFrames],
   ['drone nav', buildDroneNavFrames],
   ['drone composite', buildDroneCompositeFrames],
-  ['boss composite', buildBossCompositeFrames],
-  ['boss death', buildBossDeathFrames],
-  ['boss hull', () => buildBossFrames().hull],
-  ['boss tracks', () => buildBossFrames().tracks],
-  ['boss turret', () => buildBossFrames().turret],
-  ['boss cannon', () => buildBossFrames().cannon],
-  ['boss muzzle', () => buildBossFrames().muzzle],
-  ['boss eyes', () => buildBossFrames().eyes],
-  ['boss fx', () => buildBossFrames().fx],
+  ['boss muzzle', buildBossMuzzleFrames],
   ['fx explosion big', buildExplosionBig],
   ['fx explosion small', buildExplosionSmall],
   ['fx explosion cyan', buildExplosionCyan],
@@ -62,6 +56,28 @@ const BUILDERS: Array<[string, () => Record<string, Pix[]>]> = [
   ['fx player tracer', buildPlayerTracer],
   ['fx enemy orb', buildEnemyOrb],
 ];
+
+// Every hero and every boss kind goes through the same checks.
+for (const hero of HERO_IDS) {
+  BUILDERS.push(
+    [`player legs ${hero}`, () => buildPlayerLegsFrames(hero)],
+    [`player torso ${hero}`, () => buildPlayerTorsoFrames(hero)],
+    [`player ${hero}`, () => buildPlayerFrames(hero)],
+    [`player hero ${hero}`, () => buildPlayerHeroFrames(hero)],
+  );
+}
+for (const kind of BOSS_KINDS) {
+  BUILDERS.push(
+    [`boss composite ${kind}`, () => buildBossCompositeFrames(kind)],
+    [`boss death ${kind}`, () => buildBossDeathFrames(kind)],
+    [`boss hull ${kind}`, () => buildBossFrames(kind).hull],
+    [`boss tracks ${kind}`, () => buildBossFrames(kind).tracks],
+    [`boss turret ${kind}`, () => buildBossFrames(kind).turret],
+    [`boss cannon ${kind}`, () => buildBossFrames(kind).cannon],
+    [`boss eyes ${kind}`, () => buildBossFrames(kind).eyes],
+    [`boss fx ${kind}`, () => buildBossFrames(kind).fx],
+  );
+}
 
 function opaqueCount(p: Pix): number {
   let n = 0;

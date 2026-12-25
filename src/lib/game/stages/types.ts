@@ -1,4 +1,5 @@
 import type { EntityType } from '../types.js';
+import type { BossKind } from '../bosses.js';
 
 export interface GroundSegment {
   x: number;
@@ -49,6 +50,8 @@ export interface StageConfig {
   id: number;
   name: string;
   theme: StageTheme;
+  /** Bosses for this stage. One is picked at random when the stage starts. Never empty. */
+  bosses: readonly BossKind[];
   length: number;
   cameraMinX: number;
   cameraMaxX: number;

@@ -8,6 +8,8 @@ function baseConfig(): StageConfig {
   return {
     id: 1,
     name: 'Test',
+    theme: 'jungle',
+    bosses: ['komodo'],
     length: 200,
     cameraMinX: 0,
     cameraMaxX: 200,
@@ -63,5 +65,16 @@ describe('real stage configs', () => {
   });
   test('stage 2 passes validation', () => {
     expect(() => validateStage(stage2)).not.toThrow();
+  });
+});
+
+describe('validateStage() bosses', () => {
+  test('an empty boss list is rejected', () => {
+    const c = { ...baseConfig(), bosses: [] } as unknown as StageConfig;
+    expect(() => validateStage(c)).toThrow(/boss/i);
+  });
+
+  test('a stage with one or more bosses is accepted', () => {
+    expect(() => validateStage({ ...baseConfig(), theme: 'jungle', bosses: ['komodo'] } as StageConfig)).not.toThrow();
   });
 });

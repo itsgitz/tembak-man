@@ -3,6 +3,7 @@ import { bakeScenery, SKY_W } from '../game/render/factories/scenery-layers.js';
 import { terrainFrames, GROUND_W, GROUND_H } from '../game/render/factories/terrain-frames.js';
 import { buildBlast } from '../game/render/factories/fx-frames.js';
 import { buildPlayerFrames } from '../game/render/factories/player-frames.js';
+import type { HeroId } from '../game/heroes.js';
 import { buildSoldierFrames } from '../game/render/factories/soldier-frames.js';
 import { buildBossCompositeFrames } from '../game/render/factories/boss-frames.js';
 import { buildLogo } from './logo-font.js';
@@ -20,6 +21,8 @@ const TOP_THIRD = 90;
 const LOGO_Y = 18;
 /** Ground top line in art px. Hero, soldiers and tank stand on it. */
 const GROUND_TOP = 246;
+/** Head centre column in a full-body hero frame (96 px wide). */
+const HEAD_COL = 47;
 /** Industrial layers keep their ground at tile row 208; shift so it lands on GROUND_TOP. */
 const LAYER_ROW_OFFSET = 208 - GROUND_TOP;
 
@@ -100,18 +103,25 @@ export function buildTitleArt(): Pix {
   p.blit(upscale(blast[1], 2), 232, 70);
   p.blit(upscale(blast[3], 2), 330, 84);
 
-  // war tank at 2x, right side, facing left (authored right, so mirrored)
-  const tank = upscale(flipped(buildBossCompositeFrames().phase3[0]), 2);
-  p.blit(tank, ART_W - tank.w - 6, GROUND_TOP + 4 - tank.h);
+  // war truck at 2x, right side, facing left (authored right, so mirrored); phase 2 damage
+  const truck = upscale(flipped(buildBossCompositeFrames('truk').phase2[0]), 2);
+  p.blit(truck, ART_W - truck.w + 30, GROUND_TOP + 4 - truck.h);
 
-  // two grunts at 1x, facing left toward the hero, standing in front of the tracks
+  // two grunts at 1x, facing left toward the hero, standing in front of the truck
   const grunt = flipped(buildSoldierFrames().aim[0]);
-  p.blit(grunt, 268, GROUND_TOP - 4 - grunt.h);
-  p.blit(grunt, 336, GROUND_TOP - 4 - grunt.h);
+  p.blit(grunt, 300, GROUND_TOP - 4 - grunt.h);
+  p.blit(grunt, 372, GROUND_TOP - 4 - grunt.h);
 
-  // hero at 3x, left-centre, shoot pose with the muzzle flash
-  const hero = upscale(buildPlayerFrames().shoot[0], 3);
-  p.blit(hero, 0, GROUND_TOP + 4 - hero.h);
+  // the three heroes at 3x, faces side by side above the START button; kurir fires at the truck
+  const crew: [HeroId, 'idle' | 'shoot', number][] = [
+    ['pendekar', 'idle', 40],
+    ['kurir', 'shoot', 207],
+    ['caping', 'idle', 122],
+  ];
+  for (const [hero, anim, headX] of crew) {
+    const art = upscale(buildPlayerFrames(hero)[anim][0], 3);
+    p.blit(art, headX - HEAD_COL * 3, GROUND_TOP + 4 - art.h);
+  }
 
   // logo over the darkened top third
   const logo = buildLogo('TEMBAKMAN', 3);

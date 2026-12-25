@@ -1,4 +1,5 @@
 import type { Entity, World } from '../types.js';
+import { DEFAULT_HERO, type HeroId } from '../heroes.js';
 
 const GRAVITY = 30;
 const MOVE_SPEED = 8;
@@ -35,10 +36,11 @@ export interface PlayerEntity extends Entity {
   grenades: number;
 }
 
-export function createPlayer(x: number, y: number): PlayerEntity {
+export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO): PlayerEntity {
   return {
     id: nextId++,
     type: 'player',
+    hero,
     x, y,
     vx: 0, vy: 0,
     w: 1, h: 2,

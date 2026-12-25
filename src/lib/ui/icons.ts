@@ -1,3 +1,4 @@
+import { DEFAULT_HERO, type HeroId } from '../game/heroes.js';
 import { Pix, RAMPS } from '../game/render/pixel/pix.js';
 
 // Pixel HUD icons (presentation only).
@@ -30,20 +31,23 @@ export function speakerIcon(muted: boolean): Pix {
 
 const INK = 0x120c14;
 
-/** Hero face for the lives counter, 12x12 px: brown hair, red bandana, skin, eyes, mouth. */
-export function heroFaceIcon(): Pix {
-  return new Pix(12, 12).bitmap(0, 0, [
-    '...HHHHHH...',
-    '..HHHHHHHH..',
-    '.HHRRRRRRHH.',
-    '.HRRRRRRRRH.',
-    '.HSSSSSSSSH.',
-    '.HSESSSSESH.',
-    '.HSSSSSSSSH.',
-    '..SSSMMSSS..',
-    '..SSSSSSSS..',
-    '...SSSSSS...',
-  ], { H: 0x5a3a1e, R: 0xd8302a, S: 0xf0b890, E: INK, M: 0x8a4a3a }).outline(INK);
+// Hero faces for the lives counter, 12x12 px. Each hero keeps its headgear: caping's straw hat,
+// kurir's orange helmet with a teal visor, pendekar's maroon head cloth with gold dots.
+const HERO_FACES: Record<HeroId, () => Pix> = {
+  caping: () => new Pix(12, 12)
+    .bitmap(0, 0, ['.YYYYYYYYYY.', 'YYYYYYYYYYYY', 'BBBBBBBBBBBB', '..SSSSSSSS..', '.SSSSSSSSSS.', '.SESSSSESSS.', '.SSSSSSSSSS.', '..SSSMMSSS..', '...SSSSSS...'], { Y: 0xfcd878, B: 0x8a5a1a, S: 0xf0b890, E: INK, M: 0x8a4a3a })
+    .outline(INK),
+  kurir: () => new Pix(12, 12)
+    .bitmap(0, 0, ['...OOOOOO...', '..OOOOOOOO..', '.OOOCCCCOOO.', '.OOOTTTTOOO.', '.SSSSSSSSSS.', '.SESSSSESSS.', '..SSSSSSSS..', '..SSSMMSSS..', '...SSSSSS...'], { O: 0xf07a28, C: 0xfff4d8, T: 0x2a8a92, S: 0xf0b890, E: INK, M: 0x8a4a3a })
+    .outline(INK),
+  pendekar: () => new Pix(12, 12)
+    .bitmap(0, 0, ['..MMRRMMRRM.', '.MRRgRRgRRM.', 'YYYYYYYYYYYY', '.SSSSSSSSSS.', '.SESSSSESSS.', '.SSSSSSSSSS.', '..SSSmmSSS..', '..SSSSSSSS..', '...SSSSSS...'], { M: 0x6a1428, R: 0xa8283a, g: 0xffd060, Y: 0xe0a838, S: 0xf0b890, E: INK, m: 0x8a4a3a })
+    .outline(INK),
+};
+
+/** Hero face for the lives counter, 12x12 px. */
+export function heroFaceIcon(hero: HeroId = DEFAULT_HERO): Pix {
+  return HERO_FACES[hero]();
 }
 
 /** Grenade for the ammo counter, 9x11 px: olive body, steel cap, lever. */

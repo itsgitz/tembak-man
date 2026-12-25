@@ -127,11 +127,11 @@ export function createRenderer(ctx: SceneContext): Renderer {
 
   function meshForEntity(entity: Entity): THREE.Object3D | null {
     switch (entity.type) {
-      case 'player': return createPlayerMesh();
+      case 'player': return createPlayerMesh(entity.hero);
       case 'enemy-soldier': return createSoldierMesh();
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
-      case 'boss': return createBossMesh(entity.phase ?? 1);
+      case 'boss': return createBossMesh(entity.bossKind);
       case 'bullet-player': return bulletPool.acquire('player');
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();

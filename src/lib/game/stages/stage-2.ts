@@ -4,6 +4,7 @@ export const stage2: StageConfig = {
   id: 2,
   name: 'Industrial Fortress',
   theme: 'industrial',
+  bosses: ['truk'],
   length: 250,
   cameraMinX: 0,
   cameraMaxX: 250,

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { gameState } from '$lib/game/state.svelte.js';
+  import { gameState, setScreen } from '$lib/game/state.svelte.js';
   import { createScene } from '$lib/game/render/scene.js';
   import { createRenderer } from '$lib/game/render/renderer.js';
   import { createGame } from '$lib/game/game.js';
   import { Scoring } from '$lib/game/systems/scoring.js';
-  import { prewarmTasks, prewarmStartCount } from '$lib/game/render/prewarm.js';
+  import { buildPrewarmTasks, bakeHero, prewarmStartCount } from '$lib/game/render/prewarm.js';
+  import { DEFAULT_HERO, readStoredHero, writeStoredHero, type HeroId } from '$lib/game/heroes.js';
+  import HeroSelect from '$lib/ui/HeroSelect.svelte';
   import { createAudioEngine } from '$lib/game/audio/sfx.js';
   import type { GameInstance } from '$lib/game/game.js';
   import type { SceneContext } from '$lib/game/render/scene.js';
@@ -37,6 +39,8 @@
   let iconScale = $state(3);
   // coarse pointer (touch phone or tablet): the title is tappable and the touch buttons show
   let touchMode = $state(false);
+  // the hero for the current run; TRY AGAIN keeps it, CHANGE HERO picks another
+  let chosenHero = $state<HeroId>(DEFAULT_HERO);
 
   const STAGE_THEMES = ['jungle', 'industrial'] as const;
   const SEGMENTS = 20;
@@ -80,14 +84,15 @@
   });
 
   // ---- prewarm: one task per idle slot while the menu shows; START runs only the stage-1 essentials ----
+  let prewarmList: (() => void)[] = [];
   let prewarmNext = 0;
   let cancelIdle: (() => void) | null = null;
 
   function prewarmOne(): void {
-    if (prewarmNext >= prewarmTasks.length) return;
+    if (prewarmNext >= prewarmList.length) return;
     const run = () => {
       cancelIdle = null;
-      const task = prewarmTasks[prewarmNext++];
+      const task = prewarmList[prewarmNext++];
       try { task(); } catch (err) { console.warn('prewarm task failed', err); }
       prewarmOne();
     };
@@ -102,8 +107,8 @@
 
   // START runs only the first-frame tasks. Every other task keeps running one per idle slot.
   function flushPrewarm(): void {
-    while (prewarmNext < prewarmStartCount) {
-      const task = prewarmTasks[prewarmNext++];
+    while (prewarmNext < prewarmStartCount && prewarmNext < prewarmList.length) {
+      const task = prewarmList[prewarmNext++];
       try { task(); } catch (err) { console.warn('prewarm task failed', err); }
     }
   }
@@ -215,11 +220,35 @@
     localStorage.setItem('sfx-muted', muted ? '1' : '0');
   }
 
-  // the menu is tappable on touch; the guard makes sure only one start ever runs
-  function startGame() {
-    if (game || !sceneCtx || !renderer || !audio) return;
-    resetTouch();
+  // START (or a tap on the title, on touch) opens the hero choice. Fullscreen and landscape lock are
+  // requested here, on the first tap. The guard makes a second tap on the title do nothing.
+  function openSelect() {
+    if (gameState.screen !== 'menu' || game) return;
     if (touchMode) requestLandscape();
+    audio?.resume(); // satisfy autoplay policy on first user gesture
+    setScreen('select');
+  }
+
+  function backToTitle() {
+    setScreen('menu');
+  }
+
+  // game over or victory: stop the run and show the hero choice
+  function changeHero() {
+    game?.stop();
+    game = null;
+    resetTouch();
+    setScreen('select');
+  }
+
+  // a choice from the selection screen (click, tap, Enter, Space or Z). Only one start ever runs.
+  function startGame(hero: HeroId) {
+    if (game || !sceneCtx || !renderer || !audio) return;
+    if (touchMode) requestLandscape(); // the player can leave fullscreen between runs
+    chosenHero = hero;
+    writeStoredHero(localStorage, hero);
+    resetTouch();
+    bakeHero(hero); // the first frame needs this hero's sprite, even if it was not prewarmed
     flushPrewarm();
     const r = renderer;
     const a = audio;
@@ -228,7 +257,7 @@
       r.syncEntities(entities);
       r.renderFrame(entities, alpha, cameraX);
       a.setCameraX(cameraX);
-    });
+    }, { hero });
     g.setHalfView(sceneCtx.getHalfWidth());
     // subscribe to event bus: wire FX + audio
     unsubBus?.();
@@ -252,7 +281,7 @@
     game?.stop();
     game = null;
     resetTouch();
-    startGame();
+    startGame(chosenHero);
   }
 
   // resize the canvas to the layout size of the container (unaffected by the CSS rotation)
@@ -286,6 +315,8 @@
     const onVisibility = () => { if (document.visibilityState === 'hidden') resetTouch(); };
     document.addEventListener('visibilitychange', onVisibility);
 
+    chosenHero = readStoredHero(localStorage);
+    prewarmList = buildPrewarmTasks(chosenHero);
     prewarmOne();
 
     return () => {
@@ -304,7 +335,7 @@
     sceneCtx?.dispose();
   });
 
-  const buildHero = () => heroFaceIcon();
+  const buildHero = () => heroFaceIcon(chosenHero);
   const buildGrenade = () => grenadeIcon();
   const buildJump = () => jumpIcon();
   const buildBullet = () => bulletIcon();
@@ -328,7 +359,7 @@
       <div class="hud-center">
         {#if gameState.bossHpMax > 0}
           <div class="boss-bar-wrap">
-            <span class="boss-label">BOSS</span>
+            <span class="boss-label">{gameState.bossName || 'BOSS'}</span>
             <div class="boss-bar" role="meter" aria-label="Boss health" aria-valuemin="0" aria-valuemax={gameState.bossHpMax} aria-valuenow={gameState.bossHp}>
               {#each Array(SEGMENTS) as _, i (i)}
                 <span class="seg" class:on={(i + 1) / SEGMENTS <= gameState.bossHp / gameState.bossHpMax}></span>
@@ -389,7 +420,7 @@
   <!-- Menu screen: 480x270 baked frame; covers landscape, fills portrait with the art's own colours.
        On touch, a tap anywhere starts the game (the START button bubbles to here; startGame runs once). -->
   {#if gameState.screen === 'menu'}
-    <div class="title-screen" role="presentation" style:--sky={skyFill} style:--ground={groundFill} onclick={touchMode ? startGame : undefined}>
+    <div class="title-screen" role="presentation" style:--sky={skyFill} style:--ground={groundFill} onclick={touchMode ? openSelect : undefined}>
       <div class="fill fill-top" aria-hidden="true"></div>
       <div class="title-stage">
         <canvas class="title-art" bind:this={artCanvas} aria-hidden="true"></canvas>
@@ -400,7 +431,7 @@
       {#if gameState.hiScore > 0}
         <p class="hi-score">HI-SCORE {pad7(gameState.hiScore)}</p>
       {/if}
-      <button class="start-btn blink" onclick={startGame}>START GAME</button>
+      <button class="start-btn blink" onclick={openSelect}>START GAME</button>
       <ul class="keys" aria-label="Controls">
         <li><kbd>←→</kbd>/<kbd>A D</kbd> move</li>
         <li><kbd>↑</kbd>/<kbd>W</kbd> aim up</li>
@@ -409,6 +440,11 @@
         <li><kbd>C</kbd> grenade</li>
       </ul>
     </div>
+  {/if}
+
+  <!-- Hero choice: its own screen, so the title and the run never draw under it -->
+  {#if gameState.screen === 'select'}
+    <HeroSelect initial={chosenHero} onchoose={startGame} onback={backToTitle} />
   {/if}
 
   <!-- Stage clear -->
@@ -426,6 +462,7 @@
       <PixelText text="GAME OVER" color={0xff6a4a} scale={3} />
       <PixelText text="FINAL SCORE {pad7(gameState.score)}" color={0xffffff} scale={2} />
       <button class="start-btn" onclick={handleRestart}>TRY AGAIN</button>
+      <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>
     </div>
   {/if}
 
@@ -436,6 +473,7 @@
       <PixelText text="SCORE {pad7(gameState.score)}" color={0xffffff} scale={2} />
       <PixelText text="HI-SCORE {pad7(gameState.hiScore)}" color={0xffb050} scale={2} />
       <button class="start-btn" onclick={handleRestart}>PLAY AGAIN</button>
+      <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>
     </div>
   {/if}
 </div>
@@ -869,6 +907,7 @@
     transition: transform 0.08s;
   }
 
+  .start-btn--alt { background: linear-gradient(#5a4488, #3a2a60 55%, #241640); color: #ffe9c0; }
   .start-btn:hover { transform: translateY(-2px); }
   .start-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 

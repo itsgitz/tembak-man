@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (355 tests, all pass)
+- `bun test` — run unit tests (455 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,17 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 355 tests pass (bun test).
+All core gameplay implemented and working. 455 tests pass (bun test).
+
+### Heroes, bosses, selection
+
+- Three heroes (`src/lib/game/heroes.ts`: `caping`, `kurir`, `pendekar`), same gameplay. `createGame(canvas, onRender, { hero, random })`. The player entity carries the `hero` render hint; the renderer calls `createPlayerMesh(hero)`. The HUD lives icon is `heroFaceIcon(hero)`.
+- Last used hero: `localStorage['tembakMan:hero']` via `readStoredHero` / `writeStoredHero`. A throwing store is ignored.
+- Selection: `src/lib/ui/HeroSelect.svelte`, the `select` screen. START (or a tap on the title, on touch) opens it. Choices within 350 ms of opening are ignored. A/D or arrows move, Enter/Space/Z start, Escape goes back. Game over and victory offer TRY AGAIN (same hero) and CHANGE HERO.
+- Bosses: `StageConfig.bosses` (non-empty, checked in `validate.ts`). Stage 1: `komodo`, `kumbang`. Stage 2: `truk`. `pickBossKind(kinds, random)` picks one at stage start. The boss entity carries the `bossKind` hint; `createBossMesh(kind)` draws it. The HUD label shows `BOSS_NAMES`.
+- Prewarm (`render/prewarm.ts`): the stored hero first, then stage 1 with its bosses, the other heroes, and stage 2 with its boss, in idle slots. The chosen hero is baked on START.
+- New files: `src/lib/game/heroes.ts`, `src/lib/game/bosses.ts`, `src/lib/game/render/factories/heroes/`, `src/lib/game/render/factories/bosses/`, `src/lib/ui/HeroSelect.svelte`.
+- Title art: `src/lib/ui/title-art.ts` bakes the title key art once (`getTitleArt`). `scripts/app-icon.ts` makes the PWA icons (a Caping bust on a sun). Both are approved: do not edit them without sign-off.
 
 ### What exists
 
@@ -76,7 +86,7 @@ All core gameplay implemented and working. 355 tests pass (bun test).
 - `halfView` field (default 10 for headless/tests; real value injected via `setHalfView`); used by camera clamp, initStage cameraX, spawn manager, bullet cull
 - Boss arena: on boss trigger, `createArena` builds `[min(bossSpawnX-17, playerX), bossSpawnX+17]`; camera, player and boss are clamped to it while the boss is alive or the arena is set. Outside it the player is clamped to `[cameraMinX, cameraMaxX-w]`. The boss spawns at `bossSpawnInArena` (just off screen)
 - `releaseAll()` releases held actions (call on rotation/visibility change); `setGrenades` syncs `gameState.grenades` each update
-- `render/prewarm.ts` — `prewarmTasks` (one idempotent task per idle slot) and `prewarmSprites()`: bakes unit sprite sheets, terrain textures and scenery for both themes
+- `render/prewarm.ts` — `buildPrewarmTasks(hero)` (one idempotent task per idle slot), `prewarmStartCount`, `bakeHero`, `bakeBoss`: bakes unit sprite sheets, terrain textures and scenery for both themes
 - Hit-stop: `hitStop.tick()` early-return at top of onUpdate
 - Boss spawned at `stage.bossTrigger.x` (camera-gated), end-gate spawned simultaneously
 - Pit death check → kill + respawn or game over
@@ -145,7 +155,7 @@ Facing flip: `group.scale.x = facingRight ? 1 : -1` — mirrors the whole group.
 ## UI and touch (mobile)
 
 - Forced landscape on touch phones (`(orientation: portrait) and (pointer: coarse)`): the whole `.root` turns 90 degrees clockwise by CSS (`translateX(100dvw) rotate(90deg)`, vw/vh fallbacks). Title, game, HUD, buttons and overlays stay landscape. When the viewport really is landscape, the rule switches off. Desktop windows are never rotated.
-- Fullscreen and `screen.orientation.lock('landscape')` run on the START or TRY AGAIN tap, on touch only. Every rejection is caught; nothing waits for them. iPhone Safari has no lock.
+- Fullscreen and `screen.orientation.lock('landscape')` run on the START tap and again when a run starts (hero choice, TRY AGAIN), on touch only. Every rejection is caught; nothing waits for them. iPhone Safari has no lock.
 - Inner CSS uses `cqw`/`cqh` and `@container game (...)`, because `.root` is `container-type: size` and rotation does not change its layout size. Do not add `vh`, `vw` or `orientation` media queries inside `.root`.
 - Safe-area insets: `--sa-t/-r/-b/-l` on `.root`. In the rotated state they map: content left = physical top, content right = physical bottom, content top = physical right, content bottom = physical left.
 - The canvas is sized from `.canvas-container` `clientWidth`/`clientHeight` by a `ResizeObserver`, which also updates `halfView`.

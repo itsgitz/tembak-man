@@ -55,8 +55,8 @@ describe('render bands', () => {
     inBand('soldier', orders(createSoldierMesh()));
     inBand('turret', orders(createTurretMesh()));
     inBand('drone', orders(createDroneMesh()));
-    inBand('boss', orders(createBossMesh(1)));
-    inBand('boss', orders(createBossMesh(3)));
+    inBand('boss', orders(createBossMesh('komodo')));
+    inBand('boss', orders(createBossMesh('kumbang')));
     inBand('grenade', orders(createGrenadeMesh()));
     inBand('gate', orders(createEndGateMesh()));
     inBand('terrain', orders(createGroundMesh({ x: 0, y: 0, width: 10, height: 1 }, 'jungle')));

@@ -208,6 +208,18 @@ bun test           # run game-core unit tests
 - Verified (headless Chromium, static server): first visit registers, offline reload of `/` and `/?x=1` plays, update flow with a real old build, visibility-path banner, dev mode has no registration, banner shots at 844x390, 390x844 rotated, 568x320, 1280x720.
 - `bun test`: 355 pass.
 
+### Phase 11 — Heroes, bosses and selection
+
+- Three heroes (CAPING, KURIR, PENDEKAR) with the same gameplay. Title START opens a hero choice screen (`HeroSelect.svelte`). Choices: tap or click, or A/D, arrows, Enter, Space, Z. Escape goes back. The last used hero is stored in `tembakMan:hero`.
+- Game over and victory: TRY AGAIN keeps the hero; CHANGE HERO opens the choice screen. The update banner is hidden on the choice screen.
+- Bosses per stage: stage 1 picks komodo or kumbang at random, stage 2 is truk. `StageConfig.bosses` is validated non-empty. The boss bar shows the boss name.
+- Flame bases in phase 3 of komodo and kumbang now sit on the body surface (`surfaceAt` in `tank-space.ts`).
+- Prewarm: the stored hero, the other heroes and every boss sheet bake in idle slots. The chosen hero is baked on START.
+- Tests: 455 pass (`bun test`, was 355). New: hero storage, `pickBossKind` with an injected random, one boss kind per stage, empty-list rejection, hero and boss render hints.
+- Verified in headless Chromium on a production build (`vite preview`): selection at 568x320, 667x375, 844x390, 932x430 and rotated 390x844; keyboard and touch start for all three heroes; reload keeps the hero; TRY AGAIN and CHANGE HERO after a real game over; 30 to 35 s runs per hero with shooting, aim-up, jumping and walking, 0 page errors; offline reload plays.
+- Bake times at 4x CPU throttle: first hero sheet 300 ms, komodo 248 ms, kumbang 134 ms, truk 115 ms, each in its own idle slot. A chosen hero that is already baked costs about 1 ms on START.
+- Not measured: no-jump and no-shot on the START key (by code path only); the update banner under a real update; a full frame-by-frame walk of every hero animation.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

@@ -59,7 +59,10 @@ The loop only runs the simulation when in the `playing` state. The state machine
          [menu]
             │  player presses Start
             ▼
-        [playing]  ──── player dies (lives=0) ───► [game-over] ──► [menu]
+        [select]  ──── Back ───► [menu]
+            │  player chooses a hero
+            ▼
+        [playing]  ──── player dies (lives=0) ───► [game-over] ──► [playing] or [select]
             │                                           ▲
             │  boss defeated (stage 1)                  │
             ▼                                           │
@@ -70,12 +73,12 @@ The loop only runs the simulation when in the `playing` state. The state machine
             │
             │  boss defeated (stage 2)
             ▼
-        [victory]  ──► [menu]
+        [victory]  ──► [playing] or [select]
 ```
 
 State transitions emit an event that `loop.ts` processes — the loop pauses simulation for non-playing states and resumes on transition to `playing`.
 
-On transition **into** `playing` from `menu`:
+On transition **into** `playing` from `select` (or a restart):
 - Initialize stage config (stage 1)
 - Spawn player at stage start position
 - Reset score, lives = 3
@@ -94,7 +97,7 @@ On transition **into** `playing` from `stage-clear`:
 ```typescript
 // state.svelte.ts — shape only
 export const gameState = $state({
-  screen: 'menu' as Screen,   // 'menu' | 'playing' | 'stage-clear' | 'game-over' | 'victory'
+  screen: 'menu' as Screen,   // 'menu' | 'select' | 'playing' | 'stage-clear' | 'game-over' | 'victory'
   score: 0,
   hiScore: 0,
   lives: 3,

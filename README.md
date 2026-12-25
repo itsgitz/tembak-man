@@ -1,6 +1,8 @@
 # TembakMan
 
-A pixel-art run-and-gun game that runs in your browser. "Tembak" means "shoot" in Indonesian. Run, jump, aim up, throw grenades, and destroy the boss tank at the end of each stage.
+A pixel-art run-and-gun game that runs in your browser. "Tembak" means "shoot" in Indonesian. Run, jump, aim up, throw grenades, and destroy the boss at the end of each stage.
+
+Choose one of three heroes (CAPING, KURIR or PENDEKAR). They all play the same. Each stage has its own boss.
 
 It works on phones and laptops. There is no login and no download, and you can install it as an app and play offline.
 

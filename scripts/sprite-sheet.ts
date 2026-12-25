@@ -1,5 +1,6 @@
 // Contact sheet for pixel sprites. Runs under bun, no DOM.
-// Usage: bun scripts/sprite-sheet.ts <module path> <builder export name> <out.png> [scale=6]
+// Usage: bun scripts/sprite-sheet.ts <module path> <builder export name> <out.png> [scale=6] [arg]
+// arg (optional) is passed to the builder, e.g. a hero or boss id: 'kurir', 'truk'.
 // One PNG row per anim, frames left to right, nearest-neighbour scaled, over a sky-blue background.
 // Row names are printed to stdout in row order (top row first).
 
@@ -13,9 +14,9 @@ const BG: [number, number, number] = [0x7f, 0xb0, 0xd8];
 const GAP = 4; // scaled pixels between frames / rows
 const MARGIN = 8;
 
-const [, , modPath, exportName, outPath, scaleArg] = process.argv;
+const [, , modPath, exportName, outPath, scaleArg, builderArg] = process.argv;
 if (!modPath || !exportName || !outPath) {
-  console.error('usage: bun scripts/sprite-sheet.ts <module path> <export name> <out.png> [scale=6]');
+  console.error('usage: bun scripts/sprite-sheet.ts <module path> <export name> <out.png> [scale=6] [builder arg]');
   process.exit(2);
 }
 const scale = scaleArg ? Number(scaleArg) : 6;
@@ -30,7 +31,7 @@ if (typeof builder !== 'function') {
   console.error(`export '${exportName}' is not a function in ${modPath}`);
   process.exit(2);
 }
-const frames: Record<string, Pix[]> = builder();
+const frames: Record<string, Pix[]> = builderArg === undefined ? builder() : builder(builderArg);
 const names = Object.keys(frames);
 if (names.length === 0) {
   console.error('builder returned no anims');
