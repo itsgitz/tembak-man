@@ -3,6 +3,7 @@ import { PICKUP_W, PICKUP_H } from '../entities/pickup.js';
 import { PRISONER_W } from '../entities/prisoner.js';
 import { SHIELD_LEASH } from '../entities/shield-soldier.js';
 import { MID_ARENA_HALF } from '../systems/arena.js';
+import { VEHICLE_W } from '../entities/vehicle.js';
 
 /** Width of a ground enemy's feet. A spawn with a y must stand on a surface for its full width. */
 const SPAWN_FOOT_W = 0.8;
@@ -12,6 +13,7 @@ const PRISONER_MIN_GAP = 2;
 
 export function validateStage(config: StageConfig): void {
   const { length, cameraMaxX, spawns, bossTrigger, endGate, platforms, bosses, pickups, ground, prisoners } = config;
+  const vehicles = config.vehicles ?? [];
 
   if (!bosses || bosses.length === 0) {
     throw new Error(`stage ${config.id} needs at least one boss in bosses`);
@@ -75,6 +77,31 @@ export function validateStage(config: StageConfig): void {
       const to = spawn.x + SHIELD_LEASH + 1;
       if (to > arenaLeft && from < arenaRight) {
         throw new Error(`shield soldier at x=${spawn.x} has a walk range [${from}, ${to}] inside the mid-boss arena [${arenaLeft}, ${arenaRight}]`);
+      }
+    }
+  }
+
+  // a vehicle lies on one ground segment top for its full width, before the boss, outside the mid-boss arena,
+  // and at least 2 units (edge to edge) from ground-level crates and prisoners
+  for (const v of vehicles) {
+    const standsOn = ground.some((g) => v.y === g.y + g.height && v.x >= g.x && v.x + VEHICLE_W <= g.x + g.width);
+    if (!standsOn) {
+      throw new Error(`vehicle at x=${v.x}, y=${v.y} does not lie on one ground segment top for its full width`);
+    }
+    if (v.x + VEHICLE_W > bossTrigger.x) {
+      throw new Error(`vehicle at x=${v.x} must be before bossTrigger.x=${bossTrigger.x}`);
+    }
+    if (v.x < arenaRight && v.x + VEHICLE_W > arenaLeft) {
+      throw new Error(`vehicle at x=${v.x} lies inside the mid-boss arena [${arenaLeft}, ${arenaRight}]`);
+    }
+    const groundItems: { x: number; w: number }[] = [
+      ...pickups.filter((c) => c.y === v.y).map((c) => ({ x: c.x, w: PICKUP_W })),
+      ...prisoners.filter((p) => p.y === v.y).map((p) => ({ x: p.x, w: PRISONER_W })),
+    ];
+    for (const o of groundItems) {
+      const gap = Math.max(o.x - (v.x + VEHICLE_W), v.x - (o.x + o.w));
+      if (gap < 2) {
+        throw new Error(`vehicle at x=${v.x} is closer than 2 units to a ground-level crate or prisoner at x=${o.x}`);
       }
     }
   }

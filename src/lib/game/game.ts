@@ -23,10 +23,12 @@ import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
 import { createArena, bossSpawnInArena, clampCameraCentre, clampX, MID_ARENA_HALF, ARENA_WALL_MARGIN, type Arena } from './systems/arena.js';
 import { pitRespawnX, RESPAWN_INVINCIBILITY_MS } from './systems/respawn.js';
-import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, advanceStage, resetForStage, setPrisonersFreed, setPrisonersTotal } from './state.svelte.js';
+import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, setVehicle, advanceStage, resetForStage, setPrisonersFreed, setPrisonersTotal } from './state.svelte.js';
 import { createPickup } from './entities/pickup.js';
 import { createPrisoner } from './entities/prisoner.js';
 import { createRewardDrop } from './entities/reward-item.js';
+import { createVehicle, type VehicleEntity } from './entities/vehicle.js';
+import { syncVehicle } from './systems/driving.js';
 import { nextEntityId } from './entities/ids.js';
 import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
 import { pickBossKind, BOSS_NAMES, isFlyingBoss, type BossKind } from './bosses.js';
@@ -221,6 +223,13 @@ export function createGame(
       // pit death check
       const player = entities.find(e => e.type === 'player' && e.alive) as any;
       if (player && player.y < PIT_DEATH_Y && loop.getScreen() === 'playing') {
+        // a tank that falls into a pit is destroyed with its driver (no ghost tank left behind)
+        const driven = (player.vehicle ?? null) as VehicleEntity | null;
+        if (driven) {
+          driven.alive = false;
+          driven.occupied = false;
+          player.vehicle = null;
+        }
         world.kill(player);
         const next = scoring.lives - 1;
         scoring.lives = next;
@@ -252,6 +261,12 @@ export function createGame(
         const hi = arena ? arena.right - ARENA_WALL_MARGIN : stage.cameraMaxX;
         const px = clampX(livePlayer.x, livePlayer.w, lo, hi);
         if (px !== livePlayer.x) { livePlayer.x = px; livePlayer.vx = 0; }
+
+        // the tank copies the hero after collisions, the pit check and the clamp
+        if (livePlayer.vehicle) syncVehicle(livePlayer, livePlayer.vehicle);
+        setVehicle(livePlayer.vehicle
+          ? { hp: livePlayer.vehicle.hp, hpMax: livePlayer.vehicle.hpMax, shells: livePlayer.vehicle.shells }
+          : null);
 
         const dir = livePlayer.facingRight ? 1 : -1;
         // the camera may reach the real walls, so the margin shows as space between the hero and the screen edge
@@ -339,6 +354,7 @@ export function createGame(
     for (const p of stage.platforms) entities.push(createPlatform(p));
     for (const c of stage.pickups) entities.push(createPickup(c.x, c.y, c.weapon));
     for (const p of stage.prisoners) entities.push(createPrisoner(p.x, p.y, p.reward));
+    for (const v of stage.vehicles ?? []) entities.push(createVehicle(v.x, v.y));
 
     entities.push(createPlayer(5, 1, hero));
     stageBoss = pickBossKind(stage.bosses, random);

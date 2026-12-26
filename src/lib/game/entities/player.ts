@@ -3,6 +3,8 @@ import { DEFAULT_HERO, type HeroId } from '../heroes.js';
 import { WEAPONS, DEFAULT_WEAPON, resetWeapon, spendAmmo, type WeaponId } from '../weapons.js';
 import { nextEntityId } from './ids.js';
 import { KNIFE_COOLDOWN_MS, KNIFE_MS, knifeVictims } from '../systems/knife.js';
+import { tryBoard, updateDriving } from '../systems/driving.js';
+import type { VehicleEntity } from './vehicle.js';
 
 const GRAVITY = 30;
 const MOVE_SPEED = 8;
@@ -52,6 +54,8 @@ export interface PlayerEntity extends Entity {
   knifeMs: number;
   /** True in the tick a swing starts. processCollisions resolves the strike and clears it. */
   knifeStrike: boolean;
+  /** Driven tank, or null on foot. */
+  vehicle: VehicleEntity | null;
 }
 
 export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO): PlayerEntity {
@@ -80,8 +84,13 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
     knifeCooldown: 0,
     knifeMs: 0,
     knifeStrike: false,
+    vehicle: null,
 
     update(dt: number, world: World): void {
+      if (this.vehicle) {
+        updateDriving(this, this.vehicle, world, dt);
+        return;
+      }
       const { actions } = world;
 
       // crouch: held down and really on the ground. onGround is stale after a walk off a ledge or a
@@ -197,6 +206,7 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
       if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
 
       this.endVy = this.vy;
+      tryBoard(this, world);
     },
   };
 }

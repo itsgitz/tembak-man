@@ -5,6 +5,7 @@ import type { BlastDef, WeaponId } from './weapons.js';
 import type { Reward } from './rewards.js';
 import type { MidBossKind, MidBossAttack } from './mid-bosses.js';
 import type { FlyingBossAttack } from './entities/flying-boss.js';
+import type { VehicleEntity } from './entities/vehicle.js';
 
 /** Where a prisoner is in its rescue. */
 export type PrisonerState = 'tied' | 'freed' | 'running';
@@ -24,7 +25,8 @@ export type EntityType =
   | 'terrain'
   | 'end-gate'
   | 'pickup'
-  | 'prisoner';
+  | 'prisoner'
+  | 'vehicle';
 
 /** Shield soldier state (enemy-shield only). */
 export type ShieldState = 'idle' | 'walk' | 'windup' | 'bash' | 'recover';
@@ -104,6 +106,10 @@ export interface Entity {
   landY?: number;
   /** Enemy grenade: true in the tick it explodes. processCollisions resolves the blast and clears it. */
   detonate?: boolean;
+  /** Driven vehicle (player only), for the renderer and collision code. */
+  vehicle?: VehicleEntity | null;
+  /** Vehicle: true while a hero drives it. */
+  occupied?: boolean;
 }
 
 export interface ActionMap {

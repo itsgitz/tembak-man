@@ -16,7 +16,8 @@
   import type { AudioEngine } from '$lib/game/audio/sfx.js';
   import type { Entity } from '$lib/game/types.js';
   import { getTitleArt, ART_W, ART_H } from '$lib/ui/title-art.js';
-  import { heroFaceIcon, grenadeIcon, speakerIcon, pauseIcon, jumpIcon, bulletIcon, weaponIcon, infinityIcon } from '$lib/ui/icons.js';
+  import { heroFaceIcon, grenadeIcon, shellIcon, speakerIcon, pauseIcon, jumpIcon, bulletIcon, weaponIcon, infinityIcon } from '$lib/ui/icons.js';
+  import { VEHICLE_NAME } from '$lib/game/entities/vehicle.js';
   import { WEAPONS, isLowAmmo } from '$lib/game/weapons.js';
   import PixelText from '$lib/ui/PixelText.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
@@ -147,7 +148,8 @@
   let pressed = $state<Record<Action, boolean>>({ left: false, right: false, up: false, down: false, jump: false, shoot: false, grenade: false });
 
   function press(a: Action): void {
-    if (a === 'grenade' && gameState.grenades <= 0) return; // empty: the button looks disabled
+    const shellsLeft = gameState.vehicle ? gameState.vehicle.shells : gameState.grenades;
+    if (a === 'grenade' && shellsLeft <= 0) return; // empty: the button looks disabled
     holdCount[a]++;
     if (holdCount[a] === 1) {
       pressed[a] = true;
@@ -341,6 +343,8 @@
         flashOpacity = 0.45;
         setTimeout(() => { flashOpacity = 0; }, 50);
       }
+      if (event.type === 'vehicle-hit') r.shake(0.2, 100);
+      if (event.type === 'vehicle-destroyed') r.shake(0.8, 400);
       if (event.type === 'boss-phase') { r.shake(0.8, 350); a.setMusicIntensity('boss'); }
       if (event.type === 'mid-boss-start') { r.shake(0.6, 300); a.setMusicIntensity('boss'); }
       if (event.type === 'mid-boss-defeat') a.setMusicIntensity('normal');
@@ -428,17 +432,22 @@
     sceneCtx?.dispose();
   });
 
+  const driving = $derived(gameState.vehicle !== null);
+  const shellCount = $derived(gameState.vehicle ? gameState.vehicle.shells : gameState.grenades);
   const buildHero = () => heroFaceIcon(chosenHero);
-  const buildGrenade = () => grenadeIcon();
-  const buildWeapon = () => weaponIcon(gameState.weapon);
-  // unlimited ammo (the pistol) shows an infinity sign; limited ammo shows the count, red at 20 % of the start ammo or less
-  const ammoLimited = $derived(Number.isFinite(gameState.ammo));
+  const buildGrenade = () => driving ? shellIcon() : grenadeIcon();
+  const buildWeapon = () => weaponIcon(driving ? 'machinegun' : gameState.weapon);
+  // unlimited ammo (the pistol or the tank machine gun) shows an infinity sign; limited ammo shows the count, red at 20 % of the start ammo or less
+  const ammoLimited = $derived(!driving && Number.isFinite(gameState.ammo));
   const ammoLow = $derived(ammoLimited && isLowAmmo(gameState.weapon, gameState.ammo));
   const weaponLabel = $derived(
-    ammoLimited
-      ? `Weapon ${WEAPONS[gameState.weapon].name}, ${gameState.ammo} rounds`
-      : `Weapon ${WEAPONS[gameState.weapon].name}, unlimited`,
+    driving
+      ? 'Weapon MACHINE GUN, unlimited'
+      : ammoLimited
+        ? `Weapon ${WEAPONS[gameState.weapon].name}, ${gameState.ammo} rounds`
+        : `Weapon ${WEAPONS[gameState.weapon].name}, unlimited`,
   );
+  const grenadeLabel = $derived(driving ? `Cannon, ${shellCount} left` : `Grenade, ${shellCount} left`);
   const buildJump = () => jumpIcon();
   const buildBullet = () => bulletIcon();
   const buildSpeakerOn = () => speakerIcon(false);
@@ -470,6 +479,16 @@
             {/if}
           </div>
         </div>
+        {#if gameState.vehicle}
+          <div class="vehicle-row">
+            <span class="vehicle-name">{VEHICLE_NAME}</span>
+            <div class="vehicle-bar" role="meter" aria-label="Tank armour" aria-valuemin="0" aria-valuemax={gameState.vehicle.hpMax} aria-valuenow={gameState.vehicle.hp}>
+              {#each Array(gameState.vehicle.hpMax) as _, i (i)}
+                <span class="armour-seg" class:on={i < gameState.vehicle.hp}></span>
+              {/each}
+            </div>
+          </div>
+        {/if}
       </div>
       <div class="hud-center">
         {#if gameState.bossHpMax > 0}
@@ -488,9 +507,9 @@
           <PixelIcon build={buildHero} scale={3} label="Lives" />
           <PixelText text="X{Math.max(0, gameState.lives)}" color={0xffffff} scale={2} />
         </div>
-        <div class="counter" class:empty={gameState.grenades <= 0} role="img" aria-label="Grenades {gameState.grenades}" title="Grenades">
-          <PixelIcon build={buildGrenade} scale={3} label="Grenades" />
-          <PixelText text="X{gameState.grenades}" color={gameState.grenades > 0 ? 0xffffff : 0xff5a4a} scale={2} />
+        <div class="counter" class:empty={shellCount <= 0} role="img" aria-label={grenadeLabel} title={driving ? 'Cannon' : 'Grenades'}>
+          <PixelIcon build={buildGrenade} scale={3} label={driving ? 'Cannon' : 'Grenades'} />
+          <PixelText text="X{shellCount}" color={shellCount > 0 ? 0xffffff : 0xff5a4a} scale={2} />
         </div>
         <div class="hud-btns">
           <button class="hud-btn" onclick={toggleMute} onmousedown={(e) => e.preventDefault()} aria-label={muted ? 'Unmute sound' : 'Mute sound'} aria-pressed={muted} title="Toggle sound">
@@ -519,7 +538,7 @@
       onlostpointercapture={touchUp}
       oncontextmenu={(e) => e.preventDefault()}
     >
-      <button type="button" class="act act-shoot" class:pressed={pressed.shoot} data-action="shoot" aria-label={ammoLimited ? `Shoot, ${WEAPONS[gameState.weapon].name}, ${gameState.ammo} rounds` : 'Shoot'}>
+      <button type="button" class="act act-shoot" class:pressed={pressed.shoot} data-action="shoot" aria-label={driving ? 'Shoot, MACHINE GUN, unlimited' : ammoLimited ? `Shoot, ${WEAPONS[gameState.weapon].name}, ${gameState.ammo} rounds` : 'Shoot'}>
         <PixelIcon build={buildBullet} scale={iconScale} />
         {#if ammoLimited}
           <span class="badge" class:low={ammoLow} aria-hidden="true">{gameState.ammo}</span>
@@ -532,12 +551,12 @@
         type="button"
         class="act act-grenade"
         class:pressed={pressed.grenade}
-        class:empty={gameState.grenades <= 0}
+        class:empty={shellCount <= 0}
         data-action="grenade"
-        aria-label="Grenade, {gameState.grenades} left"
+        aria-label={grenadeLabel}
       >
         <PixelIcon build={buildGrenade} scale={iconScale} />
-        <span class="badge" aria-hidden="true">{gameState.grenades}</span>
+        <span class="badge" aria-hidden="true">{shellCount}</span>
       </button>
     </div>
   {/if}
@@ -564,6 +583,7 @@
         <li><kbd>SPACE</kbd> jump</li>
         <li><kbd>Z</kbd>/<kbd>X</kbd> shoot</li>
         <li><kbd>C</kbd> grenade</li>
+        <li><kbd>↑</kbd> tank in, <kbd>↑</kbd>+<kbd>SPACE</kbd> out</li>
       </ul>
     </div>
   {/if}
@@ -948,6 +968,38 @@
     gap: 4px;
   }
 
+  /* KURA armour row: short label and a small segmented bar in the left panel */
+  .vehicle-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .vehicle-name {
+    font: bold 0.65rem 'Courier New', monospace;
+    letter-spacing: 1px;
+    color: #b8ffd8;
+    text-shadow: 1px 1px 0 var(--ink);
+  }
+
+  .vehicle-bar {
+    display: flex;
+    gap: 1px;
+    padding: 1px;
+    background: var(--ink);
+    border: 1px solid #b0c8b8;
+  }
+
+  .armour-seg {
+    width: clamp(3px, 0.7cqw, 6px);
+    height: clamp(5px, 1.6cqh, 8px);
+    background: #20362e;
+  }
+
+  .armour-seg.on {
+    background: linear-gradient(#b8ffd8, #2fa884 60%, #1a5a48);
+  }
+
   /* Title screen. Landscape: the 16:9 frame covers the root (no letterbox). Excess width is
      cropped 25% left / 75% right; excess height is cropped at the bottom so the logo stays whole. */
   .title-screen {
@@ -1173,6 +1225,11 @@
     .overlay { gap: 6px; }
     .title-screen > .start-btn { font-size: 0.95rem; padding: 6px 18px; bottom: calc(40px + var(--sa-b)); }
     .keys { font-size: 0.7rem; }
+  }
+
+  @container game (max-width: 720px) {
+    .keys { gap: 5px; font-size: 0.63rem; }
+    .keys kbd { min-width: 16px; padding: 2px 3px; }
   }
 
   /* touch landscape: no key bar, so START drops onto the ground strip and stays off the hero's face and gun */

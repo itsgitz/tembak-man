@@ -24,9 +24,10 @@ import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
 import { createPrisonerMesh } from './factories/prisoner-mesh.js';
 import { createRewardMesh } from './factories/reward-mesh.js';
+import { createVehicleMesh, VEHICLE_HEAD_DX, VEHICLE_DRIVE_RAISE } from './factories/vehicle-mesh.js';
 
 const EXPLODABLE = new Set<string>([...ENEMY_TYPES, 'boss']);
-const SHADOWED = new Set<string>(['player', ...ENEMY_TYPES, 'boss', 'prisoner']);
+const SHADOWED = new Set<string>(['player', ...ENEMY_TYPES, 'boss', 'prisoner', 'vehicle']);
 const BULLETS = new Set(['bullet-player', 'bullet-enemy']);
 // these origins sit at the hitbox CENTRE (x + w/2, y + h/2); actors sit at bottom-centre (x + w/2, y)
 const CENTRED_Y = new Set(['bullet-player', 'bullet-enemy', 'grenade', 'grenade-enemy']);
@@ -129,6 +130,9 @@ function freeLiveMesh(scene: THREE.Scene, bulletPool: { release(m: THREE.Mesh): 
 
 export function createRenderer(ctx: SceneContext): Renderer {
   const { scene, renderer, camera, background } = ctx;
+  renderer.localClippingEnabled = true;
+  const driveClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const driveClipList = [driveClip];
   const meshMap = new Map<number, MeshEntry>();
   const fxPool = createFXPool(scene, 64);
   const bulletPool = createBulletMeshPool(scene, 40);
@@ -165,6 +169,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
         if (entity.reward && entity.reward.kind !== 'weapon') return createRewardMesh(entity.reward.kind);
         return createCrateMesh(entity.weapon === 'shotgun' || entity.weapon === 'rocket' ? entity.weapon : 'machinegun');
       case 'prisoner': return createPrisonerMesh();
+      case 'vehicle': return createVehicleMesh();
       case 'terrain': {
         if (entity.terrainKind === 'ground') {
           return createGroundMesh({ x: entity.x, y: entity.y, width: entity.w, height: entity.h }, stageTheme);
@@ -178,6 +183,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
   function shadowScaleFor(entity: Entity): number {
     if (entity.midBoss) return 2.8;
     if (entity.type === 'boss') return 3.2;
+    if (entity.type === 'vehicle') return 2.8;
     if (entity.type === 'enemy-drone') return 1.1;
     return 1;
   }
@@ -248,7 +254,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
 
     renderFrame(entities: Entity[], alpha: number, cameraX: number, dt = 16): void {
       tMs += dt;
-      const player = entities.find(e => e.type === 'player' && e.alive);
+      const player = entities.find(e => e.type === 'player' && e.alive) as (Entity & { vehicle?: { alive?: boolean } | null }) | undefined;
 
       for (const ent of entities) {
         if (!ent.alive) continue;
@@ -258,17 +264,38 @@ export function createRenderer(ctx: SceneContext): Renderer {
 
         const ix = entry.prevX + (ent.x - entry.prevX) * alpha;
         const iy = entry.prevY + (ent.y - entry.prevY) * alpha;
-        entry.mesh.position.x = ix + ent.w / 2;
-        entry.mesh.position.y = iy + (CENTRED_Y.has(ent.type) ? ent.h / 2 : 0);
+        const drivingPlayer = ent.type === 'player' && !!(ent as Entity & { vehicle?: { alive?: boolean } | null }).vehicle?.alive;
+        const occupiedVehicle = ent.type === 'vehicle' && !!(ent as Entity & { occupied?: boolean }).occupied;
+        entry.mesh.position.x = ix + ent.w / 2 + (drivingPlayer ? VEHICLE_HEAD_DX : 0);
+        entry.mesh.position.y = iy + (CENTRED_Y.has(ent.type) ? ent.h / 2 : 0) + (drivingPlayer ? VEHICLE_DRIVE_RAISE : 0);
         entry.prevX = ent.x;
         entry.prevY = ent.y;
 
-        // blob shadow follows entity
-        if (SHADOWED.has(ent.type)) {
+        // the hero's own blob shadow is hidden while he sits in the tank
+        if (drivingPlayer) shadowPool.hide(ent.id);
+        else if (SHADOWED.has(ent.type)) {
           const cx = ix + ent.w / 2;
           const top = terrainTopBelow(entities, cx, iy);
           if (top === null) shadowPool.hide(ent.id);
           else shadowPool.place(ent.id, cx, top, iy - top);
+        }
+
+        // while driving, clip the hero mesh at the hatch line so only his head shows above the tank
+        if (ent.type === 'player') {
+          const clipOn = drivingPlayer ? 1 : 0;
+          if (entry.local.clipOn !== clipOn) {
+            entry.local.clipOn = clipOn;
+            entry.mesh.traverse((o) => {
+              if (!(o instanceof THREE.Mesh)) return;
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              for (const m of mats) {
+                const mat = m as THREE.MeshBasicMaterial;
+                mat.clippingPlanes = drivingPlayer ? driveClipList : null;
+                mat.needsUpdate = true;
+              }
+            });
+          }
+          if (drivingPlayer) driveClip.constant = -(iy + VEHICLE_DRIVE_RAISE + 1.78);
         }
 
         // bullet rotation to travel direction
@@ -307,6 +334,9 @@ export function createRenderer(ctx: SceneContext): Renderer {
         // per-entity animation
         if (entry.animate && entry.parts) {
           entry.local.tMs = tMs;
+          const invincible = ent.type === 'vehicle' && occupiedVehicle && player && player.vehicle === ent
+            ? !!player.invincible
+            : ent.invincible;
           const state: AnimState = {
             vx: ent.vx,
             vy: ent.vy,
@@ -316,7 +346,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
             flashMs: ent.flashMs,
             weapon: ent.weapon,
             phase: ent.phase,
-            invincible: ent.invincible,
+            invincible,
             tMs,
             aimAngle: ent.aimAngle,
             aimUp: ent.aimUp,
@@ -338,6 +368,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
             stateMs: ent.stateMs,
             attack: ent.attack,
             midState: ent.midState,
+            occupied: ent.type === 'vehicle' ? occupiedVehicle : drivingPlayer,
+            driving: drivingPlayer,
           };
           entry.animate(entry.mesh, entry.parts, state, dt, entry.local);
         }

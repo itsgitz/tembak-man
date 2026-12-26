@@ -14,6 +14,10 @@ export type GameEvent =
   | { type: 'knife'; x: number; y: number }
   | { type: 'shield-hit'; x: number; y: number }
   | { type: 'player-hit' }
+  | { type: 'vehicle-enter' }
+  | { type: 'vehicle-exit' }
+  | { type: 'vehicle-hit' }
+  | { type: 'vehicle-destroyed' }
   | { type: 'enemy-death'; x: number; y: number; kind?: ExplosionKind }
   | { type: 'boss-phase'; phase: number }
   | { type: 'mid-boss-start' }

@@ -1,6 +1,6 @@
 # TembakMan
 
-A pixel-art run-and-gun game that runs in your browser. "Tembak" means "shoot" in Indonesian. Run, jump, aim up, crouch under bullets, throw grenades, and destroy the boss at the end of each stage.
+A pixel-art run-and-gun game that runs in your browser. "Tembak" means "shoot" in Indonesian. Run, jump, aim up, crouch under bullets, throw grenades, drive an armoured tank, and destroy the boss at the end of each stage.
 
 Choose one of three heroes (CAPING, KURIR or PENDEKAR). They all play the same. Each stage has its own boss.
 
@@ -21,7 +21,8 @@ Play in landscape. On Android, the game asks for fullscreen and landscape when y
 | Left thumb, anywhere on the left side | Floating stick: push left or right to run, up to aim up, down to crouch |
 | Large red button | Shoot (hold) |
 | Arrow button | Jump |
-| Blue button | Throw a grenade |
+| Blue button | Throw a grenade (fire the tank cannon while driving) |
+| Left stick up + Arrow button | Get out of the tank (push up and tap Jump) |
 
 On phones that support it, the game vibrates briefly for a hero hit, an explosion and a boss defeat. Pause has a VIBRATION ON/OFF button, and the setting is remembered.
 
@@ -30,9 +31,9 @@ On phones that support it, the game vibrates briefly for a hero hit, an explosio
 | Key | Action |
 |-----|--------|
 | `←` `→` or `A` `D` | Run |
-| `↑` or `W` | Aim up (hold) |
+| `↑` or `W` | Aim up (hold). On a tank: get in (press anew) |
 | `↓` or `S` | Crouch (hold, on the ground). A crouched hero does not run, and soldier bullets pass over |
-| `Space` | Jump |
+| `Space` | Jump. In a tank: hold `↑`/`W` and press Space to get out |
 | `Z` or `X` | Shoot (hold) |
 | `C` | Throw a grenade |
 | `P` or `Esc` | Pause or continue |
@@ -54,6 +55,8 @@ The three stages are Jungle Outpost, Industrial Fortress and Snow Summit. Each s
 The final boss of stage 3 is CAPUNG, an armoured dragonfly gunship. It hovers out of reach, so aim up with `↑` or `W` and move to avoid its attacks. It warns before every attack, and its three phases add new ones: aimed chin-gun bursts, bombs dropped along a pass with a safe gap between them, and two waves of vertical rain with a four-unit gap. Its victory shows after its long fall and crash.
 
 Tied prisoners wait in each stage. Touch one to free it: it gives 300 points and drops a reward (a weapon, 5 grenades, or bonus points), then runs away. You can carry up to 20 grenades.
+
+Stage 2 has an empty tank, KURA, an armoured turtle on treads. Stand on it and press `↑` or `W` to get in. Hold `↑` or `W` and press Space to get out. While driving: move, jump, fire the unlimited hull machine gun with Shoot, and fire the cannon with Grenade (12 shells, 1.2 s between shots). Hold `↑` or `W` to aim either gun straight up. The tank has 8 armour points; hits cost armour, not lives. It crushes soldiers, shield soldiers (even with the shield up) and grenadiers, and it explodes safely at 0 armour, throwing the hero out with 2000 ms of invincibility. It cannot pick up weapon crates; get out for those. Prisoners and grenade/points rewards still work while driving.
 
 ---
 

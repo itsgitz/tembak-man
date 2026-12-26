@@ -13,6 +13,7 @@ import { createThrowerMesh } from './factories/thrower-mesh.js';
 import { createEnemyGrenadeMesh } from './factories/enemy-grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
+import { createVehicleMesh } from './factories/vehicle-mesh.js';
 import { CRATE_WEAPONS } from './factories/crate-frames.js';
 import { createPrisonerMesh } from './factories/prisoner-mesh.js';
 import { createRewardMesh } from './factories/reward-mesh.js';
@@ -105,6 +106,7 @@ const STAGE_TWO_TASKS: (() => void)[] = [
   () => { bakeScenery(INDUSTRIAL); },
   () => { bakeMidBoss('bajaj'); },
   () => { bakeBoss('truk'); },
+  () => { createVehicleMesh(); },
 ];
 
 const STAGE_THREE_TASKS: (() => void)[] = [

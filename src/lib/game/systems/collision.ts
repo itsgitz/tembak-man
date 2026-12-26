@@ -1,5 +1,7 @@
 import type { Entity, World } from '../types.js';
-import { onLifeLost } from '../entities/player.js';
+import { onLifeLost, type PlayerEntity } from '../entities/player.js';
+import { hurtVehicle } from './driving.js';
+import type { VehicleEntity } from '../entities/vehicle.js';
 import { giveWeapon, type WeaponHolder } from '../weapons.js';
 import { blastVictims, distanceToHitbox } from './blast.js';
 import { ENEMY_BLAST_RADIUS } from '../entities/enemy-grenade.js';
@@ -188,6 +190,11 @@ function playerBulletHitsBoss(world: World, ctx: CollisionContext, bullet: Entit
 /** The hero loses a life: knockback, i-frames, grenades and weapon reset. kbDir is the push direction (-1 left, 1 right). */
 function hurtPlayer(world: World, ctx: CollisionContext, player: Entity, kbDir: number): void {
   if (player.invincible) return;
+  const vehicle = (player as Entity & { vehicle?: VehicleEntity | null }).vehicle;
+  if (vehicle) {
+    hurtVehicle(world, player as PlayerEntity, vehicle);
+    return;
+  }
   player.vx = kbDir * KNOCKBACK_VX;
   // a hit never cuts a jump short: over a pit that would cost a second life
   player.vy = Math.max(player.vy, KNOCKBACK_VY);
@@ -222,7 +229,11 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
       if (enemy) {
         const other = enemy === a ? b : a;
         if (other.type === 'bullet-player') playerBulletHitsEnemy(world, ctx, other, enemy);
-        else if (other.type === 'player') hurtPlayer(world, ctx, other, other.x < enemy.x ? -1 : 1);
+        else if (other.type === 'player') {
+          const driving = !!(other as Entity & { vehicle?: VehicleEntity | null }).vehicle;
+          if (driving && ENEMIES[enemy.type as EnemyType].crushable) killEnemy(world, ctx, enemy);
+          else hurtPlayer(world, ctx, other, other.x < enemy.x ? -1 : 1);
+        }
         continue;
       }
 
@@ -273,6 +284,9 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
           const player = a.type === 'player' ? a : b;
           const crate = a.type === 'pickup' ? a : b;
           if ((crate.armMs ?? 0) > 0) break;
+          const driving = !!(player as Entity & { vehicle?: VehicleEntity | null }).vehicle;
+          const weaponCrate = !!crate.weapon || crate.reward?.kind === 'weapon';
+          if (driving && weaponCrate) break;
           if (crate.reward && crate.reward.kind !== 'weapon') {
             applyReward(player as Entity & { grenades?: number }, crate.reward, ctx);
             world.kill(crate);

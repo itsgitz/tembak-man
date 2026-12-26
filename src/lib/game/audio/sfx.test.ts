@@ -318,3 +318,28 @@ describe('knife sound', () => {
     expect(panner.node.pan.value).toBeCloseTo(0.5, 1);
   });
 });
+
+describe('tank sounds', () => {
+  test('vehicle-enter is a short engine growl with oscillators only', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'vehicle-enter' });
+    expect(nodes.filter((n) => n.type === 'oscillator').length).toBeGreaterThan(0);
+    expect(nodes.filter((n) => n.type === 'source')).toHaveLength(0);
+  });
+
+  test('vehicle-exit is a hatch clank with a noise knock and an oscillator', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'vehicle-exit' });
+    expect(nodes.some((n) => n.type === 'source')).toBe(true);
+    expect(nodes.some((n) => n.type === 'oscillator')).toBe(true);
+  });
+
+  test('vehicle-hit is a metal clunk and vehicle-destroyed adds no extra sound (explosion covers it)', () => {
+    const hit = makeMockContext();
+    createAudioEngine(() => hit.ctx).play({ type: 'vehicle-hit' });
+    expect(hit.nodes.some((n) => n.type === 'oscillator')).toBe(true);
+    const destroyed = makeMockContext();
+    createAudioEngine(() => destroyed.ctx).play({ type: 'vehicle-destroyed' });
+    expect(destroyed.nodes.length).toBe(0);
+  });
+});

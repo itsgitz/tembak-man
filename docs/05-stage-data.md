@@ -22,6 +22,7 @@ interface StageConfig {
   spawns: SpawnEntry[]        // enemies spawned as player approaches
   pickups: PickupSpawn[]      // weapon crates; may be empty. { x, y, weapon } with y = top of the surface under it
   prisoners: PrisonerSpawn[]  // tied prisoners; at least three. { x, y, reward } with y = top of the surface under it
+  vehicles?: VehicleSpawn[]   // drivable tanks; may be absent. { x, y } with y = top of the ground under it
   midBoss: MidBossSpawn       // mid-boss arena and spawn
   bossTrigger: BossTrigger    // when/where boss appears
   endGate: EndGate            // stage completion condition
@@ -139,6 +140,8 @@ Platforms at: x=40 (y=4, w=15), x=85 (y=5, w=10), x=130 (y=3, w=20)
 
 **Mid-boss:** `{ kind: 'bajaj', triggerX: 129, spawnX: 134, spawnY: 1 }` — arena `[117, 151]`, 320 hp, attacks charge then burst. Regular spawns are clear of the arena: the two-soldier spread is at x 168, the two drones at x 156.
 
+**Vehicle:** `{ x: 157, y: 1 }` — one empty KURA tank on the ground, before the boss and outside the mid-boss arena [117, 151].
+
 **Bosses:** `['truk']`.
 
 **Prisoners:** `{ x: 69, y: 5 }` on the platform at x 60..72 (rocket launcher), `{ x: 90, y: 1 }` (5 grenades), `{ x: 130, y: 1 }` (1000 points), `{ x: 182, y: 1 }` (5 grenades).
@@ -235,6 +238,7 @@ Platforms: x=40 (y=3,w=12), x=90 (y=4,w=12), x=152 (y=3,w=10),
 
 - A pickup lies inside the stage, before `bossTrigger.x`, and sits exactly on a ground or platform top, within its span (1.4 wide).
 - A prisoner lies inside the stage, before `bossTrigger.x`, on a ground or platform top, within its span (1 wide). It keeps at least 2 units (edge to edge) from every crate and other prisoner.
+- A vehicle lies on one ground segment top for its full width (3.6), before `bossTrigger.x`, outside the mid-boss arena, and at least 2 units (edge to edge) from ground-level crates and prisoners.
 - The mid-boss arena `[spawnX - 17, spawnX + 17]` lies on one ground segment with top `spawnY`, starts after `triggerX < spawnX`, ends before `bossTrigger.x`, and contains no regular spawn group (`x` through `x + 2 × (count - 1)`) and no shield-soldier walk range.
 
 Stage configs should satisfy these invariants:

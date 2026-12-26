@@ -109,6 +109,21 @@ export function infinityIcon(): Pix {
   ], { '#': 0xffffff }).outline(INK);
 }
 
+/** Tank cannon shell, 9x12 px: brass case with a rim, copper nose. */
+export function shellIcon(): Pix {
+  const p = new Pix(9, 12);
+  // brass case
+  p.rect(2, 5, 5, 6, 0xe0b050);
+  p.rect(2, 5, 1, 6, 0xfff0a0);
+  p.rect(6, 5, 1, 6, 0x8a5a20);
+  // rim at the base
+  p.rect(1, 10, 7, 2, 0xc8742e);
+  p.rect(1, 10, 7, 1, 0xfff0a0);
+  // copper pointed nose
+  p.poly([[2, 5], [2, 3], [4, 0], [6, 3], [6, 5]], [0x8a3a14, 0xc8742e, 0xe8905a, 0xffd0a0]);
+  return p.outline(INK);
+}
+
 /** Grenade for the ammo counter, 9x11 px: olive body, steel cap, lever. */
 export function grenadeIcon(): Pix {
   const p = new Pix(9, 11);

@@ -14,6 +14,7 @@ import { createGroundMesh, createPlatformMesh } from './terrain-mesh.js';
 import { createShadowPool } from './shadow-mesh.js';
 import { createFXPool, createBulletMeshPool } from './fx-mesh.js';
 import { createBackground } from './background-mesh.js';
+import { createVehicleMesh } from './vehicle-mesh.js';
 
 /** renderOrder of every Mesh under obj (including obj itself). */
 function orders(obj: THREE.Object3D): number[] {
@@ -39,8 +40,8 @@ describe('render bands', () => {
     for (const r of ranges) expect(r.to - r.from).toBe(BAND_SPAN);
   });
 
-  test('band order is the documented chain: background < terrain < gate < pickup < boss < turret < soldier < drone < player < grenade < bullet < fx < foreground', () => {
-    const chain = ['background', 'terrain', 'gate', 'pickup', 'prisoner', 'boss', 'turret', 'soldier', 'drone', 'player', 'grenade', 'bullet', 'fx', 'foreground'] as const;
+  test('band order is the documented chain: background < terrain < gate < pickup < boss < turret < soldier < drone < vehicle < player < vehicleFront < grenade < bullet < fx < foreground', () => {
+    const chain = ['background', 'terrain', 'gate', 'pickup', 'prisoner', 'boss', 'turret', 'soldier', 'drone', 'vehicle', 'player', 'vehicleFront', 'grenade', 'bullet', 'fx', 'foreground'] as const;
     for (let i = 1; i < chain.length; i++) {
       expect(RENDER_BAND[chain[i - 1]] < RENDER_BAND[chain[i]]).toBe(true);
     }
@@ -59,6 +60,7 @@ describe('render bands', () => {
     inBand('soldier', orders(createSoldierMesh()));
     inBand('turret', orders(createTurretMesh()));
     inBand('drone', orders(createDroneMesh()));
+    inBand('vehicle', orders(createVehicleMesh()));
     inBand('boss', orders(createBossMesh('komodo')));
     inBand('boss', orders(createBossMesh('kumbang')));
     inBand('boss', orders(createMidBossMesh('celeng')));

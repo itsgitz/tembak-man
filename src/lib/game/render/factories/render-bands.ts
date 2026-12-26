@@ -20,13 +20,17 @@ export const RENDER_BAND = {
   turret: 60,
   soldier: 70,
   drone: 80,
-  player: 90,
-  grenade: 100,
-  bullet: 110,
+  /** Empty tank: behind the hero. */
+  vehicle: 90,
+  player: 100,
+  /** Driven tank: in front of the hero, so only his head shows above the hatch. */
+  vehicleFront: 110,
+  grenade: 120,
+  bullet: 130,
   /** Muzzle smoke, explosions, sparks. */
-  fx: 120,
+  fx: 140,
   /** Theme foreground silhouettes, drawn over everything. */
-  foreground: 130,
+  foreground: 150,
 } as const;
 
 export type RenderBandName = keyof typeof RENDER_BAND;

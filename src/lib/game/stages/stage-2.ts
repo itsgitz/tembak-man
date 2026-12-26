@@ -35,6 +35,7 @@ export const stage2: StageConfig = {
     { x: 130, y: 1, reward: { kind: 'points', points: 1000 } },
     { x: 182, y: 1, reward: { kind: 'grenades', count: 5 } },
   ],
+  vehicles: [{ x: 157, y: 1 }],
   spawns: [
     { x: 55,  type: 'enemy-soldier', count: 2, formation: 'line' },
     { x: 75,  type: 'enemy-turret',  count: 1, formation: 'line' },

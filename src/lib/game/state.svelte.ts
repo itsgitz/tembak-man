@@ -23,6 +23,8 @@ export interface GameState {
   prisonersTotal: number;
   /** True while the run is paused. The screen stays 'playing' so the scene and music are not reset. */
   paused: boolean;
+  /** Driven tank status (HUD), or null on foot. */
+  vehicle: { hp: number; hpMax: number; shells: number } | null;
 }
 
 export const gameState = $state<GameState>({
@@ -40,6 +42,7 @@ export const gameState = $state<GameState>({
   prisonersFreed: 0,
   prisonersTotal: 0,
   paused: false,
+  vehicle: null,
 });
 
 export function setPaused(p: boolean): void {
@@ -86,6 +89,15 @@ export function setBossName(name: string): void {
   if (gameState.bossName !== name) gameState.bossName = name;
 }
 
+export function setVehicle(v: { hp: number; hpMax: number; shells: number } | null): void {
+  const cur = gameState.vehicle;
+  if (v === null) {
+    if (cur !== null) gameState.vehicle = null;
+    return;
+  }
+  if (!cur || cur.hp !== v.hp || cur.hpMax !== v.hpMax || cur.shells !== v.shells) gameState.vehicle = v;
+}
+
 export function advanceStage(): void {
   gameState.stageIndex = gameState.stageIndex + 1;
 }
@@ -97,4 +109,5 @@ export function resetForStage(stageIndex: number): void {
   gameState.bossName = '';
   gameState.prisonersFreed = 0;
   gameState.prisonersTotal = 0;
+  gameState.vehicle = null;
 }

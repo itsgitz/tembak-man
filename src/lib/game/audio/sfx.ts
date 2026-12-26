@@ -369,6 +369,78 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     });
   }
 
+
+  /** Tank engine start: a short low growl that ramps up. */
+  function playVehicleEnter(): void {
+    const { ctx: c, sfx } = getCtx();
+    const o = osc(c, 'sawtooth', 55);
+    const o2 = osc(c, 'triangle', 110);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.32, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.24);
+    o.frequency.exponentialRampToValueAtTime(130, c.currentTime + 0.22);
+    o2.frequency.exponentialRampToValueAtTime(240, c.currentTime + 0.22);
+    o.connect(g);
+    o2.connect(g);
+    g.connect(sfx);
+    o.start(c.currentTime);
+    o2.start(c.currentTime);
+    o.stop(c.currentTime + 0.24);
+    o2.stop(c.currentTime + 0.24);
+  }
+
+  /** Hatch clank on exit: a short metallic knock. */
+  function playVehicleExit(): void {
+    const { ctx: c, sfx } = getCtx();
+    const src = noise(c, 0.07, 0);
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1700;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.28, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.09);
+    const o = osc(c, 'triangle', detune(760));
+    const og = c.createGain();
+    og.gain.setValueAtTime(0.18, c.currentTime);
+    og.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.09);
+    o.frequency.exponentialRampToValueAtTime(360, c.currentTime + 0.09);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(sfx);
+    o.connect(og);
+    og.connect(sfx);
+    src.start(c.currentTime);
+    src.stop(c.currentTime + 0.09);
+    o.start(c.currentTime);
+    o.stop(c.currentTime + 0.09);
+  }
+
+  /** A dull metal clunk when the tank takes a hit. */
+  function playVehicleHit(): void {
+    const { ctx: c, sfx } = getCtx();
+    const o = osc(c, 'square', detune(180));
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.42, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.11);
+    o.frequency.exponentialRampToValueAtTime(62, c.currentTime + 0.11);
+    const src = noise(c, 0.05, 0);
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 900;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.22, c.currentTime);
+    ng.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.05);
+    o.connect(g);
+    g.connect(sfx);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(sfx);
+    o.start(c.currentTime);
+    o.stop(c.currentTime + 0.11);
+    src.start(c.currentTime);
+    src.stop(c.currentTime + 0.05);
+  }
+
   function playStageClear(): void {
     const { ctx: c, sfx } = getCtx();
     const notes = [262, 330, 392, 523];
@@ -416,6 +488,10 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
           case 'knife': playKnife(event.x); break;
           case 'shield-hit': playShieldHit(event.x); break;
           case 'player-hit': playPlayerHit(); break;
+          case 'vehicle-enter': playVehicleEnter(); break;
+          case 'vehicle-exit': playVehicleExit(); break;
+          case 'vehicle-hit': playVehicleHit(); break;
+          case 'vehicle-destroyed': /* the explosion event covers the sound */ break;
           case 'enemy-death': playEnemyDeath(event.x); break;
           case 'boss-phase': playBossPhase(); break;
           case 'mid-boss-start': playMidBossStart(); break;

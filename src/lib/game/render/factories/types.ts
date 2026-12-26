@@ -57,6 +57,10 @@ export interface AnimState {
   attack?: MidBossAttack | FlyingBossAttack;
   /** Mid-boss state (render hint). */
   midState?: 'approach' | 'windup' | 'attack' | 'recover';
+  /** Vehicle: a hero drives it (render hint). */
+  occupied?: boolean;
+  /** Player: driving a tank, so force the idle pose and hide the gun/flash/knife. */
+  driving?: boolean;
 }
 
 export interface AnimLocal {

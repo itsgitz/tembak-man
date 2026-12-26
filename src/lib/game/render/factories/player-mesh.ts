@@ -70,13 +70,21 @@ function animatePlayer(
   dt: number,
   local: AnimLocal,
 ): void {
+  const driving = !!state.driving;
   root.scale.x = state.facingRight ? 1 : -1;
-  root.visible = state.invincible ? Math.floor(state.tMs / 100) % 2 === 0 : true;
+  root.visible = driving ? true : state.invincible ? Math.floor(state.tMs / 100) % 2 === 0 : true;
 
   const legs = parts.legs as SpriteMesh;
   const torso = parts.torso as SpriteMesh;
   // show only the weapon's flash pair
   for (const name of ALL_FLASH_PARTS) parts[name].visible = false;
+  if (driving) {
+    // in the tank: idle pose only, no gun flash, crouch, aim or knife above the hatch
+    legs.setFrame('idle', 0);
+    torso.setFrame('idle', 0);
+    torso.position.set(0, 0, torso.position.z);
+    return;
+  }
   const pair = FLASH_PARTS[state.weapon ?? 'pistol'];
   const flash = parts[pair.flash] as SpriteMesh;
   const flashUp = parts[pair.flashUp] as SpriteMesh;

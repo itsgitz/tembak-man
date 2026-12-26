@@ -74,6 +74,11 @@ export interface PrisonerSpawn {
   reward: Reward;
 }
 
+export interface VehicleSpawn {
+  x: number;
+  y: number;
+}
+
 export type StageTheme = 'jungle' | 'industrial' | 'snow';
 
 export interface StageConfig {
@@ -93,6 +98,8 @@ export interface StageConfig {
   pickups: PickupSpawn[];
   /** Tied prisoners to rescue. Each stage has at least three. */
   prisoners: PrisonerSpawn[];
+  /** Drivable tanks in the level. May be absent. */
+  vehicles?: VehicleSpawn[];
   midBoss: MidBossSpawn;
   bossTrigger: BossTrigger;
   endGate: EndGate;
