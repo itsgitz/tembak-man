@@ -8,7 +8,7 @@ Stage configurations are TypeScript data files. The type lives in `src/lib/game/
 interface StageConfig {
   id: number
   name: string
-  theme: 'jungle' | 'industrial'  // terrain and scenery set
+  theme: 'jungle' | 'industrial' | 'snow'  // terrain and scenery set
   bosses: BossKind[]          // non-empty; one is picked at random when the stage starts
   length: number              // total stage width in world units
   cameraMinX: number          // leftmost camera X (usually 0)
@@ -63,6 +63,7 @@ interface MidBossSpawn {
   triggerX: number        // camera X that triggers the mid-boss arena
   spawnX: number          // mid-boss spawn X; arena is [spawnX - 17, spawnX + 17]
   spawnY: number
+  hp?: number             // optional hp override; missing uses the kind's hp in mid-bosses.ts
 }
 
 interface BossTrigger {
@@ -172,6 +173,56 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 - `bossTrigger.x = 210` — locks camera, spawns boss at x=220
 - `endGate.x = 245`, `type = 'boss-cleared'`
 - Boss HP: 500 (harder). Same 3-phase thresholds. Faster cadence across all phases.
+
+## Stage 3 — "Snow Summit" (Authoring Guide)
+
+**Theme and art:** `snow`, a military base high on a snowy mountain at night. Its own sky (stars, moon, aurora), scenery, terrain, falling snow and music. Ground is blue-white snow over frozen earth and blue ice; platforms are snow-covered timber beams.
+
+**Weapon crates:** `{ x: 34, y: 1 }` machine gun, `{ x: 46, y: 4 }` shotgun on the platform x 40..52, `{ x: 92, y: 5 }` rocket on the platform x 90..102, `{ x: 108, y: 1 }` machine gun, `{ x: 150, y: 1 }` shotgun, `{ x: 203, y: 5 }` rocket on the platform x 200..212, `{ x: 224, y: 1 }` machine gun.
+
+**Prisoners:** `{ x: 42, y: 4 }` 1000 points on the platform x 40..52, `{ x: 82, y: 1 }` 5 grenades, `{ x: 155, y: 4 }` rocket on the platform x 152..162, `{ x: 165, y: 7 }` 1000 points on the platform x 163..173, `{ x: 210, y: 5 }` 5 grenades on the platform x 200..212.
+
+**Mid-boss:** `{ kind: 'celeng', triggerX: 125, spawnX: 130, spawnY: 1, hp: 360 }` — arena `[113, 147]`, 360 hp (override), attacks charge then mortar. Regular spawns are clear of the arena: the soldiers at x 103 end at 105 and the next group starts at x 154.
+
+**Bosses:** `['truk', 'komodo', 'kumbang']` until the flying boss is added. One is picked at random per run.
+
+**Setting:** snow mountain base. Uses every current enemy type, with two pits and six platforms. The first pit is 6 units wide (x 70..76); the second is 16 units wide (x 176..192) and is crossed in two jumps via the platform at x 181..187 (top 3).
+
+**Layout sketch (280 world units):**
+
+```
+X:0──────────70─76────────────176───192────────────280
+Ground: three segments {0,w70}, {76,w100}, {192,w88}, all y=0 h=1
+Pits: 70..76 and 176..192 (platform 181..187, y=2, w=6 over the second pit)
+Platforms: x=40 (y=3,w=12), x=90 (y=4,w=12), x=152 (y=3,w=10),
+           x=163 (y=6,w=10), x=181 (y=2,w=6), x=200 (y=4,w=12)
+```
+
+| Spawn X | Type | Count | Formation | Notes |
+|---------|------|-------|-----------|-------|
+| 50 | soldier | 2 | line |  |
+| 58 | drone | 1 | line | altitude=6 |
+| 64 | turret | 1 |  |  |
+| 88 | shield soldier | 1 |  | walk range 78–99 |
+| 97 | grenadier | 1 |  | on the platform top at y=5 |
+| 103 | soldier | 2 | line |  |
+| 154 | soldier | 2 | line |  |
+| 162 | shield soldier | 1 |  | walk range 152–173 |
+| 168 | drone | 2 | staggered | altitude=9 |
+| 170 | grenadier | 1 |  | on the platform top at y=7 |
+| 184 | drone | 1 |  | altitude=8 |
+| 198 | turret | 1 |  |  |
+| 204 | shield soldier | 1 |  | walk range 194–215 |
+| 208 | grenadier | 1 |  | on the platform top at y=5 |
+| 216 | soldier | 2 | spread |  |
+| 222 | turret | 1 |  |  |
+| 228 | soldier | 1 |  |  |
+| 234 | drone | 2 | staggered | altitude=6 |
+
+- `bossTrigger.x = 240` — locks camera, spawns boss at x=250
+- `endGate.x = 275`, `type = 'boss-cleared'`
+- Boss HP: 600. Same 3-phase thresholds.
+- `background`: `{ zDepth: 0, parallaxFactor: 0.2, color: 0x1a2440 }`, `{ zDepth: 5, parallaxFactor: 0.5, color: 0x2a3a5e }`
 
 ## Difficulty Pacing Notes
 

@@ -58,6 +58,8 @@ src/lib/game/
     validate.test.ts
     stage-1.ts            (data only — validated by validate.test.ts)
     stage-2.ts
+    stage-3.ts
+    index.ts
 ```
 
 ## Test Checklist by Module
@@ -129,6 +131,7 @@ src/lib/game/
 
 - Stage 1 config: passes all 5 invariants (see 05-stage-data.md)
 - Stage 2 config: passes all 5 invariants
+- Stage 3 config: passes all 5 invariants, pits crossable and crates/prisoners reachable by real jumps
 - Config with spawn.x > bossTrigger.x: fails invariant 1 with descriptive message
 - Config with endGate.x > length: fails invariant 2
 - Config with 0 bossTriggers: fails invariant 4

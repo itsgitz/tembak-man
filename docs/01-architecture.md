@@ -104,6 +104,8 @@ src/
         types.ts              # StageConfig TypeScript type
         stage-1.ts
         stage-2.ts
+        stage-3.ts
+        index.ts              # STAGES order
   app.html                    # SvelteKit HTML shell
   app.css                     # global styles
 static/

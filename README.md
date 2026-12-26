@@ -49,7 +49,7 @@ Shield soldier: his riot shield stops bullets from the front. When you are close
 
 Grenadier: a grenadier on a platform (or the ground) waits for the hero to come within 15 units, never throws from off screen, shows a 0.6 s wind-up with a red and yellow blink, then lobs a dark red grenade in an arc to where the hero's feet were. It bursts there after 1.1 s. A hero who stands still is hit; a hero who runs away is not. The blast never hurts enemies, prisoners or crates.
 
-Each stage has a mid-boss that blocks the way before the final boss. Stage 1 has CELENG, an armoured wild boar with a back mortar that charges and lobs two grenades. Stage 2 has BAJAJ, an armoured orange and blue three-wheeler with a roof gun that charges and fires a low three-shot burst (crouch to pass under it). Both warn before each attack, hold the camera in an arena, and drop 2000 points when they fall. The way opens, and the final boss still waits at the end.
+The three stages are Jungle Outpost, Industrial Fortress and Snow Summit. Each stage has a mid-boss that blocks the way before the final boss. Stage 1 has CELENG, an armoured wild boar with a back mortar that charges and lobs two grenades. Stage 2 has BAJAJ, an armoured orange and blue three-wheeler with a roof gun that charges and fires a low three-shot burst (crouch to pass under it). Stage 3 has CELENG again, toughened to 360 hp. They warn before each attack, hold the camera in an arena, and drop 2000 points when they fall. The way opens, and the final boss still waits at the end.
 
 Tied prisoners wait in each stage. Touch one to free it: it gives 300 points and drops a reward (a weapon, 5 grenades, or bonus points), then runs away. You can carry up to 20 grenades.
 

@@ -16,8 +16,11 @@ import {
 import {
   denseTree, raggedCanopy, carvedTemple, distantForest, lightShafts, mist,
 } from './scenery-jungle.js';
+import {
+  snowSky, snowClouds, snowFar, snowBand, snowHaze, snowMid, snowNear, snowFg, snowFlakesBack, snowFlakesFront,
+} from './scenery-snow.js';
 
-export type LayerId = 'clouds' | 'far' | 'band' | 'haze1' | 'haze2' | 'mid' | 'near' | 'fg';
+export type LayerId = 'clouds' | 'far' | 'band' | 'haze1' | 'haze2' | 'mid' | 'near' | 'fg' | 'snow-back' | 'snow-front';
 
 export interface SceneryLayer {
   id: LayerId;
@@ -26,6 +29,10 @@ export interface SceneryLayer {
   z: number;
   /** screen offset factor: layer moves k * cameraX on screen */
   k: number;
+  /** Constant horizontal drift in world units per ms (e.g. clouds, falling snow). */
+  driftPerMs?: number;
+  /** Constant downward drift in world units per ms (falling snow). */
+  fallPerMs?: number;
 }
 
 export interface SceneryTheme {
@@ -307,41 +314,63 @@ function industrialFg(): Pix {
 const cache = new Map<StageTheme, SceneryTheme>();
 
 /** Bake the full scenery set for a theme. Results are cached per theme. */
+const SCENERY_BUILDERS: Record<StageTheme, () => SceneryTheme> = {
+  jungle: () => ({
+    sky: jungleSky(),
+    skyBase: 0x2aa8c0,
+    clear: 0x9ad8c8,
+    layers: [
+      { id: 'clouds', pix: jungleClouds(), z: -15, k: 0.08, driftPerMs: 0.0004 },
+      { id: 'far', pix: jungleFar(), z: -10, k: 0.15 },
+      { id: 'band', pix: jungleBand(), z: -6, k: 0.3 },
+      { id: 'haze1', pix: jungleHaze1(), z: -5, k: 0.27 },
+      { id: 'haze2', pix: jungleHaze2(), z: -4, k: 0.4 },
+      { id: 'mid', pix: jungleMid(), z: -2, k: 0.55 },
+      { id: 'near', pix: jungleNear(), z: -1, k: 0.85 },
+      { id: 'fg', pix: jungleFg(), z: 18, k: 1.3 },
+    ],
+  }),
+  industrial: () => ({
+    sky: industrialSky(),
+    skyBase: 0x1a1034,
+    clear: 0x6e2a50,
+    layers: [
+      { id: 'clouds', pix: industrialClouds(), z: -15, k: 0.08, driftPerMs: 0.0004 },
+      { id: 'far', pix: industrialFar(), z: -10, k: 0.15 },
+      { id: 'band', pix: industrialBand(), z: -6, k: 0.3 },
+      { id: 'mid', pix: industrialMid(), z: -2, k: 0.55 },
+      { id: 'near', pix: industrialNear(), z: -1, k: 0.85 },
+      { id: 'fg', pix: industrialFg(), z: 18, k: 1.3 },
+    ],
+  }),
+  snow: () => ({
+    sky: snowSky(),
+    skyBase: 0x080e2a,
+    clear: 0x263a66,
+    layers: [
+      { id: 'clouds', pix: snowClouds(), z: -15, k: 0.08, driftPerMs: 0.0004 },
+      { id: 'far', pix: snowFar(), z: -10, k: 0.15 },
+      { id: 'band', pix: snowBand(), z: -6, k: 0.3 },
+      { id: 'mid', pix: snowMid(), z: -2, k: 0.55 },
+      { id: 'haze1', pix: snowHaze(), z: -1.5, k: 0.45 },
+      { id: 'near', pix: snowNear(), z: -1, k: 0.85 },
+      {
+        id: 'snow-back', pix: snowFlakesBack(), z: -0.5, k: 0.75,
+        driftPerMs: 0.00012, fallPerMs: 0.0011,
+      },
+      {
+        id: 'snow-front', pix: snowFlakesFront(), z: 17, k: 1.15,
+        driftPerMs: 0.00022, fallPerMs: 0.0018,
+      },
+      { id: 'fg', pix: snowFg(), z: 18, k: 1.3 },
+    ],
+  }),
+};
+
 export function bakeScenery(theme: StageTheme): SceneryTheme {
   const hit = cache.get(theme);
   if (hit) return hit;
-  let out: SceneryTheme;
-  if (theme === 'industrial') {
-    out = {
-      sky: industrialSky(),
-      skyBase: 0x1a1034,
-      clear: 0x6e2a50,
-      layers: [
-        { id: 'clouds', pix: industrialClouds(), z: -15, k: 0.08 },
-        { id: 'far', pix: industrialFar(), z: -10, k: 0.15 },
-        { id: 'band', pix: industrialBand(), z: -6, k: 0.3 },
-        { id: 'mid', pix: industrialMid(), z: -2, k: 0.55 },
-        { id: 'near', pix: industrialNear(), z: -1, k: 0.85 },
-        { id: 'fg', pix: industrialFg(), z: 18, k: 1.3 },
-      ],
-    };
-  } else {
-    out = {
-      sky: jungleSky(),
-      skyBase: 0x2aa8c0,
-      clear: 0x9ad8c8,
-      layers: [
-        { id: 'clouds', pix: jungleClouds(), z: -15, k: 0.08 },
-        { id: 'far', pix: jungleFar(), z: -10, k: 0.15 },
-        { id: 'band', pix: jungleBand(), z: -6, k: 0.3 },
-        { id: 'haze1', pix: jungleHaze1(), z: -5, k: 0.27 },
-        { id: 'haze2', pix: jungleHaze2(), z: -4, k: 0.4 },
-        { id: 'mid', pix: jungleMid(), z: -2, k: 0.55 },
-        { id: 'near', pix: jungleNear(), z: -1, k: 0.85 },
-        { id: 'fg', pix: jungleFg(), z: 18, k: 1.3 },
-      ],
-    };
-  }
+  const out = SCENERY_BUILDERS[theme]();
   cache.set(theme, out);
   return out;
 }

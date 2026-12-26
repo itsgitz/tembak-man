@@ -8,7 +8,7 @@
 import { Pix, rng } from '../pixel/pix.js';
 import type { Ramp } from '../pixel/pix.js';
 import type { StageTheme } from '../../stages/types.js';
-import { mixColor } from './scenery-primitives.js';
+import { mixColor, periodic } from './scenery-primitives.js';
 
 export const GROUND_W = 128;
 export const GROUND_H = 84;
@@ -56,6 +56,18 @@ const INDUSTRIAL = {
   rust: [0x3a1a28, 0x6a2a24, 0xa04a24, 0xc8742e, 0xe8b050] as Ramp,
   hole: 0x14141e,
   shadow: 0x0e0c16,
+};
+
+// Snow theme: blue-white snow (never pure white, so actors stay readable), frozen earth,
+// blue ice and cold timber. Light from the upper left.
+const SNOW = {
+  snow: [0x567494, 0x7898bc, 0x9cbade, 0xc4dcf2, 0xe4f2ff] as Ramp,
+  ice: [0x1e3650, 0x2e5272, 0x447a9e, 0x66a2c6, 0x98cce6] as Ramp,
+  earth: [0x142030, 0x203044, 0x2e4258, 0x405872, 0x587490] as Ramp,
+  rock: [0x222a3a, 0x344156, 0x485a72, 0x667a92, 0x8a9eb4] as Ramp,
+  timber: [0x1e1a28, 0x322834, 0x4c3b42, 0x6c5650, 0x8e7664] as Ramp,
+  icicle: [0x3a5c7c, 0x5e88aa, 0x8ab4d2, 0xb8d8ec, 0xd8ecfa] as Ramp,
+  shadow: 0x0c1624,
 };
 
 function darken(p: Pix, fromRow: number, toRow: number, color: number, maxAmt: number): void {
@@ -185,6 +197,7 @@ function industrialGround(): Pix {
 function groundEdge(theme: StageTheme): Pix {
   // Vertical cliff face for the pit side. Same rows as the ground tile.
   const p = new Pix(EDGE_W, GROUND_H);
+  if (theme === 'snow') return snowGroundEdge();
   if (theme === 'jungle') {
     for (let y = 0; y < GROUND_H; y++) {
       for (let x = 0; x < EDGE_W; x++) {
@@ -210,6 +223,146 @@ function groundEdge(theme: StageTheme): Pix {
       p.px(2, y + 1, INDUSTRIAL.steel[0]);
     }
     p.rect(0, 64, EDGE_W, 3, INDUSTRIAL.rust[1]);
+  }
+  return p;
+}
+
+// ---------- snow terrain ----------
+
+/** Periodic noise over one terrain tile width (scenery-primitives periodic uses TILE_W). */
+function tilePeriodic(x: number, period: number, seed: number): number {
+  const a = Math.sin((2 * Math.PI * (3 + (seed % 5)) * x) / period + seed * 1.7);
+  const b = Math.sin((2 * Math.PI * (7 + (seed % 7)) * x) / period + seed * 2.9);
+  const c = Math.sin((2 * Math.PI * (17 + (seed % 9)) * x) / period + seed * 0.6);
+  return a * 0.55 + b * 0.3 + c * 0.15;
+}
+
+function snowGround(): Pix {
+  const p = new Pix(GROUND_W, GROUND_H);
+  const r = rng(341);
+  const { snow, ice, earth, rock } = SNOW;
+
+  // frozen earth body with strata and blue ice lenses
+  for (let y = GROUND_LIP_ROWS; y < GROUND_H; y++) {
+    for (let x = 0; x < GROUND_W; x++) {
+      const wob = Math.round(periodic(x, 21) * 1.5);
+      const yy = y + wob;
+      let idx = 2 + Math.floor((yy - GROUND_LIP_ROWS) / 16);
+      if (yy > 46) idx += 1;
+      const c = earth[Math.max(0, Math.min(4, idx))];
+      let col = c;
+      // blue ice lenses: two wide wavy bands with a dithered icy sheen
+      const band1 = Math.sin((yy - 18) * 0.42 + Math.sin((x / GROUND_W) * Math.PI * 4) * 0.8);
+      const band2 = Math.sin((yy - 54) * 0.38 + Math.sin((x / GROUND_W) * Math.PI * 6 + 1.3) * 0.9);
+      const iceBand = band1 > 0.72 || band2 > 0.76;
+      if (iceBand && ((x + y) & 1) === 0 || (band1 > 0.9 || band2 > 0.92)) {
+        const iceIdx = y < 40 ? 2 : 1;
+        col = mixColor(col, ice[iceIdx], 0.7);
+      }
+      // fine horizontal strata seams
+      if ((yy % 13) === 0 && ((x + yy) & 1) === 0) col = mixColor(col, earth[0], 0.55);
+      p.px(x, y, col);
+    }
+  }
+  // embedded rocks with lit upper-left face and dithered body
+  for (let i = 0; i < 18; i++) {
+    const x = r() * GROUND_W;
+    const y = 16 + r() * 54;
+    const rx = 1.6 + r() * 3.2;
+    const ry = 1.2 + r() * 2.0;
+    wrapPer(x, rx + 2, GROUND_W, (cx) => p.ellipse(cx, y, rx, ry, rock, { dither: true }));
+    // lit rim on the upper-left
+    wrapPer(x - rx * 0.35, 1, GROUND_W, (cx) => p.px(cx, Math.round(y - ry * 0.6), rock[4]));
+  }
+  // faint cracks through the ice
+  for (let i = 0; i < 7; i++) {
+    const x = Math.round(r() * GROUND_W);
+    const y = 20 + Math.floor(r() * 44);
+    const len = 4 + Math.floor(r() * 8);
+    let dx = 0;
+    for (let k = 0; k < len; k++) {
+      if (k % 2 === 0) dx += r() < 0.5 ? -1 : 1;
+      wrapPer(x + dx, 1, GROUND_W, (cx) => p.px(cx, y + k, mixColor(ice[3], rock[0], 0.5), 200));
+    }
+  }
+
+  // thick rounded snow cap rising above the walk line, with a wavy lower edge
+  for (let x = 0; x < GROUND_W; x++) {
+    const edge = 10 + Math.round(tilePeriodic(x, GROUND_W, 33) * 1.8) + Math.round(Math.sin((x / GROUND_W) * Math.PI * 4 + 0.4) * 1.3);
+    for (let y = 0; y < edge; y++) {
+      let idx: number;
+      if (y === 0) idx = 4;
+      else if (y === 1) idx = r() < 0.25 ? 4 : 3;
+      else if (y < 4) idx = 3;
+      else if (y < edge - 2) idx = ((x + y) & 1) === 0 ? 3 : 2;
+      else if (y < edge - 1) idx = 2;
+      else idx = 1;
+      // light from upper left: left-facing curves a bit brighter
+      const lit = Math.sin((x / GROUND_W) * Math.PI * 2 + 0.8);
+      if (y > 1 && lit < -0.35 && idx < 4 && ((x + y) & 1) === 0) idx += 1;
+      p.px(x, y, snow[idx]);
+    }
+    // dark blue shadow lip just under the cap
+    p.px(x, edge, mixColor(earth[2], snow[0], 0.45));
+    if (r() < 0.16) p.px(x, edge + 1, snow[0]);
+    if (r() < 0.1) p.px(x, edge + 2, mixColor(earth[2], snow[0], 0.3));
+  }
+  // small wind-blown snow grains on the top face
+  for (let i = 0; i < 34; i++) {
+    const x = Math.floor(r() * GROUND_W);
+    const y = 1 + Math.floor(r() * 3);
+    p.px(x, y, snow[4]);
+  }
+  darken(p, 58, GROUND_H, SNOW.shadow, 0.5);
+  return p;
+}
+
+function snowGroundEdge(): Pix {
+  const p = new Pix(EDGE_W, GROUND_H);
+  const r = rng(342);
+  const { snow, ice, earth, rock, icicle } = SNOW;
+  // frozen cliff face: cold earth and blue ice bands, darker at the outer edge
+  for (let y = 0; y < GROUND_H; y++) {
+    for (let x = 0; x < EDGE_W; x++) {
+      const strata = Math.floor((y + 5) / 13);
+      let c = earth[Math.max(0, Math.min(4, 1 + (strata % 3)))];
+      if (Math.sin((y - 22) * 0.33) > 0.45) c = mixColor(c, ice[2], 0.65);
+      if (Math.sin((y - 58) * 0.29) > 0.55) c = mixColor(c, ice[1], 0.7);
+      if ((y % 11) === 0 && x % 2 === 0) c = mixColor(c, earth[0], 0.6);
+      if (x === EDGE_W - 1) c = mixColor(c, SNOW.shadow, 0.65);
+      else if (x === 0) c = mixColor(c, snow[1], 0.18);
+      p.px(x, y, c);
+    }
+  }
+  // embedded rock flecks
+  for (let i = 0; i < 5; i++) {
+    const y = 18 + Math.floor(r() * 52);
+    const x = 2 + Math.floor(r() * 4);
+    p.px(x, y, rock[3]);
+    p.px(x + 1, y, rock[2]);
+    p.px(x, y + 1, rock[1]);
+  }
+  // overhanging snow cap across the top
+  const capRows = [6, 7, 7, 8, 7, 6, 5, 4];
+  for (let x = 0; x < EDGE_W; x++) {
+    const rows = capRows[x];
+    for (let y = 0; y < rows; y++) {
+      const idx = y === 0 ? 4 : y === 1 ? 3 : y < rows - 2 ? 2 : 1;
+      p.px(x, y, snow[idx]);
+    }
+    p.px(x, rows, mixColor(earth[1], snow[0], 0.5));
+  }
+  // icicles hanging from the cap
+  const cols = [1, 3, 5, 6];
+  const lens = [10, 6, 13, 5];
+  for (let i = 0; i < cols.length; i++) {
+    const x = cols[i];
+    const start = capRows[x] + 1;
+    for (let k = 0; k < lens[i]; k++) {
+      const c = k < 3 ? icicle[3] : k < lens[i] - 2 ? icicle[2] : icicle[1];
+      p.px(x, start + k, c);
+      if (k < lens[i] / 2) p.px(x + 1, start + k, icicle[1]);
+    }
   }
   return p;
 }
@@ -305,9 +458,108 @@ function industrialUnderside(): Pix {
   return p;
 }
 
+function snowBody(): Pix {
+  const p = new Pix(PLAT_W, PLAT_H);
+  const r = rng(351);
+  const { snow, timber, shadow } = SNOW;
+  // timber beam underside rows 5..15
+  for (let y = 5; y < PLAT_H; y++) {
+    for (let x = 0; x < PLAT_W; x++) {
+      const grain = Math.round(Math.sin((2 * Math.PI * x) / PLAT_W * 6 + y * 0.7) * 0.8);
+      let idx = 1 + ((y + grain + (y % 3 === 0 ? 1 : 0)) % 3);
+      if (y >= 13) idx = Math.max(0, idx - 1);
+      let c = timber[idx];
+      // cold blue rim light along the underside
+      if (y === 13 && ((x + y) % 5 === 0)) c = mixColor(c, snow[0], 0.5);
+      if (y >= 15) c = mixColor(c, shadow, 0.45);
+      p.px(x, y, c);
+    }
+  }
+  // plank joints every 24 px (divides 96, wrap-safe)
+  for (let jx = 0; jx < PLAT_W; jx += 24) {
+    for (let y = 5; y < PLAT_H - 1; y++) p.px(jx, y, timber[0]);
+    p.px(jx + 1, 6, timber[2]);
+    p.px(jx + 1, 7, timber[1]);
+  }
+  // snow cap rows 0..6 with rounded lower edge
+  for (let x = 0; x < PLAT_W; x++) {
+    const edge = 5 + Math.round(tilePeriodic(x, PLAT_W, 44) * 1.4);
+    for (let y = 0; y < edge; y++) {
+      let idx: number;
+      if (y === 0) idx = 4;
+      else if (y === 1) idx = r() < 0.2 ? 4 : 3;
+      else if (y < 3) idx = 3;
+      else if (y < edge - 1) idx = ((x + y) & 1) === 0 ? 3 : 2;
+      else idx = 1;
+      p.px(x, y, snow[idx]);
+    }
+    p.px(x, edge, mixColor(timber[2], snow[0], 0.55));
+    if (r() < 0.14) p.px(x, edge + 1, snow[0]);
+  }
+  // snow lumps on top
+  for (let i = 0; i < 8; i++) {
+    const x = Math.floor(r() * PLAT_W);
+    const rx = 2 + r() * 2;
+    wrapPer(x, rx + 2, PLAT_W, (cx) => p.ellipse(cx, 1.5, rx, 1.1, snow.slice(2), { dither: true }));
+  }
+  return p;
+}
+
+function snowUnderside(): Pix {
+  const p = new Pix(PLAT_W, UNDER_H);
+  const r = rng(352);
+  const { icicle, snow } = SNOW;
+  // snow fringe along the beam's bottom edge (row 0..1), wrap-safe
+  for (let x = 0; x < PLAT_W; x++) {
+    const fringe = 1 + Math.round(tilePeriodic(x, PLAT_W, 54) * 0.8);
+    for (let y = 0; y < fringe; y++) p.px(x, y, y === 0 ? snow[2] : snow[1]);
+  }
+  // icicles hanging from the fringe at regular-ish intervals
+  let x = 4 + Math.floor(r() * 4);
+  while (x < PLAT_W) {
+    const len = 3 + Math.floor(r() * 7);
+    for (let k = 0; k < len; k++) {
+      const c = k < 2 ? icicle[2] : k < len - 2 ? icicle[1] : icicle[0];
+      wrapPer(x, 1, PLAT_W, (cx) => p.px(cx, 2 + k, c));
+      if (k < 2) wrapPer(x + 1, 1, PLAT_W, (cx) => p.px(cx, 2 + k, icicle[0]));
+    }
+    x += 9 + Math.floor(r() * 9);
+  }
+  return p;
+}
+
 function capTex(theme: StageTheme, left: boolean): Pix {
   // 8 x 16 end cap. Jungle: a round log end (cut face with rings). Industrial: bevelled steel end.
   const p = new Pix(CAP_W, PLAT_H);
+  if (theme === 'snow') {
+    const { snow, timber } = SNOW;
+    const { icicle } = SNOW;
+    for (let y = 0; y < PLAT_H; y++) {
+      for (let x = 0; x < CAP_W; x++) {
+        const col = left ? x : CAP_W - 1 - x;
+        let c: number;
+        if (y < 5) {
+          // rounded snow cap, bright at upper-left
+          c = y === 0 ? snow[4] : y === 1 ? snow[3] : y < 3 ? snow[2] : snow[1];
+          if (col === 7 && y < 3) c = snow[2];
+          if (col === 0 && y < 4) c = snow[4];
+        } else if (y < 6) {
+          c = timber[2];
+        } else {
+          c = y < 12 ? timber[1 + ((col + y) % 2)] : timber[0];
+          if (y >= 13) c = mixColor(timber[0], SNOW.shadow, 0.5);
+          if (col === 0) c = timber[y < 12 ? 3 : 1];
+          if (col === CAP_W - 1) c = timber[0];
+        }
+        p.px(x, y, c);
+      }
+    }
+    // tiny icicle at the outer bottom corner
+    const ix = left ? 1 : CAP_W - 2;
+    p.px(ix, PLAT_H - 1, icicle[1]);
+    p.px(ix, PLAT_H, icicle[0]);
+    return p;
+  }
   for (let y = 0; y < PLAT_H; y++) {
     for (let x = 0; x < CAP_W; x++) {
       const col = left ? x : CAP_W - 1 - x;
@@ -333,27 +585,38 @@ function capTex(theme: StageTheme, left: boolean): Pix {
 
 const frameCache = new Map<StageTheme, TerrainFrames>();
 
+const TERRAIN_BUILDERS: Record<StageTheme, () => TerrainFrames> = {
+  jungle: () => ({
+    ground: jungleGround(),
+    groundEdge: groundEdge('jungle'),
+    platform: jungleBody(),
+    platformUnder: jungleUnderside(),
+    capL: capTex('jungle', true),
+    capR: capTex('jungle', false),
+  }),
+  industrial: () => ({
+    ground: industrialGround(),
+    groundEdge: groundEdge('industrial'),
+    platform: industrialBody(),
+    platformUnder: industrialUnderside(),
+    capL: capTex('industrial', true),
+    capR: capTex('industrial', false),
+  }),
+  snow: () => ({
+    ground: snowGround(),
+    groundEdge: groundEdge('snow'),
+    platform: snowBody(),
+    platformUnder: snowUnderside(),
+    capL: capTex('snow', true),
+    capR: capTex('snow', false),
+  }),
+};
+
 /** Bake (or reuse) the terrain tiles for a theme. */
 export function terrainFrames(theme: StageTheme): TerrainFrames {
   const hit = frameCache.get(theme);
   if (hit) return hit;
-  const frames: TerrainFrames = theme === 'industrial'
-    ? {
-        ground: industrialGround(),
-        groundEdge: groundEdge('industrial'),
-        platform: industrialBody(),
-        platformUnder: industrialUnderside(),
-        capL: capTex('industrial', true),
-        capR: capTex('industrial', false),
-      }
-    : {
-        ground: jungleGround(),
-        groundEdge: groundEdge('jungle'),
-        platform: jungleBody(),
-        platformUnder: jungleUnderside(),
-        capL: capTex('jungle', true),
-        capR: capTex('jungle', false),
-      };
+  const frames = TERRAIN_BUILDERS[theme]();
   frameCache.set(theme, frames);
   return frames;
 }

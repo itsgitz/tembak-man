@@ -56,6 +56,8 @@ export interface MidBossSpawn {
   triggerX: number;
   spawnX: number;
   spawnY: number;
+  /** HP override. Defaults to the kind's hp in mid-bosses.ts. */
+  hp?: number;
 }
 
 /** A weapon crate. x is its left edge, y the top of the ground or platform it stands on. */
@@ -72,7 +74,7 @@ export interface PrisonerSpawn {
   reward: Reward;
 }
 
-export type StageTheme = 'jungle' | 'industrial';
+export type StageTheme = 'jungle' | 'industrial' | 'snow';
 
 export interface StageConfig {
   id: number;

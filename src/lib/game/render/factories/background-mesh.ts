@@ -30,19 +30,29 @@ const LAYER_CY = (TOP_Y + BOTTOM_Y) / 2;
 const SKY_H = 15; // y -2..13: the visible frustum
 const SKY_CY = 5.5;
 const SKY_Z = -20;
-const CLOUD_DRIFT_PER_MS = 0.0004;
+const TILE_W_UNITS = TILE_W / 16;
+const TILE_H_UNITS = 18;
+
+interface RuntimeLayer {
+  group: THREE.Group;
+  factor: number;
+  tex: THREE.DataTexture;
+  driftPerMs: number;
+  fallPerMs: number;
+  drift: number;
+  fall: number;
+}
 
 interface ThemeRuntime {
   root: THREE.Group;
   sky: THREE.Mesh;
   clear: number;
-  layers: { group: THREE.Group; factor: number; tex: THREE.DataTexture; cloud: boolean }[];
+  layers: RuntimeLayer[];
 }
 
 export function createBackground(scene: THREE.Scene, _frustumHeight: number, _aspect: number): Background {
   const built = new Map<StageTheme, ThemeRuntime>();
   let active: ThemeRuntime | null = null;
-  let cloudDrift = 0;
 
   function build(theme: StageTheme): ThemeRuntime {
     const set = bakeScenery(theme);
@@ -75,13 +85,19 @@ export function createBackground(scene: THREE.Scene, _frustumHeight: number, _as
       });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(PLANE_W, LAYER_H), mat);
       mesh.position.y = LAYER_CY;
-      // foreground silhouettes draw over every actor; all other layers stay at the background order
-      if (l.id === 'fg') mesh.renderOrder = bandOrder(RENDER_BAND.foreground);
+      // foreground silhouettes and front snow draw over every actor; other layers stay at background order
+      if (l.id === 'fg' || l.id === 'snow-front') mesh.renderOrder = bandOrder(RENDER_BAND.foreground);
       const group = new THREE.Group();
       group.position.z = l.z;
       group.add(mesh);
       root.add(group);
-      return { group, factor: l.k, tex, cloud: l.id === 'clouds' };
+      return {
+        group, factor: l.k, tex,
+        driftPerMs: l.driftPerMs ?? 0,
+        fallPerMs: l.fallPerMs ?? 0,
+        drift: 0,
+        fall: 0,
+      };
     });
 
     return { root, sky: skyMesh, clear: set.clear, layers };
@@ -109,12 +125,14 @@ export function createBackground(scene: THREE.Scene, _frustumHeight: number, _as
     update(cameraX: number, _cameraY: number, dt = 16): void {
       if (!active) return;
       const snapX = Math.round(cameraX * 16) / 16;
-      cloudDrift = (cloudDrift + dt * CLOUD_DRIFT_PER_MS) % TILE_UNITS;
       active.sky.parent!.position.x = snapX;
       for (const layer of active.layers) {
         layer.group.position.x = snapX;
-        const shift = Math.round(layer.factor * cameraX * 16) / 16 + (layer.cloud ? cloudDrift : 0);
+        if (layer.driftPerMs) layer.drift = (layer.drift + dt * layer.driftPerMs) % TILE_UNITS;
+        if (layer.fallPerMs) layer.fall = (layer.fall + dt * layer.fallPerMs) % TILE_H_UNITS;
+        const shift = Math.round(layer.factor * cameraX * 16) / 16 + layer.drift;
         layer.tex.offset.x = (shift - PLANE_W / 2) / TILE_UNITS;
+        if (layer.fallPerMs) layer.tex.offset.y = layer.fall / TILE_H_UNITS;
       }
     },
 

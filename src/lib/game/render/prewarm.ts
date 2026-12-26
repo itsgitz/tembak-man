@@ -25,7 +25,7 @@ const PROBE = { x: 0, width: 1, y: 0, height: 1 };
 
 /**
  * Work that the first START press and the first enemy spawn would otherwise do: sprite sheet bakes,
- * terrain textures and scenery layers for both stages. Engine-created sets (FX, bullets, shadows,
+ * terrain textures and scenery layers for all three stages. Engine-created sets (FX, bullets, shadows,
  * background for the default theme) are baked by createScene/createRenderer and are not repeated here.
  *
  * Every task is idempotent: each one reuses the module cache it fills, so a second run does no work.
@@ -33,6 +33,7 @@ const PROBE = { x: 0, width: 1, y: 0, height: 1 };
  */
 const JUNGLE: StageTheme = 'jungle';
 const INDUSTRIAL: StageTheme = 'industrial';
+const SNOW: StageTheme = 'snow';
 
 /** Bake one hero's player sprite. Idempotent: a baked hero costs nothing. */
 export function bakeHero(hero: HeroId): void {
@@ -56,6 +57,7 @@ export function buildPrewarmTasks(hero: HeroId): (() => void)[] {
     ...stageOneTasks(hero),
     ...others.map((h) => () => bakeHero(h)),
     ...STAGE_TWO_TASKS,
+    ...STAGE_THREE_TASKS,
   ];
 }
 
@@ -97,6 +99,13 @@ const STAGE_TWO_TASKS: (() => void)[] = [
   () => { bakeScenery(INDUSTRIAL); },
   () => { bakeMidBoss('bajaj'); },
   () => { bakeBoss('truk'); },
+];
+
+const STAGE_THREE_TASKS: (() => void)[] = [
+  () => { createGroundMesh(PROBE, SNOW); },
+  () => { createPlatformMesh(PROBE, SNOW); },
+  () => { terrainFrames(SNOW); },
+  () => { bakeScenery(SNOW); },
 ];
 
 /** Number of leading tasks that START must finish before the first frame of stage 1. */

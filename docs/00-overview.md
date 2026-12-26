@@ -13,7 +13,7 @@ Browser-based 2.5D side-scrolling run-and-gun game. Runs offline as a Progressiv
 | Enemy types: soldier, turret, drone | ✓ |
 | End-of-stage boss with HP phases | ✓ |
 | Score counter, lives (3 lives) | ✓ |
-| 2 stages (linear progression, in-memory) | ✓ |
+| 3 stages (linear progression, in-memory) | ✓ |
 | High score persisted in `localStorage` | ✓ |
 | Keyboard + touch virtual-button controls | ✓ |
 | PWA: installable, offline play | ✓ |

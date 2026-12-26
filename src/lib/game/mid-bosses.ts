@@ -1,4 +1,5 @@
 // Mid-bosses: a smaller boss that blocks each stage before the final boss.
+// A stage may override the kind's hp (StageConfig MidBossSpawn.hp).
 // Pure data: no three, no svelte.
 
 export const MID_BOSS_KINDS = ['celeng', 'bajaj'] as const;

@@ -94,6 +94,40 @@ describe('createMusicPlayer', () => {
     m.dispose();
   });
 
+
+  test('every theme has a normal and a boss pattern, and snow is its own tune', () => {
+    function collect(theme: 'jungle' | 'industrial' | 'snow', intensity: 'normal' | 'boss'): number[] {
+      const { ctx, musicGain, nodes } = makeMockContext();
+      const m = createMusicPlayer(ctx, musicGain);
+      m.start(theme);
+      m.setIntensity(intensity);
+      for (let i = 0; i < 60; i++) {
+        m.tick();
+        ctx.currentTime += 0.025;
+      }
+      m.dispose();
+      return nodes.filter((n) => n.type === 'oscillator').map((n) => n.node.frequency.value);
+    }
+    const themes = ['jungle', 'industrial', 'snow'] as const;
+    const normal: Record<string, number[]> = {};
+    const boss: Record<string, number[]> = {};
+    for (const theme of themes) {
+      normal[theme] = collect(theme, 'normal');
+      boss[theme] = collect(theme, 'boss');
+      expect(normal[theme].length, `${theme} normal`).toBeGreaterThan(0);
+      expect(boss[theme].length, `${theme} boss`).toBeGreaterThan(0);
+      expect(normal[theme], `${theme} normal differs from boss`).not.toEqual(boss[theme]);
+    }
+    // snow is distinct from both earlier themes in normal and boss mode
+    for (const other of ['jungle', 'industrial'] as const) {
+      expect(normal.snow).not.toEqual(normal[other]);
+      expect(boss.snow).not.toEqual(boss[other]);
+    }
+    // snow normal uses D minor bell tones and a steady D bass
+    expect(normal.snow).toContain(587);
+    expect(normal.snow).toContain(147);
+  });
+
   test('setIntensity does not throw and scheduling continues', () => {
     const { ctx, musicGain, nodes } = makeMockContext();
     const m = createMusicPlayer(ctx, musicGain);

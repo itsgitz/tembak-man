@@ -2,7 +2,7 @@
 // ("tale of two clocks" pattern: setInterval drives scheduling against
 // AudioContext.currentTime; every note is a fresh oscillator).
 
-export type MusicTheme = 'jungle' | 'industrial';
+export type MusicTheme = 'jungle' | 'industrial' | 'snow';
 export type MusicIntensity = 'normal' | 'boss';
 
 export interface MusicPlayer {
@@ -25,6 +25,7 @@ interface Pattern {
 const C3 = 131, E3 = 165, F3 = 175, G3 = 196, A3 = 220;
 const C4 = 262, D4 = 294, E4 = 330, G4 = 392, A4 = 440;
 const C5 = 523, D5 = 587, E5 = 659;
+const F4 = 349, A2 = 110, D3 = 147;
 
 const PATTERNS: Record<MusicTheme, Record<MusicIntensity, Pattern>> = {
   jungle: {
@@ -52,6 +53,21 @@ const PATTERNS: Record<MusicTheme, Record<MusicIntensity, Pattern>> = {
       tempo: 145,
       lead: [A4, 0, C5, A4, E5, 0, D5, C5, A4, 0, C5, D5, E5, D5, C5, A4],
       bass: [A3 / 2, A3 / 2, 0, A3 / 2, A3 / 2, A3 / 2, 0, A3 / 2, G3 / 2, G3 / 2, 0, G3 / 2, E3 / 2, E3 / 2, 0, E3 / 2],
+      hats: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    },
+  },
+  snow: {
+    normal: {
+      tempo: 126,
+      // sparse bell-like lead in D minor over a steady bass
+      lead: [D5, 0, 0, 0, 0, A4, 0, 0, F4, 0, 0, 0, 0, 0, E4, 0],
+      bass: [D3, 0, 0, D3, 0, 0, D3, 0, D3, 0, 0, D3, 0, 0, A2, 0],
+      hats: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    },
+    boss: {
+      tempo: 155,
+      lead: [D5, 0, F4, A4, D5, 0, F4, A4, D5, E4, F4, A4, D5, E4, F4, 0],
+      bass: [D3, D3, D3, 0, D3, D3, D3, 0, A2, A2, A2, 0, A2, A2, A2, 0],
       hats: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     },
   },

@@ -31,10 +31,7 @@ import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
 import { pickBossKind, BOSS_NAMES, type BossKind } from './bosses.js';
 import { isEnemy } from './enemies.js';
 import { DEFAULT_HERO, type HeroId } from './heroes.js';
-import { stage1 } from './stages/stage-1.js';
-import { stage2 } from './stages/stage-2.js';
-
-const STAGES: StageConfig[] = [stage1, stage2];
+import { STAGES } from './stages/index.js';
 /** Gap, in world units, between the hero and a boss-arena wall. */
 const ARENA_WALL_MARGIN = 3;
 // stage clear shows for the boss death (1.4 s) plus about 1.8 s of text before the next stage starts
@@ -108,7 +105,7 @@ export function createGame(
   /** True between start() and stop(). */
   let active = false;
   let paused = false;
-  /** Milliseconds left before stage 2 starts, counted down only while stage-clear is on screen. */
+  /** Milliseconds left before the next stage starts, counted down only while stage-clear is on screen. */
   let stageClearCountdown = 0;
 
   const loop = createLoop({
@@ -174,7 +171,7 @@ export function createGame(
           if (ent.x + ent.w <= arena.left || ent.x >= arena.right) { ent.leftBehind = true; ent.alive = false; }
         }
         const spawnX = bossSpawnInArena(stage.midBoss.spawnX, cameraX, halfView, arena, MID_BOSS_W);
-        entities.push(createMidBoss(spawnX, stage.midBoss.spawnY, stage.midBoss.kind));
+        entities.push(createMidBoss(spawnX, stage.midBoss.spawnY, stage.midBoss.kind, stage.midBoss.hp));
         setBossName(MID_BOSSES[stage.midBoss.kind].name);
         bus.emit({ type: 'mid-boss-start' });
       }

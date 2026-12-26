@@ -56,8 +56,9 @@ export interface MidBossEntity extends Entity {
   flashMs: number;
 }
 
-export function createMidBoss(x: number, y: number, kind: MidBossKind): MidBossEntity {
+export function createMidBoss(x: number, y: number, kind: MidBossKind, hp?: number): MidBossEntity {
   const def = MID_BOSSES[kind];
+  const maxHp = hp ?? def.hp;
   const attacks = def.attacks;
   let attackIndex = 0;
   let burstFired = 0;
@@ -71,8 +72,8 @@ export function createMidBoss(x: number, y: number, kind: MidBossKind): MidBossE
     w: MID_BOSS_W, h: MID_BOSS_H,
     alive: true,
     mesh: null,
-    hp: def.hp,
-    hpMax: def.hp,
+    hp: maxHp,
+    hpMax: maxHp,
     phase: 1,
     midState: 'approach',
     attack: undefined,

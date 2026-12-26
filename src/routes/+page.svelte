@@ -4,6 +4,7 @@
   import { createScene } from '$lib/game/render/scene.js';
   import { createRenderer } from '$lib/game/render/renderer.js';
   import { createGame } from '$lib/game/game.js';
+  import { STAGES } from '$lib/game/stages/index.js';
   import { Scoring } from '$lib/game/systems/scoring.js';
   import { buildPrewarmTasks, bakeHero, prewarmStartCount } from '$lib/game/render/prewarm.js';
   import { DEFAULT_HERO, readStoredHero, writeStoredHero, type HeroId } from '$lib/game/heroes.js';
@@ -50,7 +51,6 @@
   // counts each run start, so a restart from the same screen (pause, game over) reruns the run effect
   let runId = $state(0);
 
-  const STAGE_THEMES = ['jungle', 'industrial'] as const;
   const SEGMENTS = 20;
 
   // touch holds end when the HUD leaves the screen (stage clear, game over): the controls unmount before
@@ -64,7 +64,7 @@
   $effect(() => {
     void runId;
     if (gameState.screen === 'playing') {
-      const theme = STAGE_THEMES[gameState.stageIndex] ?? 'jungle';
+      const theme = STAGES[gameState.stageIndex]?.theme ?? 'jungle';
       audio?.startMusic(theme);
       renderer?.setStageTheme(theme);
       renderer?.resetScene();

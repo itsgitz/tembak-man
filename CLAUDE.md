@@ -24,12 +24,12 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 838 tests pass (bun test).
+All core gameplay implemented and working. 853 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
 - Player: `weapon`, `ammo`; `onLifeLost(player)` refills grenades and resets the weapon (used by both player-hit branches of `collision.ts`). A pit death respawns a new player, so it is pistol too.
-- Crate: `entities/pickup.ts` (`type 'pickup'`, static, 1.4 x 1.2). Touching it gives the weapon, kills the crate and emits `pickup`. Works while invincible. `StageConfig.pickups` (stage 1: x 38, 104, 134 ground/platform, rocket x 146 on the platform; stage 2: five, see docs/05); `validate.ts` checks the crate lies in the stage, before the boss, on a ground or platform top.
+- Crate: `entities/pickup.ts` (`type 'pickup'`, static, 1.4 x 1.2). Touching it gives the weapon, kills the crate and emits `pickup`. Works while invincible. `StageConfig.pickups` (stage 1: x 38, 104, 134 ground/platform, rocket x 146 on the platform; stages 2 and 3: see docs/05); `validate.ts` checks the crate lies in the stage, before the boss, on a ground or platform top.
 - Weapons: `shotgun` (5 pellets, `range` 9) and `rocket` (`blast` radius 3, damage 60, contact explosion; `systems/blast.ts`). `WeaponDef.bulletSize` sets the hitbox along the flight.
 - Enemies: `src/lib/game/enemies.ts` is the one list of regular enemy types (points, ground or air, death burst). Collision, knife, blast, grenade, scoring and the renderer read it. `hurtPlayer` in `collision.ts` is the one place where the hero loses a life to a hit.
 - Knife (`systems/knife.ts`): Shoot swings it at the ground enemies of `enemies.ts` in reach, no ammo, 2x points. `processCollisions` resolves the strike first (`resolveKnifeStrike`). Art: `render/factories/player-knife.ts`, torso anims `knife` and `crouchKnife`.
@@ -44,10 +44,11 @@ All core gameplay implemented and working. 838 tests pass (bun test).
 - Last used hero: `localStorage['tembakMan:hero']` via `readStoredHero` / `writeStoredHero`. A throwing store is ignored.
 - Pause: P or Escape (keyboard, playing and stage-clear only), the HUD pause button (`aria-label` "Pause game", beside mute), and a hidden tab. The overlay (`role="dialog"`) offers CONTINUE (focused) and RESTART. A `runId` `$state` counter makes RESTART rerun the run effect; the music and theme effects must not read `paused`. The pause controls also act on touch `pointerup` (`onTap`), because phones send `click` for the first finger only.
 - Selection: `src/lib/ui/HeroSelect.svelte`, the `select` screen. START (or a tap on the title, on touch) opens it. Choices within 350 ms of opening are ignored. A/D or arrows move, Enter/Space/Z start, Escape goes back. Game over and victory offer TRY AGAIN (same hero) and CHANGE HERO.
-- Bosses: `StageConfig.bosses` (non-empty, checked in `validate.ts`). Stage 1: `komodo`, `kumbang`. Stage 2: `truk`. `pickBossKind(kinds, random)` picks one at stage start. The boss entity carries the `bossKind` hint; `createBossMesh(kind)` draws it. The HUD label shows `BOSS_NAMES`.
-- Mid-bosses: `mid-bosses.ts` (`celeng` 240 hp; `bajaj` 320 hp; `MID_BOSS_POINTS` 2000). Stage 1 celeng (`triggerX` 109, `spawnX` 114, arena 97..131); stage 2 bajaj (`triggerX` 129, `spawnX` 134, arena 117..151). `entities/mid-boss.ts` keeps `type: 'boss'` and adds `midBoss`, `attack`, `midState` hints. States: approach (1000 to 1800 ms, gap 7), windup (700 ms, `telegraph`), attack, recover (800 ms). Celeng attacks `charge` then `mortar`; bajaj `charge` then `burst`. `game.ts` builds the `MID_ARENA_HALF` 17 arena, pauses spawns, removes regular enemies outside the arena quietly, emits `mid-boss-start`; defeat emits `mid-boss-defeat`, gives 2000 points and clears the arena, never stage clear. `collision.ts` `killBoss` only kills + emits `enemy-death`; points and stage clear are resolved once after the collision pass in `game.ts`. Art: `mid-boss-frames.ts` + `mid-boss-mesh.ts` (baked in prewarm per stage).
-- Prewarm (`render/prewarm.ts`): the stored hero first, then stage 1 with its bosses, the other heroes, and stage 2 with its boss, in idle slots. The chosen hero is baked on START.
+- Bosses: `StageConfig.bosses` (non-empty, checked in `validate.ts`). Stage 1: `komodo`, `kumbang`. Stage 2: `truk`. Stage 3: `truk`, `komodo`, `kumbang` (until the flying boss). `pickBossKind(kinds, random)` picks one at stage start. The boss entity carries the `bossKind` hint; `createBossMesh(kind)` draws it. The HUD label shows `BOSS_NAMES`.
+- Mid-bosses: `mid-bosses.ts` (`celeng` 240 hp; `bajaj` 320 hp; `MID_BOSS_POINTS` 2000; `MidBossSpawn.hp` optional override). Stage 1 celeng (`triggerX` 109, `spawnX` 114, arena 97..131); stage 2 bajaj (`triggerX` 129, `spawnX` 134, arena 117..151); stage 3 celeng (`triggerX` 125, `spawnX` 130, arena 113..147, hp 360). `entities/mid-boss.ts` keeps `type: 'boss'` and adds `midBoss`, `attack`, `midState` hints. States: approach (1000 to 1800 ms, gap 7), windup (700 ms, `telegraph`), attack, recover (800 ms). Celeng attacks `charge` then `mortar`; bajaj `charge` then `burst`. `game.ts` builds the `MID_ARENA_HALF` 17 arena, pauses spawns, removes regular enemies outside the arena quietly, emits `mid-boss-start`; defeat emits `mid-boss-defeat`, gives 2000 points and clears the arena, never stage clear. `collision.ts` `killBoss` only kills + emits `enemy-death`; points and stage clear are resolved once after the collision pass in `game.ts`. Art: `mid-boss-frames.ts` + `mid-boss-mesh.ts` (baked in prewarm per stage).
+- Prewarm (`render/prewarm.ts`): the stored hero first, then stage 1 with its bosses, the other heroes, stage 2 with its boss, and stage 3 terrain/scenery, in idle slots. The chosen hero is baked on START.
 - New files: `src/lib/game/heroes.ts`, `src/lib/game/bosses.ts`, `src/lib/game/render/factories/heroes/`, `src/lib/game/render/factories/bosses/`, `src/lib/ui/HeroSelect.svelte`.
+- Stage 3 and snow art: `src/lib/game/stages/stage-3.ts` (Snow Summit, 280u), `stages/index.ts` (`STAGES`), snow terrain in `render/factories/terrain-frames.ts`, snow scenery in `scenery-snow.ts` (night sky, two falling-snow layers with `driftPerMs`/`fallPerMs` in `scenery-layers.ts` and `background-mesh.ts`), and `'snow'` normal/boss patterns in `audio/music.ts`. The `+page.svelte` theme effect reads `STAGES[stageIndex].theme`.
 - Title art: `src/lib/ui/title-art.ts` bakes the title key art once (`getTitleArt`). `scripts/app-icon.ts` makes the PWA icons (a Caping bust on a sun). Both are approved: do not edit them without sign-off.
 
 ### What exists
@@ -72,9 +73,10 @@ All core gameplay implemented and working. 838 tests pass (bun test).
 - `systems/boss-ai.ts` — 3-phase (HP thresholds 66%/33%), cadence + speed + pattern per phase
 - `systems/spawning.ts` — spawn trigger fires when `spawn.x <= cameraX + halfView + margin` (enemy enters just off right screen edge); `createSpawnManager(spawns, { onSpawn, halfView, margin })`; `halfView` is a number or a getter read each update (rotation/resize); margin default 0 = legacy center-crossing
 - `systems/arena.ts` — `ARENA_HALF = 22`, `createArena(bossSpawnX, playerX)`, `clampCameraCentre(target, halfView, min, max)` (centres when the range is narrower than the view), `clampX`, `bossSpawnInArena`, `BOSS_W`
-- `stages/types.ts` — `StageConfig` has required `theme: 'jungle' | 'industrial'` (`StageTheme`)
+- `stages/types.ts` — `StageConfig` has required `theme: 'jungle' | 'industrial' | 'snow'` (`StageTheme`)
 - `stages/stage-1.ts` — Jungle Outpost, 200u, theme jungle, first spawn x:50 (must be > initial right edge ~35.5)
 - `stages/stage-2.ts` — Industrial Fortress, 250u, theme industrial, pit gap 100..115
+- `stages/stage-3.ts` — Snow Summit, 280u, theme snow, pits 70..76 and 176..192 (second crossed via platform 181..187), mid-boss celeng 360 hp, boss hp 600; `stages/index.ts` exports `STAGES = [stage1, stage2, stage3]`
 - `audio/sfx.ts` — `createAudioEngine(contextFactory?)` — DI'd AudioContext; gain topology: master(0.3) → sfxGain + musicGain(0.55); ±3% pitch detune on rapid SFX; `StereoPannerNode` per positioned event (pan = (x−cameraX)/18, needs `setCameraX` called per frame); engine API: `setCameraX`, `startMusic(theme)`, `setMusicIntensity('normal'|'boss')`, `stopMusic`
 - `audio/music.ts` — `createMusicPlayer(ctx, musicGain)` — chiptune lookahead sequencer (25ms interval, 0.1s schedule-ahead, catch-up clamp for backgrounded tabs); 16-step patterns per theme × intensity; `tick()` exposed for tests
 
@@ -102,7 +104,7 @@ All core gameplay implemented and working. 838 tests pass (bun test).
 - Boss arena: on boss trigger, `createArena` builds `[min(bossSpawnX-17, playerX), bossSpawnX+17]`; camera, player and boss are clamped to it while the boss is alive or the arena is set. Outside it the player is clamped to `[cameraMinX, cameraMaxX-w]`. The boss spawns at `bossSpawnInArena` (just off screen)
 - `releaseAll()` releases held actions (call on rotation/visibility change); `setGrenades` syncs `gameState.grenades` each update
 - `pause()` / `resume()`: pause works only on a started `playing` or `stage-clear` run; while paused `gameLoop` schedules frames and does nothing else. Stage clear uses a countdown (`STAGE_CLEAR_MS`), not a timer, so it freezes too. `AudioEngine.pause()` / `resume()` suspend and resume the AudioContext
-- `render/prewarm.ts` — `buildPrewarmTasks(hero)` (one idempotent task per idle slot), `prewarmStartCount`, `bakeHero`, `bakeBoss`: bakes unit sprite sheets, terrain textures and scenery for both themes
+- `render/prewarm.ts` — `buildPrewarmTasks(hero)` (one idempotent task per idle slot), `prewarmStartCount`, `bakeHero`, `bakeBoss`: bakes unit sprite sheets, terrain textures and scenery for all three themes
 - Hit-stop: `hitStop.tick()` early-return at top of onUpdate
 - Boss spawned at `stage.bossTrigger.x` (camera-gated), end-gate spawned simultaneously
 - Pit death check → kill + respawn or game over
@@ -183,7 +185,7 @@ Facing flip: `group.scale.x = facingRight ? 1 : -1` — mirrors the whole group.
 - Vibration (`src/lib/ui/haptics.ts`, pure): patterns for hero hit `[70]`, explosion `[35]` and boss defeat `[90, 50, 90, 50, 180]`; priority boss > hit > explosion, explosions start at most every 250 ms, and lower or equal events are ignored while a pattern plays. `navigator.vibrate` is bound only when `canVibrate` is true (coarse pointer and a `vibrate` function). The pause dialog shows a saved `VIBRATION: ON/OFF` toggle (`tembakMan:vibration`, default on). A handled touch `pointerup` sets a 600 ms guard so the click that follows does not toggle twice.
 - HUD: lives shows the hero face icon; the grenade counter (`X{n}`) sits under it and turns red at 0. The boss bar shrinks, and takes its own row under `@container game (max-width: 480px)`.
 - Boss arena: the arena is `±ARENA_HALF` (22) around the boss spawn. The hero keeps `ARENA_WALL_MARGIN` (3) from each wall, so the view never cuts the hero. The end gate opens only when the boss is dead.
-- Prewarm (`render/prewarm.ts`): the menu runs one task per idle slot. START runs only `prewarmStartCount` tasks (player, jungle ground and platform). The rest continue in idle slots, stage 1 before stage 2.
+- Prewarm (`render/prewarm.ts`): the menu runs one task per idle slot. START runs only `prewarmStartCount` tasks (player, jungle ground and platform). The rest continue in idle slots, stage 1 before stage 2 before stage 3.
 
 ## PWA and offline
 
