@@ -195,14 +195,18 @@ describe('grenade', () => {
 });
 
 describe('soldier', () => {
-  test('patrols back and forth', () => {
+  test('patrols back and forth around where he stands when no hero is near', () => {
     const s = createSoldier(10, 0, 5);
     const world = makeWorld([s]);
-    const x0 = s.x;
-    // move far enough to hit patrol limit
-    s.update(3000, world);
-    // direction should have flipped at least once
-    expect(s.x).toBeDefined(); // basic alive check
+    let lo = s.x;
+    let hi = s.x;
+    for (let i = 0; i < 600; i++) {
+      s.update(16, world);
+      lo = Math.min(lo, s.x);
+      hi = Math.max(hi, s.x);
+    }
+    expect(lo).toBeCloseTo(5, 6);
+    expect(hi).toBeCloseTo(15, 6);
   });
 });
 

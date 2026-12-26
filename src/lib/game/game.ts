@@ -21,7 +21,7 @@ import { createThrower } from './entities/thrower.js';
 import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
-import { createArena, bossSpawnInArena, clampCameraCentre, clampX, MID_ARENA_HALF, ARENA_WALL_MARGIN, type Arena } from './systems/arena.js';
+import { createArena, bossSpawnInArena, clampCameraCentre, clampX, MID_ARENA_HALF, ARENA_HALF, ARENA_WALL_MARGIN, type Arena } from './systems/arena.js';
 import { pitRespawnX, RESPAWN_INVINCIBILITY_MS } from './systems/respawn.js';
 import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, setVehicle, advanceStage, resetForStage, setPrisonersFreed, setPrisonersTotal } from './state.svelte.js';
 import { createPickup } from './entities/pickup.js';
@@ -338,6 +338,26 @@ export function createGame(
     }
   }
 
+  /**
+   * Advance bounds for a soldier so it is not drawn into a mid-boss or boss arena.
+   * A soldier spawned inside an upcoming arena keeps the old patrol (null = no advance);
+   * one outside stops at that arena's border.
+   */
+  function soldierAdvanceRange(x: number, stage: StageConfig): { min: number; max: number } | null {
+    let min = -Infinity;
+    let max = Infinity;
+    const arenas: Array<[number, number]> = [
+      [stage.midBoss.spawnX - MID_ARENA_HALF, stage.midBoss.spawnX + MID_ARENA_HALF],
+      [stage.bossTrigger.bossSpawnX - ARENA_HALF, stage.bossTrigger.bossSpawnX + ARENA_HALF],
+    ];
+    for (const [left, right] of arenas) {
+      if (x < left && x + 0.8 <= left) max = Math.min(max, left - 0.8);
+      else if (x >= right) min = Math.max(min, right);
+      else return null;
+    }
+    return { min, max };
+  }
+
   function initStage(idx: number): void {
     stageIndex = idx;
     stageClearStarted = false;
@@ -371,7 +391,10 @@ export function createGame(
         for (let i = 0; i < entry.count; i++) {
           const offsetX = i * 2;
           switch (entry.type) {
-            case 'enemy-soldier': entities.push(createSoldier(entry.x + offsetX, entry.y ?? 1)); break;
+            case 'enemy-soldier': {
+              const sx = entry.x + offsetX;
+              entities.push(createSoldier(sx, entry.y ?? 1, 5, i, soldierAdvanceRange(sx, stage))); break;
+            }
             case 'enemy-turret': entities.push(createTurret(entry.x + offsetX, entry.y ?? 1)); break;
             case 'enemy-drone': entities.push(createDrone(entry.x + offsetX, 0, entry.altitude ?? 6)); break;
             case 'enemy-shield': entities.push(createShieldSoldier(entry.x + offsetX, entry.y ?? 1)); break;

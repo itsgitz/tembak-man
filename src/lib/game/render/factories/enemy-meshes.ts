@@ -22,30 +22,28 @@ function animateSoldier(
 ): void {
   const sprite = parts.body as SpriteMesh;
   const moving = Math.abs(state.vx) > 0.1;
+  root.scale.x = state.facingRight ? 1 : -1;
   if (state.hitFlash !== undefined && state.hitFlash > 0) {
-    root.scale.x = state.facingRight ? 1 : -1;
     sprite.setFrame('hit', 0);
     return;
   }
   if (state.muzzleFlash > 0) {
-    root.scale.x = state.facingRight ? 1 : -1;
     sprite.setFrame('shoot', state.muzzleFlash > 1 ? 0 : 1);
     return;
   }
-  if (state.alert) {
-    // hold and aim at the player
-    root.scale.x = state.facingRight ? 1 : -1;
-    sprite.setFrame('aim', Math.floor(state.tMs / 400));
-    return;
-  }
-  root.scale.x = state.vx < 0 ? -1 : 1;
   if (moving) {
+    // legs march only while he moves, always facing his travel/target direction
     local.walkT += dt * 0.0126;
     const phase = (local.walkT % (Math.PI * 2)) / (Math.PI * 2);
     sprite.setFrame('walk', Math.floor(phase * 8));
-  } else {
-    sprite.setFrame('idle', Math.floor(state.tMs / 250));
+    return;
   }
+  if (state.alert) {
+    // stand and aim at the player
+    sprite.setFrame('aim', Math.floor(state.tMs / 400));
+    return;
+  }
+  sprite.setFrame('idle', Math.floor(state.tMs / 250));
 }
 
 function dieSoldier(

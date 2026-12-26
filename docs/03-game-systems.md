@@ -143,6 +143,14 @@ While `down` is held on the ground, the hero crouches.
 - Soldier bullets spawn at `SOLDIER_MUZZLE_Y` (1.5 up), above the crouched top (1.2), so a crouch dodges them.
 - Art: `buildPlayerFrames` composites `crouchIdle` and `crouchShoot`, with the `crouch` legs. `drawTorsoCrouch` lowers the body by 9 px, the head by 15 px (3 px forward), and the gun by `CROUCH_GUN_DROP` (7 px).
 
+### Soldier
+
+- Soldier (`entities/enemies.ts`): advances toward the hero at `SOLDIER_ADVANCE_SPEED` 3 u/s when the hero is within `SOLDIER_ADVANCE_RANGE` 26 horizontally. Stops at hitbox-edge gap `SOLDIER_STOP_GAP` 6.5, plus `SOLDIER_STOP_STEP` 2.4 per slot in a spawned group (a pair keeps about 1.6 units between hitboxes). Resumes when the hero moves `SOLDIER_RESUME_GAP` 2 past the stop gap. Never retreats; if the hero is closer he stands and shoots. Leash `SOLDIER_LEASH` 14 both ways from spawn. Patrols around where he stands when the hero is out of range or dead (`patrolRange` still works).
+- Ground safety: on the first update he finds the terrain carrying his feet and clamps x to it with `SOLDIER_GROUND_MARGIN` 0.3 (no terrain in the world: no clamp). He never walks over a pit or off a platform and never jumps.
+- `facingRight` points at the hero (or patrol direction); the mesh uses it so the walk cycle only plays while moving and he does not moonwalk.
+- Shooting: alert when the hero is within `alertRange` 12 and `isOnScreen`; first shot at least `SOLDIER_FIRST_SHOT_MS` 700 ms after becoming alert, then every 2000 ms. He can shoot while advancing. Bullet speed and `SOLDIER_MUZZLE_Y` stay the same, so a crouch still dodges it.
+- Arenas: `game.ts` passes advance bounds to spawns. A soldier spawned outside an upcoming mid-boss or boss arena stops at its border; one spawned inside keeps the old patrol, so arena fights do not get more regular soldiers.
+
 ### Shield soldier
 
 - Shield soldier (`entities/shield-soldier.ts`, `systems/shield.ts`): a riot shield stops plain bullets that fly toward his front (judged by direction, not position). Bullets from above, below or behind, and rockets, pass. States: idle (wakes within 14), walk (1.8/s, leash 10 from spawn), windup (600 ms, telegraphed, stands still), bash (240 ms at 10/s, body contact hurts), recover (900 ms, shield down). He turns only after the hero stays behind him 700 ms. A blocked bullet emits `shield-hit` (spark, clang, no points). Knife, grenade and blast kill him.
@@ -153,7 +161,7 @@ While `up` is held, the player fires straight up instead of forward.
 - Bullet: `vx 0`, `vy 20`, hitbox 0.2 × 0.5, centred on the raised muzzle (`AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y` in `entities/player.ts`, 0.75 right and 2.25 up from the feet).
 - Works standing, running, jumping, facing either way.
 - `bullet.ts` culls any bullet above `VIEW_TOP` (13).
-- `systems/view-cull.ts` kills player bullets more than `halfView + 2` from the camera centre, and enemy bullets more than `halfView + 16` (enemies fire from off screen).
+- Fight zone (`systems/view-cull.ts`): `fightInset(halfView) = max(3, halfView * 0.25)`; `fightRightEdge(cameraX, halfView, arenaActive)` is `cameraX + halfView` in an arena, else `cameraX + halfView - fightInset(halfView)`. Player bullets are culled on the left at the screen edge and, when moving right with `|vx| >= |vy|`, when their leading side `x + w` passes the fight right edge. Up shots and up-fired shotgun pellets are not cut by the right inset. Enemy bullets keep `halfView + 16` (enemies fire from off screen). `inFightZone` filters regular-enemy bullet and blast victims so nothing beyond the zone is hurt. `fade` shrinks a player bullet over the last 1.5 units before its edge; the renderer scales the pooled mesh and resets it on reuse. `isOnScreen` requires soldier, turret, drone and thrower centres to be inside the fight zone; bosses and shield soldiers keep the full screen rule.
 
 ### Grenade ammo
 

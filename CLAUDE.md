@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (975 tests, all pass)
+- `bun test` — run unit tests (1002 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 975 tests pass (bun test).
+All core gameplay implemented and working. 1002 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
@@ -70,11 +70,11 @@ All core gameplay implemented and working. 975 tests pass (bun test).
 - `loop.ts` — fixed-timestep 60 Hz game loop with state machine (NEVER add freeze logic here — hit-stop lives in orchestrator)
 - `state.svelte.ts` — thin Svelte 5 runes bridge for HUD values (score, lives, bossHp, screen, stageIndex, paused). `paused` is a flag, not a Screen: the screen stays `playing` so the page effects do not reset the run
 - `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, start and refill `MAX_GRENADES = 10`, rewards raise it to `GRENADE_CAP = 20`; at 0 no throw), jump (emits `jump`), crouch (`actions.down` held, really on the ground (see `endVy`): hitbox `CROUCH_H` 1.2, no run, muzzle `CROUCH_MUZZLE_Y`, down wins over up), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`, `STAND_H`, `CROUCH_H`, `CROUCH_MUZZLE_Y`
-- `entities/enemies.ts` — soldier (patrol + `alert` state: holds fire until player within `alertRange` 12u), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
+- `entities/enemies.ts` — soldier (advances at 3 u/s within 26, stops at 6.5 gap + 2.4 per spawn slot, 2-unit resume band, leash 14 both ways, ground clamp with 0.3 margin, faces hero, `alert` within 12u, first shot 700 ms then 2000 ms; optional advance bounds/null from game.ts keep arenas unchanged), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
 - `entities/ids.ts` — `nextEntityId()`: the one source of entity ids. The renderer keys meshes by id, so never add another counter
 - `entities/bullet.ts` — linear trajectory, off-screen cull (|x| > 500 or y out of band)
-- `systems/view-cull.ts` — `isOnScreen` (soldier, turret, drone and grenadier attack only from inside the view); `isBulletOutOfView` / `cullBulletsOutOfView`: player bullets culled past `cameraX ± (halfView+2)`, enemy bullets past `± (halfView+16)`; keeps the 40-mesh bullet pool from running dry
+- `systems/view-cull.ts` — `fightInset(halfView)=max(3, halfView/4)`, `fightRightEdge(cameraX, halfView, arenaActive)` (screen edge in an arena, inset otherwise), `inFightZone`; `isOnScreen` (soldier, turret, drone and thrower attack only with centre inside the fight zone; bosses/shield keep full view); `isBulletOutOfView` / `cullBulletsOutOfView`: player bullets culled at left screen edge (margin 0) and right hazard when moving right with |vx|>=|vy| at the fight edge, `fade` 1→0 over last 1.5u, enemy bullets past `±(halfView+16)`; keeps the 40-mesh bullet pool from running dry
 - `entities/grenade.ts` — arc/bounce/fuse/splash; emits `explosion` with `kind:'grenade'`; `GRENADE_DAMAGE = 50` vs boss
 - `entities/terrain.ts` — `createGround(GroundSegment)` / `createPlatform(Platform)` → static `TerrainEntity` with `terrainKind`
 - `systems/collision.ts` — `overlaps`, `resolveTerrainLanding` (one-way platforms), `processCollisions`; player hits apply knockback (`KNOCKBACK_VX=8`, `KNOCKBACK_VY=5`; a faster climb is kept) + i-frames (`INVINCIBILITY_DURATION=1500`), damage skipped while `invincible`; `enemy-death` events carry `kind`
