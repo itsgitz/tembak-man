@@ -11,9 +11,9 @@ test('only a production deploy applies migrations, or an explicit manual run', (
   expect(shouldMigrate({ MIGRATE: 'true' })).toBe(false);
 });
 
-test('the unpooled URL wins over the pooled one', () => {
+test('only the direct connection is used, never the pooled one', () => {
   expect(migrationUrl({ DATABASE_URL_UNPOOLED: 'direct', DATABASE_URL: 'pooled' })).toBe('direct');
-  expect(migrationUrl({ DATABASE_URL: 'pooled' })).toBe('pooled');
+  expect(migrationUrl({ DATABASE_URL: 'pooled' })).toBeUndefined();
   expect(migrationUrl({})).toBeUndefined();
 });
 
@@ -26,6 +26,10 @@ test('failure text prints only a SQLSTATE code and never a URL, host or password
   for (const part of [secret, 'super-secret', 'db.example.com', 'postgres://']) {
     expect(text).not.toContain(part);
   }
+});
+
+test('the SQLSTATE is found on the cause of a wrapped error', () => {
+  expect(sqlState(Object.assign(new Error('Failed query'), { cause: { code: '42P07' } }))).toBe('42P07');
 });
 
 test('failure text omits a code that is not a SQLSTATE', () => {

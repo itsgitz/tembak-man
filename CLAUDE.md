@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (1010 tests, all pass)
+- `bun test` — run unit tests (1011 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 1010 tests pass (bun test).
+All core gameplay implemented and working. 1011 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
@@ -209,7 +209,7 @@ Facing flip: `group.scale.x = facingRight ? 1 : -1` — mirrors the whole group.
 
 - Shared rules in `src/lib/scores/rules.ts`: name limits (3..8 ASCII letters), name block list, score caps derived from stage data, `parseSubmit`, and types. No svelte, three, node or `$env` imports.
 - Server in `src/lib/server/scores/`: `store.ts` (plain parameterised Postgres SQL, rating/rank, send limits) and `handler.ts` (pure of `$env`, fake-store tests). `src/routes/api/scores/+server.ts` is the thin Vercel Node 22 route over `@neondatabase/serverless`. It uses `DATABASE_URL` from `$env/dynamic/private` and never logs the URL, IP or body. The server runs no DDL.
-- Database: Neon Postgres. Table definitions in `src/lib/server/scores/schema.ts`; Drizzle migrations in `drizzle/` with config `drizzle.config.ts`. Scripts: `db:generate` (`drizzle-kit generate`), `db:check` (`drizzle-kit check`), `db:migrate` (`bun scripts/migrate.ts`). `vercel.json` runs `bun run build && bun run db:migrate`. Only `VERCEL_ENV === 'production'` applies migrations, or `MIGRATE=1` for a manual run. It uses `DATABASE_URL_UNPOOLED` else `DATABASE_URL`, a session advisory lock and prints only a fixed message and SQLSTATE code. `schema.test.ts` fails when `schema.ts` changes without a new migration. See `docs/06-pwa-deploy.md`.
+- Database: Neon Postgres. Table definitions in `src/lib/server/scores/schema.ts`; Drizzle migrations in `drizzle/` with config `drizzle.config.ts`. Scripts: `db:generate` (`drizzle-kit generate`), `db:check` (`drizzle-kit check`), `db:migrate` (`bun scripts/migrate.ts`). `vercel.json` runs `bun run build && bun run db:migrate`. Only `VERCEL_ENV === 'production'` applies migrations, or `MIGRATE=1` for a manual run. It uses only `DATABASE_URL_UNPOOLED` (direct connection), a session advisory lock and prints only a fixed message and SQLSTATE code. `schema.test.ts` fails when `schema.ts` changes without a new migration. See `docs/06-pwa-deploy.md`.
 - Client: `src/lib/scores/client.ts` (8 s timeout, tagged results, stored name in `tembakMan:name`), `src/lib/ui/ScoreEntry.svelte` and `src/lib/ui/ScoreBoard.svelte`. The page uses local `panel` state, not a new `Screen`. The game never waits for the network.
 - One `runKey` UUID per run makes a retry idempotent. Impossible scores are rejected on the server.
 - Privacy: the server stores name, score, hero, stage, won flag, time and the random run key; `score_limits` stores a scrambled client key for about one hour for rate limits. No raw IP is stored or logged.

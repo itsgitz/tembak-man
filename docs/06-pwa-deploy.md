@@ -148,13 +148,13 @@ Configure in `vercel.json`:
 - The table definitions live in `src/lib/server/scores/schema.ts`. The SQL files in `drizzle/` are generated from this schema and committed to Git. The game server runs no statement that creates or changes tables.
 - `vercel.json` runs `bun run build && bun run db:migrate` for a build. The build runs first, so a failed build never touches the database. A failed migration fails the deploy, and the live version stays online.
 - Only a Production deploy applies migrations (`VERCEL_ENV === 'production'`). A Preview deploy and a local run skip them and exit 0. Use `MIGRATE=1 bun run db:migrate` for a deliberate manual run.
-- The migration script uses `DATABASE_URL_UNPOOLED`, or `DATABASE_URL` when it is absent. It holds one connection with a session advisory lock, so two deploys that start together do not fail or apply a file twice. Applied files are recorded in `drizzle.__drizzle_migrations`. It prints only a fixed message and a SQLSTATE code on failure; the connection string never appears in the output.
+- The migration script uses only `DATABASE_URL_UNPOOLED`, the direct connection that the Neon integration adds. A pooled connection cannot hold the lock. The script holds one connection with a session advisory lock, so two deploys that start together do not fail or apply a file twice. Applied files are recorded in `drizzle.__drizzle_migrations`. It prints only a fixed message and a SQLSTATE code on failure; the connection string never appears in the output.
 
 ### How to change a score table
 
 1. Edit `src/lib/server/scores/schema.ts`.
 2. Run `bun run db:generate`. Read the new SQL file in `drizzle/` before you commit it.
-3. Commit the SQL file, the snapshot and `drizzle/meta/_journal.json`. Push to `main`. The Production deploy applies the file before the new version goes live.
+3. Commit the SQL file, the snapshot and `drizzle/meta/_journal.json`. Push to `master`. The Production deploy applies the file before the new version goes live.
 
 Keep these rules:
 

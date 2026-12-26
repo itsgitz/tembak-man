@@ -12,15 +12,19 @@ export function shouldMigrate(env: Env): boolean {
   return env.VERCEL_ENV === 'production' || env.MIGRATE === '1';
 }
 
-/** The direct connection is preferred because a pooled connection cannot hold a session lock. */
+/** Only the direct connection works: a pooled one can lose the session lock or leave it behind. */
 export function migrationUrl(env: Env): string | undefined {
-  return env.DATABASE_URL_UNPOOLED || env.DATABASE_URL || undefined;
+  return env.DATABASE_URL_UNPOOLED || undefined;
 }
 
 /** Only a SQLSTATE code is safe to print. Error messages can contain the connection string. */
 export function sqlState(err: unknown): string {
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : '';
+  // drizzle wraps the database error, so the code can be on the cause
+  const e = err as { code?: unknown; cause?: { code?: unknown } | null } | null;
+  for (const code of [e?.code, e?.cause?.code]) {
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return '';
 }
 
 export function failureMessage(err: unknown): string {
@@ -66,7 +70,7 @@ export async function main(env: Env): Promise<number> {
   }
   const url = migrationUrl(env);
   if (!url) {
-    console.error('Database migration failed: no database connection string.');
+    console.error('Database migration failed: DATABASE_URL_UNPOOLED is not set.');
     return 1;
   }
   try {
