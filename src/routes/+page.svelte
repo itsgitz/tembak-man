@@ -9,6 +9,10 @@
   import { buildPrewarmTasks, bakeHero, prewarmStartCount } from '$lib/game/render/prewarm.js';
   import { DEFAULT_HERO, readStoredHero, writeStoredHero, type HeroId } from '$lib/game/heroes.js';
   import HeroSelect from '$lib/ui/HeroSelect.svelte';
+  import ScoreEntry from '$lib/ui/ScoreEntry.svelte';
+  import ScoreBoard from '$lib/ui/ScoreBoard.svelte';
+  import type { ScoreEntry as ScoreRow } from '$lib/scores/rules.js';
+  import { sendScore, readStoredName, writeStoredName, randomRunKey, type SendResult } from '$lib/scores/client.js';
   import { createAudioEngine } from '$lib/game/audio/sfx.js';
   import type { GameInstance } from '$lib/game/game.js';
   import type { SceneContext } from '$lib/game/render/scene.js';
@@ -51,6 +55,13 @@
   let chosenHero = $state<HeroId>(DEFAULT_HERO);
   // counts each run start, so a restart from the same screen (pause, game over) reruns the run effect
   let runId = $state(0);
+  // local overlays above the title and end screens; the game screen stays unchanged
+  let panel = $state<'none' | 'send' | 'scores'>('none');
+  let runKey = '';
+  let runSent = $state(false);
+  let sendData = $state<{ runKey: string; score: number; hero: HeroId; stage: 1 | 2 | 3; won: boolean } | null>(null);
+  let sendInitialName = $state<string | null>(null);
+  let boardData = $state<{ top: ScoreRow[]; rank: number | null } | null>(null);
 
   const SEGMENTS = 20;
 
@@ -243,6 +254,7 @@
 
   // Escape or P toggles pause during a run. Other screens keep their own keys (HeroSelect uses Escape).
   function onKeyDown(e: KeyboardEvent) {
+    if (panel !== 'none') return;
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return;
     if (gameState.screen !== 'playing' && gameState.screen !== 'stage-clear') return;
@@ -303,12 +315,62 @@
     setScreen('menu');
   }
 
+  function openScores() {
+    if (gameState.screen !== 'menu' || panel !== 'none') return;
+    boardData = null;
+    panel = 'scores';
+  }
+
+  function closePanel() {
+    panel = 'none';
+    boardData = null;
+    sendData = null;
+  }
+
+  // The score, stage, won flag and hero are captured when the send panel opens.
+  function openSend() {
+    if (panel !== 'none' || runSent || gameState.score <= 0) return;
+    if (gameState.screen !== 'game-over' && gameState.screen !== 'victory') return;
+    const stage = Math.min(3, Math.max(1, gameState.stageIndex + 1)) as 1 | 2 | 3;
+    sendData = {
+      runKey,
+      score: gameState.score,
+      hero: chosenHero,
+      stage,
+      won: gameState.screen === 'victory',
+    };
+    sendInitialName = readStoredName(localStorage);
+    panel = 'send';
+  }
+
+  async function submitScore(name: string): Promise<SendResult> {
+    if (!sendData) return { ok: false, error: 'unavailable' };
+    return sendScore(fetch, {
+      runKey: sendData.runKey,
+      name,
+      score: sendData.score,
+      hero: sendData.hero,
+      stage: sendData.stage,
+      won: sendData.won,
+    });
+  }
+
+  function onScoreSent(result: { rank: number; top: ScoreRow[] }, name: string): void {
+    writeStoredName(localStorage, name);
+    runSent = true;
+    boardData = { top: result.top, rank: result.rank };
+    panel = 'scores';
+  }
+
   // game over or victory: stop the run and show the hero choice
   function changeHero() {
     game?.stop();
     game = null;
     resetTouch();
     haptics?.stop();
+    panel = 'none';
+    boardData = null;
+    sendData = null;
     setScreen('select');
   }
 
@@ -318,6 +380,11 @@
     if (touchMode) requestLandscape(); // the player can leave fullscreen between runs
     chosenHero = hero;
     runId++;
+    runKey = randomRunKey();
+    runSent = false;
+    sendData = null;
+    boardData = null;
+    panel = 'none';
     writeStoredHero(localStorage, hero);
     resetTouch();
     bakeHero(hero); // the first frame needs this hero's sprite, even if it was not prewarmed
@@ -564,7 +631,7 @@
   <!-- Menu screen: 480x270 baked frame; covers landscape, fills portrait with the art's own colours.
        On touch, a tap anywhere starts the game (the START button bubbles to here; startGame runs once). -->
   {#if gameState.screen === 'menu'}
-    <div class="title-screen" role="presentation" style:--sky={skyFill} style:--ground={groundFill} onclick={touchMode ? openSelect : undefined}>
+    <div class="title-screen" role="presentation" inert={panel !== 'none'} style:--sky={skyFill} style:--ground={groundFill} onclick={touchMode ? openSelect : undefined}>
       <div class="fill fill-top" aria-hidden="true"></div>
       <div class="title-stage">
         <canvas class="title-art" bind:this={artCanvas} aria-hidden="true"></canvas>
@@ -575,6 +642,7 @@
       {#if gameState.hiScore > 0}
         <p class="hi-score">HI-SCORE {pad7(gameState.hiScore)}</p>
       {/if}
+      <button class="start-btn start-btn--alt start-btn--small top-btn" onclick={(e) => { e.stopPropagation(); openScores(); }}>TOP 20</button>
       <button class="start-btn blink" onclick={openSelect}>START GAME</button>
       <ul class="keys" aria-label="Controls">
         <li><kbd>←→</kbd>/<kbd>A D</kbd> move</li>
@@ -605,23 +673,33 @@
 
   <!-- Game over -->
   {#if gameState.screen === 'game-over'}
-    <div class="overlay overlay--over">
+    <div class="overlay overlay--over" inert={panel !== 'none'}>
       <PixelText text="GAME OVER" color={0xff6a4a} scale={3} />
       <PixelText text="FINAL SCORE {pad7(gameState.score)}" color={0xffffff} scale={2} />
-      <button class="start-btn" onclick={handleRestart}>TRY AGAIN</button>
-      <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>
+      <div class="overlay-actions">
+        <button class="start-btn" onclick={handleRestart}>TRY AGAIN</button>
+        <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>
+        {#if gameState.score > 0}
+          <button class="start-btn start-btn--alt" disabled={runSent} onclick={openSend}>{runSent ? 'SCORE SENT' : 'SEND SCORE'}</button>
+        {/if}
+      </div>
     </div>
   {/if}
 
   <!-- Victory -->
   {#if gameState.screen === 'victory'}
-    <div class="overlay overlay--victory overlay--delayed">
+    <div class="overlay overlay--victory overlay--delayed" inert={panel !== 'none'}>
       <PixelText text="MISSION COMPLETE!" color={0xffe060} scale={3} />
       <PixelText text="SCORE {pad7(gameState.score)}" color={0xffffff} scale={2} />
       <PixelText text="PRISONERS {gameState.prisonersFreed}/{gameState.prisonersTotal}" color={0xffffff} scale={2} />
       <PixelText text="HI-SCORE {pad7(gameState.hiScore)}" color={0xffb050} scale={2} />
-      <button class="start-btn" onclick={handleRestart}>PLAY AGAIN</button>
-      <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>
+      <div class="overlay-actions">
+        <button class="start-btn" onclick={handleRestart}>PLAY AGAIN</button>
+        <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>
+        {#if gameState.score > 0}
+          <button class="start-btn start-btn--alt" disabled={runSent} onclick={openSend}>{runSent ? 'SCORE SENT' : 'SEND SCORE'}</button>
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -641,6 +719,20 @@
       {/if}
       <p class="pause-hint">ESC or P to continue</p>
     </div>
+  {/if}
+
+  <!-- Online score panels draw above the title and the end overlays -->
+  {#if panel === 'send' && sendData}
+    <ScoreEntry
+      score={sendData.score}
+      initialName={sendInitialName}
+      send={submitScore}
+      onsuccess={onScoreSent}
+      onback={closePanel}
+    />
+  {/if}
+  {#if panel === 'scores'}
+    <ScoreBoard initial={boardData} onback={closePanel} />
   {/if}
 </div>
 
@@ -1104,6 +1196,14 @@
     text-align: center;
   }
 
+  /* TOP 20 sits top-left, clear of HI-SCORE and START */
+  .top-btn {
+    position: absolute;
+    top: calc(8px + var(--sa-t));
+    left: calc(12px + var(--sa-l));
+    z-index: 2;
+  }
+
   /* START sits lower centre, directly above the hint bar */
   .title-screen > .start-btn {
     position: absolute;
@@ -1150,6 +1250,7 @@
   }
   .start-btn:hover { transform: translateY(-2px); }
   .start-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .start-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
 
   /* PRESS START style pulse: brightness and glow only. The button never hides, so it always takes taps. */
   .blink {
@@ -1200,6 +1301,15 @@
   .overlay--over { background: rgba(40, 6, 10, 0.86); }
   .overlay--victory { background: rgba(24, 8, 40, 0.9); }
 
+  .overlay-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(6px, 2cqh, 12px);
+    max-width: 100%;
+  }
+
   /* Stage clear and victory wait 1.3 s so the boss death animation plays first.
      Reduced motion: no fade, the overlay still appears at the same delay. */
   .overlay--delayed { animation: overlay-in 0.35s ease-out 1.3s both; }
@@ -1225,6 +1335,11 @@
     .overlay { gap: 6px; }
     .title-screen > .start-btn { font-size: 0.95rem; padding: 6px 18px; bottom: calc(40px + var(--sa-b)); }
     .keys { font-size: 0.7rem; }
+  }
+
+  @container game (max-height: 400px) {
+    .overlay .start-btn { font-size: 0.85rem; padding: 4px 14px; min-height: 44px; }
+    .overlay-actions { gap: 6px; }
   }
 
   @container game (max-width: 720px) {

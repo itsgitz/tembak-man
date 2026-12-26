@@ -2,6 +2,10 @@ import type { EntityType } from '../types.js';
 import { ENEMIES, isEnemy } from '../enemies.js';
 
 const HI_SCORE_KEY = 'tembakMan:hiScore';
+/** Lives at the start of a run. */
+export const START_LIVES = 3;
+/** Points per remaining life when a stage is cleared. */
+export const STAGE_CLEAR_BONUS_PER_LIFE = 1000;
 /** Key used before the rename. Read once to migrate; never deleted. */
 const LEGACY_HI_SCORE_KEY = 'metalSlugPwa:hiScore';
 
@@ -39,7 +43,7 @@ export class Scoring {
   }
 
   onStageClear(): void {
-    this.score += 1000 * this.lives;
+    this.score += STAGE_CLEAR_BONUS_PER_LIFE * this.lives;
   }
 
   onPlayerHit(): { gameOver: boolean } {

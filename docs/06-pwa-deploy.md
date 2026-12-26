@@ -59,9 +59,9 @@ The project does not use the `useRegisterSW` hook or `virtual:pwa-register`. `sr
 
 ## Offline Play
 
-Because the game has **no backend API** and **all assets are procedural** (generated in JS/Three.js), the only files needed for a full offline session are the built JS, CSS, and HTML. Workbox precaching the `**/*.{js,css,html}` glob covers the complete app.
+The game itself has **all assets procedural** (generated in JS/Three.js), so the only files needed for a full offline session are the built JS, CSS, and HTML. Workbox precaching the `**/*.{js,css,html}` glob covers the complete app.
 
-There is no runtime caching strategy needed — nothing is fetched at runtime. Once the service worker is installed and the shell is precached, the game runs fully offline (until a new version prompts update).
+The online scoreboard calls `/api/scores`, but the API is never cached and never required for play. Workbox `navigateFallbackDenylist` excludes `/api/`, and there is no runtime caching strategy. Once the service worker is installed and the shell is precached, the game runs fully offline (until a new version prompts update). Score panels show a short offline message.
 
 `/` is precached, and navigations such as `/?x=1` are served from the same entry when offline. Verified in headless Chromium with the network off and the server stopped.
 
@@ -76,14 +76,14 @@ There is no runtime caching strategy needed — nothing is fetched at runtime. O
 ### SvelteKit Config
 
 ```typescript
-// svelte.config.ts
+// svelte.config.js
 import adapter from '@sveltejs/adapter-vercel'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 
 export default {
   preprocess: vitePreprocess(),
   kit: {
-    adapter: adapter(),
+    adapter: adapter({ runtime: 'nodejs22.x', regions: ['sin1'] }),
   },
 }
 ```
@@ -141,6 +141,17 @@ Configure in `vercel.json`:
   ]
 }
 ```
+
+## Online Scores Database (Neon Postgres)
+
+- Vercel environment variable: `DATABASE_URL` (Production and Preview). Do not commit it. The server reads it at runtime from `$env/dynamic/private`.
+- Tables create themselves on the first request: `ensureSchema()` creates `scores` and `score_sends` with `CREATE TABLE IF NOT EXISTS` and indexes. Concurrent cold starts that hit duplicate-create codes are treated as success.
+- To delete a bad entry, open the Neon SQL editor and run:
+  ```sql
+  DELETE FROM scores WHERE id = 123;
+  ```
+  Find the row first with `SELECT id, name, score, created_at FROM scores ORDER BY created_at DESC LIMIT 50;`.
+- The server stores name, score, hero, stage, won flag and date, plus a scrambled client key in `score_sends` (rows older than one hour are cleaned up). It never stores or logs the raw IP or the database URL.
 
 ## Install Prompt (Optional MVP Enhancement)
 

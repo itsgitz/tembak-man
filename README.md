@@ -60,6 +60,16 @@ Stage 2 has an empty tank, KURA, an armoured turtle on treads. Stand on it and p
 
 ---
 
+## Online High Scores
+
+After a game with a score above zero, choose SEND SCORE on the game-over or victory screen. Type a 3 to 8 letter name on the on-screen A to Z keys or the keyboard, then press SEND. On success the top 20 list opens with your row highlighted. From the title screen, TOP 20 shows the best 20 scores at any time. The list shows rank, name, hero face, stage reached (or CLEAR when the run was won) and score. The game works fully offline. The score panels show a short message and never stop the game when the network or server is unavailable.
+
+Names are stored in your browser as the last used name.
+
+**Privacy:** the online scoreboard stores the name, score, hero, stage reached, won flag and date of each score. It stores no email, account or tracking ID. It also keeps a scrambled one-way key derived from your network address for about one hour, to limit spam. The raw address is never stored or logged.
+
+---
+
 ## Tech Stack
 
 | Layer | Choice |
@@ -71,7 +81,7 @@ Stage 2 has an empty tank, KURA, an armoured turtle on treads. Stand on it and p
 | Build | Vite via SvelteKit |
 | Package manager and test runner | Bun |
 | PWA | `@vite-pwa/sveltekit` (Workbox) |
-| Deploy | Vercel + `@sveltejs/adapter-static` |
+| Deploy | Vercel + `@sveltejs/adapter-vercel` (Neon Postgres for online scores) |
 
 ---
 
@@ -81,7 +91,7 @@ Stage 2 has an empty tank, KURA, an armoured turtle on treads. Stand on it and p
 bun install       # install dependencies (first time only)
 bun run dev       # dev server → http://localhost:5173
 bun test          # unit tests
-bun run build     # production build → build/
+bun run build     # production build → .vercel/output
 bun run preview   # serve the production build → http://localhost:4173
 ```
 
@@ -101,8 +111,9 @@ src/
       game.ts       connects the systems and runs the stages
       loop.ts       fixed 60 Hz game loop
       events.ts     event bus between the core, renderer and audio
-    ui/             title art, pixel text, icons, touch stick
-  routes/           the game page, HUD and overlays
+    ui/             title art, pixel text, icons, touch stick, score panels
+    scores/         shared score rules and the browser client
+  routes/           the game page, HUD and overlays, /api/scores endpoint
 ```
 
 ## How It Fits Together

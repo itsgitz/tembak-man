@@ -5,7 +5,7 @@ import type { GameEvent, GameEventListener } from './events.js';
 import { createLoop } from './loop.js';
 import { createActionMap, KeyboardAdapter, consumeEdges } from './systems/input.js';
 import { processCollisions, BOSS_POINTS } from './systems/collision.js';
-import { Scoring } from './systems/scoring.js';
+import { Scoring, START_LIVES, STAGE_CLEAR_BONUS_PER_LIFE } from './systems/scoring.js';
 import { createSpawnManager } from './systems/spawning.js';
 import { createHitStop } from './systems/hitstop.js';
 import { createPlayer, MAX_GRENADES } from './entities/player.js';
@@ -88,7 +88,7 @@ export function createGame(
     if (event.type === 'prisoner-freed') { prisonersFreed += 1; setPrisonersFreed(prisonersFreed); }
   });
 
-  let scoring = new Scoring(3);
+  let scoring = new Scoring(START_LIVES);
   /** Prisoners freed in the current stage. */
   let prisonersFreed = 0;
   let stageIndex = 0;
@@ -393,7 +393,7 @@ export function createGame(
     if (loop.getScreen() !== 'playing') return; // the hero died in the same tick: game over stands
     stageClearStarted = true;
     scoring.onStageClear();
-    addScore(1000 * scoring.lives);
+    addScore(STAGE_CLEAR_BONUS_PER_LIFE * scoring.lives);
 
     if (stageIndex < STAGES.length - 1) {
       loop.transition('stage-clear');
@@ -437,8 +437,8 @@ export function createGame(
       paused = false;
       setPaused(false);
       stageClearCountdown = 0;
-      scoring = new Scoring(3);
-      setLives(3);
+      scoring = new Scoring(START_LIVES);
+      setLives(START_LIVES);
       addScore(-gameState.score); // reset score
       scoring.score = 0;
       gameState.score = 0;
