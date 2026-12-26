@@ -6,6 +6,8 @@ import { GRENADE_CAP, type Reward } from '../rewards.js';
 import { freePrisoner, PRISONER_POINTS } from '../entities/prisoner.js';
 import { ENEMIES, isEnemy, type EnemyType } from '../enemies.js';
 import { knifeVictims, KNIFE_POINTS_FACTOR } from './knife.js';
+import { shieldBlocks, shieldContact } from './shield.js';
+import { SHIELD_HIT_MS } from '../entities/shield-soldier.js';
 
 type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
 
@@ -119,6 +121,14 @@ function detonate(world: World, ctx: CollisionContext, rocket: Entity): void {
 /** A player bullet meets a regular enemy: a plain bullet kills it, a rocket detonates. */
 function playerBulletHitsEnemy(world: World, ctx: CollisionContext, bullet: Entity, enemy: Entity): void {
   if (bullet.blast) { detonate(world, ctx, bullet); return; }
+  if (shieldBlocks(enemy, bullet)) {
+    // the shield stops the shot: no points, no damage, no flinch
+    world.kill(bullet);
+    enemy.shieldHitMs = SHIELD_HIT_MS;
+    const at = shieldContact(enemy, bullet);
+    world.emit({ type: 'shield-hit', x: at.x, y: at.y });
+    return;
+  }
   world.kill(bullet);
   killEnemy(world, ctx, enemy);
 }

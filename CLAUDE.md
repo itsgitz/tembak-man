@@ -106,6 +106,8 @@ All core gameplay implemented and working. 711 tests pass (bun test).
 - Pit death check → kill + respawn or game over
 - `GameInstance.subscribe(listener)` for bus wiring from outside
 
+- Shield soldier (`enemy-shield`): `entities/shield-soldier.ts` (states, leash, turn delay), `systems/shield.ts` (`shieldBlocks`, direction rule), `render/factories/shield-soldier-frames.ts` + `shield-soldier-mesh.ts`; the `shield-hit` event drives the spark and clang.
+
 ## Key Constraints
 
 - Game core (`src/lib/game/`) must never import from `svelte` or `three` — except `state.svelte.ts` (thin bridge) and `audio/sfx.ts` (presentation layer, WebAudio OK)

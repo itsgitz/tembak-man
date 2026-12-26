@@ -22,6 +22,7 @@ interface Entity {
 type EntityType =
   | 'player'
   | 'enemy-soldier'
+  | 'enemy-shield'
   | 'enemy-turret'
   | 'enemy-drone'
   | 'bullet-player'
@@ -137,6 +138,7 @@ While `down` is held on the ground, the hero crouches.
 - Horizontal shots leave from `CROUCH_MUZZLE_Y` (0.5 up from the feet). Grenades are thrown from `y + 0.6`.
 - In the air, down does nothing: no `vx` change and no hitbox change.
 - A jump stands the hero up in the same tick, and the jump runs before the movement step.
+- Shield soldier (`entities/shield-soldier.ts`, `systems/shield.ts`): a riot shield stops plain bullets that fly toward his front (judged by direction, not position). Bullets from above, below or behind, and rockets, pass. States: idle (wakes within 14), walk (1.8/s, leash 10 from spawn), windup (600 ms, telegraphed, stands still), bash (240 ms at 10/s, body contact hurts), recover (900 ms, shield down). He turns only after the hero stays behind him 700 ms. A blocked bullet emits `shield-hit` (spark, clang, no points). Knife, grenade and blast kill him.
 - Soldier bullets spawn at `SOLDIER_MUZZLE_Y` (1.5 up), above the crouched top (1.2), so a crouch dodges them.
 - Art: `buildPlayerFrames` composites `crouchIdle` and `crouchShoot`, with the `crouch` legs. `drawTorsoCrouch` lowers the body by 9 px, the head by 15 px (3 px forward), and the gun by `CROUCH_GUN_DROP` (7 px).
 

@@ -23,6 +23,9 @@ export type EntityType =
   | 'pickup'
   | 'prisoner';
 
+/** Shield soldier state (enemy-shield only). */
+export type ShieldState = 'idle' | 'walk' | 'windup' | 'bash' | 'recover';
+
 export interface Entity {
   id: number;
   type: EntityType;
@@ -76,6 +79,12 @@ export interface Entity {
   knifeMs?: number;
   /** True in the tick a knife swing lands (player only). processCollisions clears it. */
   knifeStrike?: boolean;
+  /** Shield soldier: the riot shield is up (blocks bullets from the front). */
+  shieldUp?: boolean;
+  /** Shield soldier: current state. */
+  shieldState?: ShieldState;
+  /** Shield soldier: ms left in the bright flash after a bullet hits the shield. */
+  shieldHitMs?: number;
 }
 
 export interface ActionMap {

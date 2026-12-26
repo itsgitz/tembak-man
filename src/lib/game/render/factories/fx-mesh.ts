@@ -181,6 +181,7 @@ function disposePool(scene: THREE.Scene, pool: Particle[]): void {
 export function createFXPool(scene: THREE.Scene, size = 64): {
   explode(x: number, y: number, kind?: FXKind): void;
   puff(x: number, y: number): void;
+  spark(x: number, y: number): void;
   update(dt: number): void;
   /** Stop every live and delayed particle now (used when a new stage starts). */
   clear(): void;
@@ -283,6 +284,11 @@ export function createFXPool(scene: THREE.Scene, size = 64): {
     // muzzle smoke: one small puff, rising
     puff(x: number, y: number): void {
       puffAt(x, y);
+    },
+
+    // shield clang: a small bright spark burst (3 sparks, no puff, no shake)
+    spark(x: number, y: number): void {
+      sparks(sparkPool, x, y, 3, 4);
     },
 
     update(dt: number): void {

@@ -27,6 +27,12 @@ export interface AnimState {
   knifeMs?: number;
   telegraph?: boolean;
   alert?: boolean;
+  /** Shield soldier: the riot shield is up. */
+  shieldUp?: boolean;
+  /** Shield soldier: current state (picks the animation). */
+  shieldState?: 'idle' | 'walk' | 'windup' | 'bash' | 'recover';
+  /** Shield soldier: ms left in the bright flash after a blocked bullet. */
+  shieldHitMs?: number;
   /** Current hit points (actors with hp only). */
   hp?: number;
   /** Maximum hit points (actors with hp only). */

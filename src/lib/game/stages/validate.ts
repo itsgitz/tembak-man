@@ -1,6 +1,7 @@
 import type { StageConfig } from './types.js';
 import { PICKUP_W, PICKUP_H } from '../entities/pickup.js';
 import { PRISONER_W } from '../entities/prisoner.js';
+import { SHIELD_LEASH } from '../entities/shield-soldier.js';
 
 /** Least gap, edge to edge, between a prisoner and a crate or another prisoner: one tile. */
 const PRISONER_MIN_GAP = 2;
@@ -19,6 +20,16 @@ export function validateStage(config: StageConfig): void {
   for (const spawn of spawns) {
     if (spawn.x >= bossTrigger.x) {
       throw new Error(`spawn at x=${spawn.x} must be before bossTrigger.x=${bossTrigger.x}`);
+    }
+    if (spawn.type === 'enemy-shield') {
+      // the whole walk range (leash each side, plus the soldier's width) lies on one ground segment at the spawn height
+      const top = spawn.y ?? 1;
+      const from = spawn.x - SHIELD_LEASH;
+      const to = spawn.x + SHIELD_LEASH + 1;
+      const room = ground.some((g) => g.y + g.height === top && from >= g.x && to <= g.x + g.width);
+      if (!room) {
+        throw new Error(`shield soldier at x=${spawn.x} needs ground for its walk range [${from}, ${to}] on one ground segment`);
+      }
     }
   }
 

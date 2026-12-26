@@ -10,6 +10,7 @@ import { createSpawnManager } from './systems/spawning.js';
 import { createHitStop } from './systems/hitstop.js';
 import { createPlayer, MAX_GRENADES } from './entities/player.js';
 import { createSoldier, createTurret, createDrone } from './entities/enemies.js';
+import { createShieldSoldier } from './entities/shield-soldier.js';
 import { createBoss } from './entities/boss.js';
 import { createBullet } from './entities/bullet.js';
 import { createGrenade } from './entities/grenade.js';
@@ -286,6 +287,7 @@ export function createGame(
             case 'enemy-soldier': entities.push(createSoldier(entry.x + offsetX, entry.y ?? 1)); break;
             case 'enemy-turret': entities.push(createTurret(entry.x + offsetX, entry.y ?? 1)); break;
             case 'enemy-drone': entities.push(createDrone(entry.x + offsetX, 0, entry.altitude ?? 6)); break;
+            case 'enemy-shield': entities.push(createShieldSoldier(entry.x + offsetX, entry.y ?? 1)); break;
           }
         }
       },

@@ -312,6 +312,7 @@
       if (event.type === 'explosion') { r.triggerFX(event.x, event.y, event.kind); r.shake(0.3, 150); }
       // enemy-death burst handled by renderer's death animation queue
       if (event.type === 'shoot' && WEAPONS[event.weapon ?? 'pistol'].smoke) r.triggerMuzzleSmoke(event.x, event.y);
+      if (event.type === 'shield-hit') r.triggerSpark(event.x, event.y);
       if (event.type === 'player-hit') {
         r.shake(0.5, 200);
         flashOpacity = 0.45;

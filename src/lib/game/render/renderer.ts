@@ -6,6 +6,7 @@ import { CAMERA_CENTRE_Y } from './scene.js';
 import type { AnimatedParts, AnimateFn, AnimLocal, AnimState, DieFn } from './factories/types.js';
 import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
+import { createShieldSoldierMesh } from './factories/shield-soldier-mesh.js';
 import { createBossMesh } from './factories/boss-mesh.js';
 import { createFXPool, createBulletMeshPool, BULLET_LOOK, ROCKET_SMOKE_MS } from './factories/fx-mesh.js';
 import type { FXKind } from './factories/fx-mesh.js';
@@ -98,6 +99,8 @@ export interface Renderer {
   renderFrame(entities: Entity[], alpha: number, cameraX: number, dt?: number): void;
   triggerFX(x: number, y: number, kind?: FXKind): void;
   triggerMuzzleSmoke(x: number, y: number): void;
+  /** Small bright spark burst where a bullet hits a riot shield. */
+  triggerSpark(x: number, y: number): void;
   shake(intensity: number, durationMs: number): void;
   setStageTheme(theme: StageTheme): void;
   /** Drop every mesh at once (no death animation). Call when a new stage starts. */
@@ -134,6 +137,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
     switch (entity.type) {
       case 'player': return createPlayerMesh(entity.hero);
       case 'enemy-soldier': return createSoldierMesh();
+      case 'enemy-shield': return createShieldSoldierMesh();
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
       case 'boss': return createBossMesh(entity.bossKind);
@@ -300,6 +304,9 @@ export function createRenderer(ctx: SceneContext): Renderer {
             knifeMs: ent.knifeMs,
             telegraph: ent.telegraph,
             alert: ent.alert,
+            shieldUp: ent.shieldUp,
+            shieldState: ent.shieldState,
+            shieldHitMs: ent.shieldHitMs,
             hp,
             hpMax: (ent as Entity & { hpMax?: number }).hpMax,
             w: ent.w,
@@ -360,6 +367,10 @@ export function createRenderer(ctx: SceneContext): Renderer {
 
     triggerMuzzleSmoke(x: number, y: number): void {
       fxPool.puff(x, y);
+    },
+
+    triggerSpark(x: number, y: number): void {
+      fxPool.spark(x, y);
     },
 
     shake(intensity: number, durationMs: number): void {

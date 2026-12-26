@@ -1,5 +1,6 @@
 import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
+import { createShieldSoldierMesh } from './factories/shield-soldier-mesh.js';
 import { createBossMesh } from './factories/boss-mesh.js';
 import type { HeroId } from '../heroes.js';
 import { HERO_IDS } from '../heroes.js';
@@ -64,6 +65,7 @@ function stageOneTasks(hero: HeroId): (() => void)[] {
     () => { createSoldierMesh(); },
     () => { createTurretMesh(); },
     () => { createDroneMesh(); },
+    () => { createShieldSoldierMesh(); },
     () => { terrainFrames(JUNGLE); },
     () => { bakeScenery(JUNGLE); },
     // needed later: boss arena and the end gate (both stage-1 bosses)

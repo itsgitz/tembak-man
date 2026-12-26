@@ -110,6 +110,8 @@ Platforms at: x=40 (y=4, w=15), x=85 (y=5, w=10), x=130 (y=3, w=20)
 |---------|------|-------|-------|
 | 30 | soldier | 2 | line formation, patrol |
 | 50 | soldier | 1 | |
+| 78 | shield soldier | 1 | riot shield, walk range 68–89 |
+| 120 | shield soldier | 1 | riot shield, walk range 110–131 |
 | 70 | turret | 1 | on platform at x=85 |
 | 90 | soldier | 2 | spread |
 | 110 | soldier | 1 | |

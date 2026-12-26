@@ -11,6 +11,7 @@ export type GameEvent =
   | { type: 'explosion'; x: number; y: number; kind?: ExplosionKind }
   | { type: 'jump' }
   | { type: 'knife'; x: number; y: number }
+  | { type: 'shield-hit'; x: number; y: number }
   | { type: 'player-hit' }
   | { type: 'enemy-death'; x: number; y: number; kind?: ExplosionKind }
   | { type: 'boss-phase'; phase: number }

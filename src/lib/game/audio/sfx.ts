@@ -282,6 +282,25 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     o.stop(c.currentTime + 0.2);
   }
 
+  /** Shield clang: two detuned oscillators at about 1900 and 2650 Hz, 0.09 s. Quiet, no noise source. */
+  function playShieldHit(x?: number): void {
+    const { ctx: c, sfx } = getCtx();
+    const dest = out(c, sfx, x);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.16, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.09);
+    g.connect(dest);
+    const hi = osc(c, 'triangle', 1900);
+    const lo = osc(c, 'square', 2650);
+    lo.detune.value = -12;
+    hi.connect(g);
+    lo.connect(g);
+    hi.start(c.currentTime);
+    lo.start(c.currentTime);
+    hi.stop(c.currentTime + 0.09);
+    lo.stop(c.currentTime + 0.09);
+  }
+
   function playEnemyDeath(x?: number): void {
     const { ctx: c, sfx } = getCtx();
     const dest = out(c, sfx, x);
@@ -360,6 +379,7 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
           case 'explosion': playExplosion(event.x, event.kind); break;
           case 'jump': playJump(); break;
           case 'knife': playKnife(event.x); break;
+          case 'shield-hit': playShieldHit(event.x); break;
           case 'player-hit': playPlayerHit(); break;
           case 'enemy-death': playEnemyDeath(event.x); break;
           case 'boss-phase': playBossPhase(); break;
