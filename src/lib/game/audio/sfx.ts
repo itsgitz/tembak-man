@@ -166,6 +166,25 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     o.stop(c.currentTime + 0.08);
   }
 
+  /** Knife swish: a quiet band of noise that sweeps up in pitch, about 0.12 s. No oscillator. */
+  function playKnife(x?: number): void {
+    const { ctx: c, sfx } = getCtx();
+    const dest = out(c, sfx, x);
+    const src = noise(c, 0.12, 0);
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1500, c.currentTime);
+    bp.frequency.exponentialRampToValueAtTime(5000, c.currentTime + 0.12);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.25, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.12);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(dest);
+    src.start(c.currentTime);
+    src.stop(c.currentTime + 0.12);
+  }
+
   /** Crate pickup: a short rising three-note chime. Points items chime a little higher. */
   function playPickup(higher = false): void {
     const { ctx: c, sfx } = getCtx();
@@ -340,6 +359,7 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
           case 'grenade-throw': playGrenadeThrow(event.x); break;
           case 'explosion': playExplosion(event.x, event.kind); break;
           case 'jump': playJump(); break;
+          case 'knife': playKnife(event.x); break;
           case 'player-hit': playPlayerHit(); break;
           case 'enemy-death': playEnemyDeath(event.x); break;
           case 'boss-phase': playBossPhase(); break;

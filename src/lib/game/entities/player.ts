@@ -2,6 +2,7 @@ import type { Entity, World } from '../types.js';
 import { DEFAULT_HERO, type HeroId } from '../heroes.js';
 import { WEAPONS, DEFAULT_WEAPON, resetWeapon, spendAmmo, type WeaponId } from '../weapons.js';
 import { nextEntityId } from './ids.js';
+import { KNIFE_COOLDOWN_MS, KNIFE_MS, knifeVictims } from '../systems/knife.js';
 
 const GRAVITY = 30;
 const MOVE_SPEED = 8;
@@ -36,6 +37,12 @@ export interface PlayerEntity extends Entity {
   weapon: WeaponId;
   /** Rounds left (Infinity for the pistol). */
   ammo: number;
+  /** Ms left before the next knife swing can start. */
+  knifeCooldown: number;
+  /** Ms left in the current swing (0 when no swing). */
+  knifeMs: number;
+  /** True in the tick a swing starts. processCollisions resolves the strike and clears it. */
+  knifeStrike: boolean;
 }
 
 export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO): PlayerEntity {
@@ -59,6 +66,9 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
     grenades: MAX_GRENADES,
     weapon: DEFAULT_WEAPON,
     ammo: WEAPONS[DEFAULT_WEAPON].startAmmo,
+    knifeCooldown: 0,
+    knifeMs: 0,
+    knifeStrike: false,
 
     update(dt: number, world: World): void {
       const { actions } = world;
@@ -94,9 +104,23 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
       // cooldowns
       if (this.bulletCooldown > 0) this.bulletCooldown -= dt;
       if (this.grenadeCooldown > 0) this.grenadeCooldown -= dt;
+      if (this.knifeCooldown > 0) this.knifeCooldown -= dt;
+      if (this.knifeMs > 0) this.knifeMs -= dt;
 
-      // shoot: the weapon's data sets the rate, damage, speed, spread and flash
-      if (actions.shoot && this.bulletCooldown <= 0) {
+      // shoot: a ground enemy in knife reach gets the knife (no bullet, no ammo); otherwise the gun fires.
+      // Aim up always uses the gun. While a swing plays, the gun waits.
+      const knifeTarget = actions.shoot && !this.aimUp && knifeVictims(this, world.entities).length > 0;
+      if (knifeTarget) {
+        if (this.knifeCooldown <= 0) {
+          this.knifeMs = KNIFE_MS;
+          this.knifeCooldown = KNIFE_COOLDOWN_MS;
+          this.knifeStrike = true;
+          world.emit({ type: 'knife', x: this.facingRight ? this.x + this.w : this.x, y: this.y + 1 });
+        }
+      }
+      const gunWaits = this.knifeMs > 0 && !this.aimUp;
+      // the weapon's data sets the rate, damage, speed, spread and flash
+      if (actions.shoot && !knifeTarget && !gunWaits && this.bulletCooldown <= 0) {
         const def = WEAPONS[this.weapon];
         this.bulletCooldown = def.cooldownMs;
         this.muzzleFlash = def.flashMs;

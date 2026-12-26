@@ -295,6 +295,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
             tMs,
             aimAngle: ent.aimAngle,
             aimUp: ent.aimUp,
+            knifeMs: ent.knifeMs,
             telegraph: ent.telegraph,
             alert: ent.alert,
             hp,

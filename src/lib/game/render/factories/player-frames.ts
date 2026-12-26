@@ -10,6 +10,7 @@ import type { WeaponId } from '../../weapons.js';
 import { DEFAULT_HERO, type HeroId } from '../../heroes.js';
 import { HERO_SKINS } from './heroes/index.js';
 import { OUT, type HeroSkin, type TorsoPose } from './heroes/skin.js';
+import { KNIFE_FRAMES, drawKnifeArm, drawKnifeSmear } from './player-knife.js';
 
 export const FRAME_W = 64;
 export const FRAME_H = 56;
@@ -189,6 +190,23 @@ export function buildPlayerAimTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<s
   return { aimIdle: idle, aimRun: run, aimShoot: shoot, aimJump: jump };
 }
 
+/**
+ * Knife swing torso: body and head, then the near arm and blade, outlined together. The slash smear is
+ * drawn after the outline so it has no dark rim.
+ */
+function drawTorsoKnife(skin: HeroSkin, frame: number): Pix {
+  const body = new Pix(FRAME_W, FRAME_H);
+  drawBody(body, skin, { bob: 0, kick: 0, flutter: 1 });
+  const arm = new Pix(FRAME_W, FRAME_H);
+  drawKnifeArm(arm, skin, frame);
+  const out = new Pix(FRAME_W, FRAME_H);
+  out.blit(body, 0, 0);
+  out.blit(arm, 0, 0);
+  out.outline();
+  drawKnifeSmear(out, frame);
+  return out;
+}
+
 export function buildPlayerTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<string, Pix[]> {
   const skin = HERO_SKINS[hero];
   const idle: Pix[] = [
@@ -205,8 +223,10 @@ export function buildPlayerTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<stri
     drawTorso(skin, { bob: 0, kick: 0, flutter: 2 }),
     drawTorso(skin, { bob: 0, kick: 0, flutter: 0 }),
   ];
+  const knife: Pix[] = [];
+  for (let i = 0; i < KNIFE_FRAMES; i++) knife.push(drawTorsoKnife(skin, i));
   // aim-up anims share this sheet (same 64x56 frame), so one torso sprite covers both aims
-  return { idle, run, shoot, jump, ...buildPlayerAimTorsoFrames(hero) };
+  return { idle, run, shoot, jump, knife, ...buildPlayerAimTorsoFrames(hero) };
 }
 
 // ---------- muzzle flash (shared by every hero) ----------
@@ -383,6 +403,7 @@ export function buildPlayerFrames(hero: HeroId = DEFAULT_HERO): Record<string, P
     aimRun: aim.aimRun.map((t, i) => composite(legs.run[i], t)),
     aimShoot: aim.aimShoot.map((t, i) => composite(legs.idle[0], t, upFlash(flashUp[i], AIM_SHOOT_KICK[i]))),
     aimJump: [composite(legs.jumpUp[0], aim.aimJump[0])],
+    knife: torso.knife.map((t) => composite(legs.idle[0], t)),
   };
 }
 

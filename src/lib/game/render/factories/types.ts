@@ -21,6 +21,8 @@ export interface AnimState {
   aimAngle?: number;
   /** Player holds aim-up: the gun points straight up. */
   aimUp?: boolean;
+  /** Milliseconds left in the knife swing (player only). Above 0 the torso plays the knife anim. */
+  knifeMs?: number;
   telegraph?: boolean;
   alert?: boolean;
   /** Current hit points (actors with hp only). */

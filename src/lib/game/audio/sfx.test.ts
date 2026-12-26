@@ -262,3 +262,27 @@ describe('shotgun, rocket and rocket explosion sounds', () => {
     expect(cutoff(rocket)).toBeLessThan(cutoff(normal));
   });
 });
+
+describe('knife sound', () => {
+  test('knife is a noise source through a bandpass filter, with no oscillator', () => {
+    const { ctx, nodes } = makeMockContext();
+    const audio = createAudioEngine(() => ctx);
+    audio.setCameraX(0);
+    audio.play({ type: 'knife', x: 0, y: 0 });
+    expect(nodes.some((n) => n.type === 'source')).toBe(true);
+    const filter = nodes.find((n) => n.type === 'filter');
+    expect(filter).toBeDefined();
+    expect(filter.node.type).toBe('bandpass');
+    expect(nodes.some((n) => n.type === 'oscillator')).toBe(false);
+  });
+
+  test('knife at a position goes through the stereo panner', () => {
+    const { ctx, nodes } = makeMockContext();
+    const audio = createAudioEngine(() => ctx);
+    audio.setCameraX(0);
+    audio.play({ type: 'knife', x: 9, y: 0 });
+    const panner = nodes.find((n) => n.type === 'panner');
+    expect(panner).toBeDefined();
+    expect(panner.node.pan.value).toBeCloseTo(0.5, 1);
+  });
+});
