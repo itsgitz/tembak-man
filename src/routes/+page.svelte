@@ -613,7 +613,6 @@
         <button
           type="button"
           class="start-btn start-btn--alt start-btn--small"
-          aria-pressed={vibrationOn}
           onclick={vibrationClick}
           onpointerup={onTap(vibrationTap)}
         >VIBRATION: {vibrationOn ? 'ON' : 'OFF'}</button>
