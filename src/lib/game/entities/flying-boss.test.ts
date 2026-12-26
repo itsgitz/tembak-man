@@ -108,7 +108,7 @@ describe('flying boss data and phases', () => {
   test('hitbox, hover and shared phase thresholds', () => {
     expect(FLYING_BOSS_W).toBe(5);
     expect(FLYING_BOSS_H).toBe(2);
-    expect(FLYING_HOVER_Y).toBe(7.5);
+    expect(FLYING_HOVER_Y).toBe(7);
     expect(bossPhaseFor(600, 600)).toBe(1);
     expect(bossPhaseFor(397, 600)).toBe(1);
     expect(bossPhaseFor(396, 600)).toBe(2);
@@ -126,7 +126,7 @@ describe('flying boss data and phases', () => {
     expect(h.boss.phase).toBe(3);
   });
 
-  test('hovers around 7.5 with a small bob and never comes down while alive', () => {
+  test('hovers around 7 with a small bob and never comes down while alive', () => {
     const h = harness();
     for (let i = 0; i < 200; i++) {
       h.step();
@@ -198,6 +198,31 @@ describe('flying boss approach and visibility', () => {
     h.world.camera = { x: 10, halfView: 5 };
     for (let i = 0; i < 150; i++) h.step();
     expect(h.spawned.length).toBeGreaterThan(0);
+  });
+
+  test('a wind-up needs the whole body in view, and stops when the hero leaves it behind', () => {
+    const h = harness({ bossX: 10, heroX: 12, arena: { left: 0, right: 90 }, cameraX: 12.5, halfView: 12 });
+    let warned = 0;
+    for (let i = 0; i < 400; i++) {
+      // the camera slides away from time to time, like a hero who runs
+      h.world.camera = { x: 12.5 + (i % 100) * 0.13 * (i % 200 < 100 ? 1 : 0), halfView: 12 };
+      const before = h.boss.midState;
+      h.step();
+      if (before === 'approach' && h.boss.midState === 'windup') {
+        warned++;
+        expect(h.boss.x).toBeGreaterThanOrEqual(h.world.camera.x - 12 - 0.02);
+        expect(h.boss.x + h.boss.w).toBeLessThanOrEqual(h.world.camera.x + 12 + 0.02);
+      }
+    }
+    expect(warned).toBeGreaterThan(0);
+    // out of sight in the middle of a warning: no shot, back to approach
+    armWindup(h.boss, 'aim');
+    h.world.camera = { x: 80, halfView: 12 };
+    const shots = h.spawned.length;
+    h.step();
+    expect(h.boss.midState).toBe('approach');
+    expect(h.boss.telegraph).toBe(false);
+    expect(h.spawned.length).toBe(shots);
   });
 
   test('it stays out of reach of a jumping hero and inside the arena', () => {

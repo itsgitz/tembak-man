@@ -87,6 +87,14 @@ describe('state machine', () => {
   });
 });
 
+test('a tick that ends the run does not render from the loop', () => {
+  let renders = 0;
+  const loop = createLoop({ onUpdate: () => { loop.transition('victory'); }, onRender: () => { renders++; } });
+  loop.setScreen('playing');
+  loop.tick(16, makeWorld());
+  expect(renders).toBe(0);
+});
+
 describe('visibility change resume', () => {
   test('resuming after hidden resets accumulator (no burst ticks)', () => {
     let ticks = 0;

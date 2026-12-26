@@ -184,7 +184,7 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 
 **Mid-boss:** `{ kind: 'celeng', triggerX: 125, spawnX: 130, spawnY: 1, hp: 360 }` — arena `[113, 147]`, 360 hp (override), attacks charge then mortar. Regular spawns are clear of the arena: the soldiers at x 103 end at 105 and the next group starts at x 154.
 
-**Bosses:** `['capung']` — CAPUNG, the flying dragonfly gunship. `bossTrigger` has `bossSpawnX: 250`, `bossSpawnY: 7.5`, hp 600. It hovers at 7.5 and never descends while alive, so the hero must aim up. Attacks by phase: phase 1 aimed chin gun (3 bullets 150 ms apart); phase 2 adds a bombing pass (up to 5 bombs every 6.5 units, safe gap between); phase 3 starts with two vertical rain waves 1400 ms apart (4-unit gap 3.5 off the hero centre, sides alternate). The other tank bosses are not used in stage 3. The boss arena is `[228, 272]` around spawnX 250; every regular spawn stays before x 228.
+**Bosses:** `['capung']` — CAPUNG, the flying dragonfly gunship. `bossTrigger` has `bossSpawnX: 250`, `bossSpawnY: 7`, hp 600. It hovers at 7 and never descends while alive, so the hero must aim up. Attacks by phase: phase 1 aimed chin gun (3 bullets 150 ms apart); phase 2 adds a bombing pass (up to 5 bombs every 6.5 units, safe gap between); phase 3 starts with two vertical rain waves 1400 ms apart (4-unit gap 3.5 off the hero centre, sides alternate). The other tank bosses are not used in stage 3. The boss arena is `[228, 272]` around spawnX 250; every regular spawn stays before x 228.
 
 **Setting:** snow mountain base. Uses every current enemy type, with two pits and six platforms. The first pit is 6 units wide (x 70..76); the second is 16 units wide (x 176..192) and is crossed in two jumps via the platform at x 181..187 (top 3).
 
@@ -202,7 +202,7 @@ Platforms: x=40 (y=3,w=12), x=90 (y=4,w=12), x=152 (y=3,w=10),
 |---------|------|-------|-----------|-------|
 | 50 | soldier | 2 | line |  |
 | 58 | drone | 1 | line | altitude=6 |
-| 64 | turret | 1 |  |  |
+| 60 | turret | 1 |  |  |
 | 88 | shield soldier | 1 |  | walk range 78–99 |
 | 97 | grenadier | 1 |  | on the platform top at y=5 |
 | 103 | soldier | 2 | line |  |
@@ -219,7 +219,7 @@ Platforms: x=40 (y=3,w=12), x=90 (y=4,w=12), x=152 (y=3,w=10),
 | 225 | soldier | 1 |  |  |
 | 214 | drone | 2 | staggered | altitude=9 |
 
-- `bossTrigger.x = 240` — locks camera, spawns CAPUNG at x = 250, y = 7.5 (flying)
+- `bossTrigger.x = 240` — locks camera, spawns CAPUNG at x = 250, y = 7 (flying)
 - `endGate.x = 275`, `type = 'boss-cleared'`
 - Boss HP: 600. Same 3-phase thresholds; phase changes use the shared `bossPhaseFor` (66 % / 33 %).
 - `background`: `{ zDepth: 0, parallaxFactor: 0.2, color: 0x1a2440 }`, `{ zDepth: 5, parallaxFactor: 0.5, color: 0x2a3a5e }`

@@ -145,7 +145,7 @@ export function createGame(
         midBossResolved = true;
         arena = null;
         // its last shots go with it: the fight is over, so nothing hits the hero afterwards
-        for (const e of entities) if (e.type === 'bullet-enemy' || e.type === 'grenade-enemy') e.alive = false;
+        clearEnemyShots();
         setBossHp(0, 0);
         setBossName('');
         addPoints(MID_BOSS_POINTS);
@@ -153,6 +153,7 @@ export function createGame(
       }
       if (bossSpawned && !finalBossResolved && !entities.some(e => e.type === 'boss' && e.alive)) {
         finalBossResolved = true;
+        clearEnemyShots();
         addPoints(BOSS_POINTS);
         handleStageClear();
       }
@@ -219,7 +220,7 @@ export function createGame(
 
       // pit death check
       const player = entities.find(e => e.type === 'player' && e.alive) as any;
-      if (player && player.y < PIT_DEATH_Y) {
+      if (player && player.y < PIT_DEATH_Y && loop.getScreen() === 'playing') {
         world.kill(player);
         const next = scoring.lives - 1;
         scoring.lives = next;
@@ -233,7 +234,7 @@ export function createGame(
         } else {
           // respawn on the ground just before the pit (inside the arena during a boss fight)
           const deathCx = player.x + player.w / 2;
-          const respawnX = arena ? arena.left + 1 : pitRespawnX(stage.ground, deathCx, player.w ?? 1);
+          const respawnX = arena ? arena.left + ARENA_WALL_MARGIN : pitRespawnX(stage.ground, deathCx, player.w ?? 1);
           const respawned = createPlayer(respawnX, 1, hero);
           respawned.invincible = true;
           respawned.invincibleTimer = RESPAWN_INVINCIBILITY_MS;
@@ -293,6 +294,11 @@ export function createGame(
       if (!ent.alive || !isEnemy(ent.type)) continue;
       if (ent.x + ent.w <= bossArena.left || ent.x >= bossArena.right) { ent.leftBehind = true; ent.alive = false; }
     }
+  }
+
+  /** Removes live enemy bullets and grenades when a boss fight ends. */
+  function clearEnemyShots(): void {
+    for (const e of entities) if (e.type === 'bullet-enemy' || e.type === 'grenade-enemy') e.alive = false;
   }
 
   /** Adds points to the run (the saved high score) and to the HUD. */

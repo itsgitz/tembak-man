@@ -135,7 +135,7 @@ function toStage3(): { game: ReturnType<typeof createGame>; events: GameEvent[] 
 }
 
 describe('stage 3 flying boss in a run', () => {
-  test('triggers as CAPUNG at 7.5 with HUD hp, a full arena, quiet removal outside and boss-phase events', () => {
+  test('triggers as CAPUNG at 7 with HUD hp, a full arena, quiet removal outside and boss-phase events', () => {
     const { game, events } = toStage3();
     // approach just before the trigger without adding the test enemies yet
     expect(moveUntil(game, 233, () => true)).toBe(true);
@@ -202,9 +202,12 @@ describe('stage 3 flying boss in a run', () => {
     const lives = gameState.lives;
     const before = gameState.score;
     boss.hp = 10;
+    const rain = createBullet('bullet-enemy', boss.x - 8, 12, 0, -8);
+    game.getEntities().push(rain);
     game.getEntities().push(createBullet('bullet-player', boss.x + 0.5, boss.y + 0.5, 0, 0, 1, 1, { damage: 10 }));
     frame();
     expect(boss.alive).toBe(false);
+    expect(rain.alive).toBe(false); // its shots go with it
     expect(gameState.screen).toBe('victory');
     expect(gameState.stageIndex).toBe(2);
     expect(gameState.score).toBe(before + 5000 + 1000 * lives);

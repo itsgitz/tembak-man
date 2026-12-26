@@ -1154,8 +1154,9 @@
   /* the flying boss falls for about 2.2 s before the victory screen appears */
   .overlay--victory.overlay--delayed { animation-delay: 2.4s; }
   @keyframes overlay-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    /* hidden, not only transparent: the buttons must not take a tap before they show */
+    from { opacity: 0; visibility: hidden; }
+    to { opacity: 1; visibility: visible; }
   }
   @media (prefers-reduced-motion: reduce) {
     .overlay--delayed { animation: overlay-in 0.001s linear 1.3s both; }

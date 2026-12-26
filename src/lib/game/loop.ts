@@ -34,7 +34,8 @@ export function createLoop(options: LoopOptions): LoopState {
       }
 
       const alpha = accumulator / FIXED_DT;
-      onRender?.(alpha, world);
+      // a tick that ended the run is drawn by the caller, so one frame never renders (and animates) twice
+      if (screen === 'playing') onRender?.(alpha, world);
     },
 
     setScreen(s: Screen): void {

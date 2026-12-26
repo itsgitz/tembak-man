@@ -92,7 +92,7 @@ On transition **into** `playing` from `stage-clear`:
 - Carry score and lives forward
 - Reset entities and spawn the player at the stage start
 
-A pit fall does not reset the stage. The hero loses one life and respawns on the ground just before that pit (`systems/respawn.ts`), or at `arena.left + 1` during a boss fight, invincible for 2000 ms.
+A pit fall does not reset the stage. The hero loses one life and respawns on the ground just before that pit (`systems/respawn.ts`), or at `arena.left + ARENA_WALL_MARGIN` during a boss fight, invincible for 2000 ms.
 
 Stage clear runs a countdown (`STAGE_CLEAR_MS`, 3.2 s) inside `gameLoop`. It drops by at most 250 ms per frame, and the next stage starts when it reaches 0. No timer is used, so `stop()` or a pause stops the countdown.
 

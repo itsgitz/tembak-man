@@ -127,17 +127,25 @@ describe('createCapungMesh', () => {
     expect(g.rotation.z).toBe(0);
   });
 
-  test('die falls from 7.5 to the ground at 1, spins, and blinks out after 2200 ms', () => {
+  test('die falls from the air to the ground at 1, spins, and blinks out after 2200 ms', () => {
     const g = createCapungMesh();
     g.position.set(10, 7.5, 15);
     const l = local();
     g.userData.die(g, g.userData.parts, 0, l);
     expect(g.position.y).toBeCloseTo(7.5, 2);
     g.userData.die(g, g.userData.parts, 600, l);
-    expect(g.position.y).toBeLessThan(7.5);
-    expect(g.position.y).toBeGreaterThan(1);
     expect(g.rotation.z).not.toBe(0);
     expect(g.visible).toBe(true);
+    // the body centre (1.2 above the origin) falls all the way, and the nose never goes into the ground
+    let last = Infinity;
+    for (let t = 0; t < CAPUNG_CRASH_MS; t += 25) {
+      g.userData.die(g, g.userData.parts, t, l);
+      const centre = g.position.y + Math.cos(g.rotation.z) * 1.2;
+      expect(centre).toBeLessThanOrEqual(last + 1e-9);
+      last = centre;
+      const nose = centre - Math.abs(Math.sin(g.rotation.z)) * 3.25;
+      expect(nose).toBeGreaterThan(1);
+    }
     g.userData.die(g, g.userData.parts, CAPUNG_CRASH_MS + 20, l);
     expect(g.position.y).toBeCloseTo(1, 1);
     // blink out near the end, gone at 2200 ms

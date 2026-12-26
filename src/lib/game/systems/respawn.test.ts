@@ -1,3 +1,4 @@
+import { createBullet } from '../entities/bullet.js';
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
 import type { Entity } from '../types.js';
 import { pitRespawnX, RESPAWN_INVINCIBILITY_MS } from './respawn.js';
@@ -167,6 +168,25 @@ describe('pit fall respawn in a run', () => {
     expect(respawned.facingRight).toBe(true);
     expect(respawned.invincible).toBe(true);
     expect(respawned.invincibleTimer).toBe(RESPAWN_INVINCIBILITY_MS);
+    game.stop();
+  });
+
+  test('a hit and a fall in the same tick on the last life end the run once', () => {
+    const game = setup();
+    const ends: string[] = [];
+    game.subscribe((e) => { if (e.type === 'game-over' || e.type === 'player-hit') ends.push(e.type); });
+    frame();
+    for (let life = 3; life > 1; life--) { hero(game).y = PIT_DEATH_Y - 1; frame(); }
+    expect(gameState.lives).toBe(1);
+    ends.length = 0;
+    const last = hero(game);
+    last.invincible = false;
+    last.y = PIT_DEATH_Y - 1;
+    game.getEntities().push(createBullet('bullet-enemy', last.x, last.y + 0.5, 0, 0, 1, 1));
+    frame();
+    expect(gameState.lives).toBe(0);
+    expect(gameState.screen).toBe('game-over');
+    expect(ends).toEqual(['player-hit', 'game-over']);
     game.stop();
   });
 });

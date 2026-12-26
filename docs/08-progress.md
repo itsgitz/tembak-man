@@ -277,6 +277,12 @@ bun test           # run game-core unit tests
 - Night snow base: own sky, scenery, terrain, falling snow and music. 280 units, two pits, every enemy type, a 360 hp Celeng, then a random final boss (600 hp) until the flying boss exists. Victory follows stage 3.
 - `stages/index.ts` holds the stage list. Regular enemies no longer attack from outside the view, and a hit no longer cuts a jump short.
 
+### Ticket #15 — CAPUNG, the flying boss
+
+- A dragonfly gunship ends stage 3: aimed shots, a bombing run, and bullet rain with a gap. It falls, burns and crashes before the victory screen.
+- A pit fall returns the hero to the ground just before the pit, with 2 s of protection.
+- Render animations use the real frame time, so they no longer run twice as fast on 120 Hz screens.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

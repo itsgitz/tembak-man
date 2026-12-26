@@ -44,7 +44,7 @@ export const stage3: StageConfig = {
   spawns: [
     { x: 50, type: 'enemy-soldier', count: 2, formation: 'line' },
     { x: 58, type: 'enemy-drone', count: 1, formation: 'line', altitude: 6 },
-    { x: 64, type: 'enemy-turret', count: 1, formation: 'line' },
+    { x: 60, type: 'enemy-turret', count: 1, formation: 'line' },
     { x: 88, type: 'enemy-shield', count: 1, formation: 'line' },
     { x: 97, type: 'enemy-thrower', count: 1, formation: 'line', y: 5 },
     { x: 103, type: 'enemy-soldier', count: 2, formation: 'line' },
@@ -62,7 +62,7 @@ export const stage3: StageConfig = {
     { x: 214, type: 'enemy-drone', count: 2, formation: 'staggered', altitude: 9 },
   ],
   midBoss: { kind: 'celeng', triggerX: 125, spawnX: 130, spawnY: 1, hp: 360 },
-  bossTrigger: { x: 240, lockCamera: true, bossSpawnX: 250, bossSpawnY: 7.5 },
+  bossTrigger: { x: 240, lockCamera: true, bossSpawnX: 250, bossSpawnY: 7 },
   endGate: { x: 275, type: 'boss-cleared' },
   bossHp: 600,
 };

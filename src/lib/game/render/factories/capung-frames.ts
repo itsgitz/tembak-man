@@ -147,29 +147,7 @@ function drawCapungPose(q: CapungPose, dmg: 0 | 1 | 2): Pix {
   // ---- bomb bay under the thorax ------------------------------------------
   const bayCx = 61 + dx;
   const bayY = 47 + dy;
-  if (q.bayOpen > 0) {
-    // open bay: dark cavity, orange interior glow, visible bomb rack
-    p.ellipse(bayCx, bayY, 16, 5.2, [OL, 0x1a0c0a, 0x32160c, 0x4a200c]);
-    p.ellipse(bayCx, bayY + 0.5, 13, 3.8, [0x3a1608, 0x6a2a0a, 0x9a440e]);
-    const glow = Math.min(3, q.bayOpen);
-    p.ellipse(bayCx, bayY + 0.5, 9 + glow, 2.6 + glow * 0.4, [0x6a2a08, 0xc06010, 0xf09a20]);
-    p.ellipse(bayCx, bayY + 0.5, 5 + glow * 0.6, 1.8, [0xf0a020, 0xffe070]);
-    p.ellipse(bayCx - 1, bayY + 0.5, 2.2, 1.2, [WHITE]);
-    // bombs on the rack
-    for (const bx of [bayCx - 8, bayCx, bayCx + 8]) {
-      p.ellipse(bx, bayY - 0.5, 2.4, 2.8, GUN_DK);
-      p.px(Math.round(bx) - 1, Math.round(bayY) - 2, GOLD[4]);
-    }
-    // bay doors swung down
-    p.poly([[bayCx - 17, bayY - 1], [bayCx - 12, bayY - 1], [bayCx - 14, bayY + 4], [bayCx - 19, bayY + 3]], RUST_DK);
-    p.poly([[bayCx + 17, bayY - 1], [bayCx + 12, bayY - 1], [bayCx + 14, bayY + 4], [bayCx + 19, bayY + 3]], RUST_DK);
-    if (q.bayFlash > 0) {
-      p.ellipse(bayCx, bayY + 2, 5, 3.4, GOLD);
-      p.ellipse(bayCx, bayY + 2, 2.8, 2.0, [WHITE]);
-      p.px(bayCx - 10, bayY + 2, GOLD[4]);
-      p.px(bayCx + 9, bayY + 3, GOLD[4]);
-    }
-  } else {
+  if (q.bayOpen === 0) {
     // closed armoured bay doors with hazard stripes
     p.poly([[bayCx - 17, bayY - 3], [bayCx + 17, bayY - 3], [bayCx + 13, bayY + 4], [bayCx - 13, bayY + 4]], GUN_DK);
     p.line(bayCx - 16, bayY - 2, bayCx + 16, bayY - 2, GUN[3]);
@@ -221,6 +199,31 @@ function drawCapungPose(q: CapungPose, dmg: 0 | 1 | 2): Pix {
   p.line(thCx - 14, thCy - 8, thCx - 6, thCy - 12, RIM_HI);
   p.line(thCx - 6, thCy - 12, thCx + 8, thCy - 12, TEAL_HI);
   p.line(thCx + 8, thCy - 12, thCx + 14, thCy - 8, RIM_HI);
+
+  // the open bay is drawn over the belly, so the bomb warning is never hidden by the armour
+  if (q.bayOpen > 0) {
+    // open bay: dark cavity, orange interior glow, visible bomb rack
+    p.ellipse(bayCx, bayY, 16, 5.2, [OL, 0x1a0c0a, 0x32160c, 0x4a200c]);
+    p.ellipse(bayCx, bayY + 0.5, 13, 3.8, [0x3a1608, 0x6a2a0a, 0x9a440e]);
+    const glow = Math.min(3, q.bayOpen);
+    p.ellipse(bayCx, bayY + 0.5, 9 + glow, 2.6 + glow * 0.4, [0x6a2a08, 0xc06010, 0xf09a20]);
+    p.ellipse(bayCx, bayY + 0.5, 5 + glow * 0.6, 1.8, [0xf0a020, 0xffe070]);
+    p.ellipse(bayCx - 1, bayY + 0.5, 2.2, 1.2, [WHITE]);
+    // bombs on the rack
+    for (const bx of [bayCx - 8, bayCx, bayCx + 8]) {
+      p.ellipse(bx, bayY - 0.5, 2.4, 2.8, GUN_DK);
+      p.px(Math.round(bx) - 1, Math.round(bayY) - 2, GOLD[4]);
+    }
+    // bay doors swung down
+    p.poly([[bayCx - 17, bayY - 1], [bayCx - 12, bayY - 1], [bayCx - 14, bayY + 4], [bayCx - 19, bayY + 3]], RUST_DK);
+    p.poly([[bayCx + 17, bayY - 1], [bayCx + 12, bayY - 1], [bayCx + 14, bayY + 4], [bayCx + 19, bayY + 3]], RUST_DK);
+    if (q.bayFlash > 0) {
+      p.ellipse(bayCx, bayY + 2, 5, 3.4, GOLD);
+      p.ellipse(bayCx, bayY + 2, 2.8, 2.0, [WHITE]);
+      p.px(bayCx - 10, bayY + 2, GOLD[4]);
+      p.px(bayCx + 9, bayY + 3, GOLD[4]);
+    }
+  }
 
   // ---- head: armoured rim and huge faceted glass eye/cockpit --------------
   const hdCx = 86 + dx;

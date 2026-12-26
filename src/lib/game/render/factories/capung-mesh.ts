@@ -18,6 +18,10 @@ const ATTACK_FRAME_MS = 90;
 const RECOVER_FRAME_MS = 150;
 const FLY_FRAME_MS = 90;
 const TILT_RADIANS = 0.08;
+/** Height of the body centre above the origin, in units: the pivot of the death spin. */
+const BODY_CENTRE_Y = 1.2;
+/** Part of the fall that the death spin takes. */
+const SPIN_END = 0.75;
 
 function damageSuffix(level: number): string {
   return level >= 2 ? 'DD' : level >= 1 ? 'D' : '';
@@ -94,10 +98,13 @@ function dieCapung(
   const crashT = Math.max(0, elapsed - CAPUNG_CRASH_MS);
   const crashShake = elapsed >= CAPUNG_CRASH_MS ? Math.max(0, 1 - crashT / 500) : 0;
   root.position.x = baseX + Math.sin(elapsed * 0.006) * 0.35 * (1 - fall) + Math.sin(elapsed * 0.05) * 0.06 * crashShake;
-  root.position.y = Math.max(groundY, y);
-  root.rotation.z = elapsed < CAPUNG_CRASH_MS
-    ? (elapsed / CAPUNG_CRASH_MS) * Math.PI * 2.4
-    : Math.sin(crashT * 0.04) * 0.22 * crashShake;
+  // one full turn around the body centre, finished before the ground, so the nose never sinks into it
+  const spin = elapsed < CAPUNG_CRASH_MS
+    ? Math.min(1, fall / SPIN_END) * Math.PI * 2
+    : Math.sin(crashT * 0.04) * 0.12 * crashShake;
+  root.rotation.z = spin;
+  root.position.x += Math.sin(spin) * BODY_CENTRE_Y;
+  root.position.y = Math.max(groundY, y) + (1 - Math.cos(spin)) * BODY_CENTRE_Y;
 
   const suffix = damageSuffix(local.dmg ?? 0);
   const body = parts.body as SpriteMesh;

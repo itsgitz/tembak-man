@@ -11,7 +11,7 @@ import { ENEMY_GRENADE_W, ENEMY_GRENADE_H } from './enemy-grenade.js';
 
 export const FLYING_BOSS_W = 5;
 export const FLYING_BOSS_H = 2;
-export const FLYING_HOVER_Y = 7.5;
+export const FLYING_HOVER_Y = 7;
 export const FLYING_BOB_AMPLITUDE = 0.25;
 export const FLYING_BOB_PERIOD_MS = 2200;
 
@@ -23,6 +23,9 @@ export const FLYING_SWAY_AMPLITUDE = 3;
 export const FLYING_SWAY_PERIOD_MS = 4000;
 export const FLYING_STATION_DEAD_ZONE = 0.5;
 
+/** Rounding room for a body that touches the view edge at an arena wall. */
+const VIEW_EPSILON = 0.01;
+
 export const FLYING_WINDUP_MS = 700;
 export const FLYING_RECOVER_MS = 900;
 
@@ -30,7 +33,7 @@ export const AIM_SHOT_COUNT = 3;
 export const AIM_SHOT_INTERVAL_MS = 150;
 export const AIM_BULLET_SPEED = 11;
 export const AIM_BULLET_W = 0.4;
-export const AIM_BULLET_H = 0.4;
+export const AIM_BULLET_H = 0.15; // the size every enemy bullet has in the game
 export const AIM_ATTACK_MS = (AIM_SHOT_COUNT - 1) * AIM_SHOT_INTERVAL_MS + 200;
 /** Chin gun offset from the boss front edge, and height above the hitbox bottom. */
 export const CHIN_GUN_DX = 0.35;
@@ -54,7 +57,7 @@ export const RAIN_COLUMN_STEP = 1.4;
 export const RAIN_GAP = 4;
 export const RAIN_GAP_OFFSET = 3.5;
 export const RAIN_BULLET_W = 0.4;
-export const RAIN_BULLET_H = 0.5;
+export const RAIN_BULLET_H = 0.15;
 
 export type FlyingBossAttack = 'aim' | 'bombs' | 'rain';
 export type FlyingBossState = 'approach' | 'windup' | 'attack' | 'recover';
@@ -151,6 +154,12 @@ function spawnRainWave(world: World, player: Entity, wave: number): void {
   }
 }
 
+/** True when the whole body is inside the view, so the player can see every warning. */
+function isFullyInView(self: Entity, world: World): boolean {
+  const { x, halfView = Infinity } = world.camera;
+  return self.x >= x - halfView - VIEW_EPSILON && self.x + self.w <= x + halfView + VIEW_EPSILON;
+}
+
 export function createFlyingBoss(x: number, y: number, hp: number): FlyingBossEntity {
   let patternPhase = 1;
   let patternIndex = 0;
@@ -190,7 +199,7 @@ export function createFlyingBoss(x: number, y: number, hp: number): FlyingBossEn
       // gentle bob: it never descends while alive
       bobMs += dt;
       const bob = Math.sin((bobMs / FLYING_BOB_PERIOD_MS) * Math.PI * 2) * FLYING_BOB_AMPLITUDE;
-      this.y = FLYING_HOVER_Y + bob;
+      this.y = y + bob;
       this.phase = bossPhaseFor(this.hp, this.hpMax);
 
       const player = world.entities.find((e) => e.type === 'player' && e.alive);
@@ -218,9 +227,7 @@ export function createFlyingBoss(x: number, y: number, hp: number): FlyingBossEn
       const chooseAttack = (): FlyingBossAttack => {
         if (patternPhase !== this.phase) { patternPhase = this.phase; patternIndex = 0; }
         const list = ATTACKS_BY_PHASE[this.phase] ?? ATTACKS_BY_PHASE[1];
-        const attack = list[patternIndex % list.length];
-        patternIndex = (patternIndex + 1) % list.length;
-        return attack;
+        return list[patternIndex % list.length];
       };
 
       const startWindup = (): void => {
@@ -238,10 +245,7 @@ export function createFlyingBoss(x: number, y: number, hp: number): FlyingBossEn
           this.vx = 0;
           this.facingRight = heroCx >= selfCx;
 
-          const halfView = world.camera.halfView ?? Infinity;
-          const viewLeft = world.camera.x - halfView;
-          const viewRight = world.camera.x + halfView;
-          const fullyInView = this.x >= viewLeft && this.x + this.w <= viewRight;
+          const fullyInView = isFullyInView(this, world);
 
           const sway = Math.sin((this.stateMs / FLYING_SWAY_PERIOD_MS) * Math.PI * 2) * FLYING_SWAY_AMPLITUDE;
           const stationX = heroCx - this.w / 2 + sway;
@@ -256,8 +260,7 @@ export function createFlyingBoss(x: number, y: number, hp: number): FlyingBossEn
           if (arena) this.x = clampX(this.x, this.w, arena.left, arena.right);
 
           const inPlace = Math.abs(stationX - this.x) <= FLYING_STATION_DEAD_ZONE;
-          const onScreen = isOnScreen(this, world);
-          if (onScreen && this.stateMs >= FLYING_APPROACH_MIN_MS &&
+          if (isFullyInView(this, world) && this.stateMs >= FLYING_APPROACH_MIN_MS &&
               (inPlace || this.stateMs >= FLYING_APPROACH_MAX_MS)) {
             startWindup();
           }
@@ -267,7 +270,16 @@ export function createFlyingBoss(x: number, y: number, hp: number): FlyingBossEn
         case 'windup': {
           this.vx = 0;
           this.telegraph = true;
+          if (!isOnScreen(this, world)) {
+            // the hero ran out of its sight: drop the warning, follow, and warn again with the same attack
+            this.telegraph = false;
+            this.attack = undefined;
+            this.midState = 'approach';
+            this.stateMs = 0;
+            break;
+          }
           if (this.stateMs >= FLYING_WINDUP_MS) {
+            patternIndex += 1;
             this.midState = 'attack';
             this.stateMs = 0;
             this.telegraph = false;
@@ -309,6 +321,7 @@ export function createFlyingBoss(x: number, y: number, hp: number): FlyingBossEn
         case 'attack': {
           if (this.attack === 'aim') {
             this.vx = 0;
+            if (!isOnScreen(this, world)) { enterRecover(); break; }
             while (aimFired < AIM_SHOT_COUNT && this.stateMs >= aimFired * AIM_SHOT_INTERVAL_MS) {
               shootAim(this, world, lockedX, lockedY);
               aimFired += 1;
