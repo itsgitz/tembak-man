@@ -1,9 +1,16 @@
+import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 
 /** Session advisory lock key shared by every deploy that applies the score migrations. */
 export const MIGRATION_LOCK = 738328223;
+
+const MIGRATIONS = fileURLToPath(new URL('../drizzle', import.meta.url));
+/** How long a deploy waits for another deploy that migrates now. */
+const LOCK_WAIT_MS = 120_000;
+/** The whole run ends after this time, also when the network stops answering. */
+const RUN_LIMIT_MS = 240_000;
 
 export type Env = Record<string, string | undefined>;
 
@@ -35,7 +42,7 @@ export function failureMessage(err: unknown): string {
 async function applyMigrations(url: string): Promise<void> {
   const sql = postgres(url, {
     max: 1,
-    connect_timeout: 15,
+    connect_timeout: 30,
     onnotice: () => {},
     connection: {
       statement_timeout: 60_000,
@@ -44,9 +51,16 @@ async function applyMigrations(url: string): Promise<void> {
   });
   let locked = false;
   try {
-    await sql`SELECT pg_advisory_lock(${MIGRATION_LOCK}::bigint)`;
-    locked = true;
-    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+    // poll: lock_timeout would end one long wait after 10 s
+    const giveUp = Date.now() + LOCK_WAIT_MS;
+    while (!locked) {
+      const [row] = await sql`SELECT pg_try_advisory_lock(${MIGRATION_LOCK}::bigint) AS ok`;
+      locked = row.ok === true;
+      if (locked) break;
+      if (Date.now() > giveUp) throw Object.assign(new Error('lock wait'), { code: '55P03' });
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    await migrate(drizzle(sql), { migrationsFolder: MIGRATIONS });
   } finally {
     if (locked) {
       try {
@@ -84,5 +98,9 @@ export async function main(env: Env): Promise<number> {
 }
 
 if (import.meta.main) {
+  setTimeout(() => {
+    console.error('Database migration failed: it took too long.');
+    process.exit(1);
+  }, RUN_LIMIT_MS).unref();
   process.exit(await main(process.env));
 }

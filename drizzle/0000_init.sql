@@ -18,4 +18,9 @@ CREATE TABLE IF NOT EXISTS "scores" (
 	CONSTRAINT "scores_score_check" CHECK ("scores"."score" > 0)
 );
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "scores_rank_idx" ON "scores" USING btree ("score" DESC NULLS FIRST,"created_at","id");
+-- CREATE INDEX IF NOT EXISTS waits for open writes even when the index exists, so look first
+DO $$ BEGIN
+	IF to_regclass('public.scores_rank_idx') IS NULL THEN
+		CREATE INDEX "scores_rank_idx" ON "scores" USING btree ("score" DESC NULLS FIRST,"created_at","id");
+	END IF;
+END $$;

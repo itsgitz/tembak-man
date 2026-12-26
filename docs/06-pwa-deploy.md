@@ -144,11 +144,11 @@ Configure in `vercel.json`:
 
 ## Online Scores Database (Neon Postgres)
 
-- Vercel environment variable: `DATABASE_URL` (Production and Preview). Do not commit it. The server reads it at runtime from `$env/dynamic/private`.
+- Vercel environment variables: `DATABASE_URL` (Production and Preview; the server reads it at runtime from `$env/dynamic/private`) and `DATABASE_URL_UNPOOLED` (Production; the migration reads it during the build). The Neon integration adds both. Do not commit them.
 - The table definitions live in `src/lib/server/scores/schema.ts`. The SQL files in `drizzle/` are generated from this schema and committed to Git. The game server runs no statement that creates or changes tables.
 - `vercel.json` runs `bun run build && bun run db:migrate` for a build. The build runs first, so a failed build never touches the database. A failed migration fails the deploy, and the live version stays online.
 - Only a Production deploy applies migrations (`VERCEL_ENV === 'production'`). A Preview deploy and a local run skip them and exit 0. Use `MIGRATE=1 bun run db:migrate` for a deliberate manual run.
-- The migration script uses only `DATABASE_URL_UNPOOLED`, the direct connection that the Neon integration adds. A pooled connection cannot hold the lock. The script holds one connection with a session advisory lock, so two deploys that start together do not fail or apply a file twice. Applied files are recorded in `drizzle.__drizzle_migrations`. It prints only a fixed message and a SQLSTATE code on failure; the connection string never appears in the output.
+- The migration script uses only `DATABASE_URL_UNPOOLED`, the direct connection that the Neon integration adds. A pooled connection cannot hold the lock. The script holds one connection with a session advisory lock, so two deploys that start together do not apply a file twice. The second one waits up to two minutes for the first. Applied files are recorded in `drizzle.__drizzle_migrations`. It prints only a fixed message and a SQLSTATE code on failure; the connection string never appears in the output.
 
 ### How to change a score table
 
@@ -161,7 +161,10 @@ Keep these rules:
 - Never edit a migration file that an environment has already applied. Add a new migration file instead.
 - Preview and Production use the same database, and a Preview deploy never applies a migration. A Preview that needs a new column fails until Production has applied the migration.
 - The new version and the version that is still live run together during a deploy. Each migration must also work with the version that is still live. Add a column or table first. Remove an old column or table in a later deploy.
-- The first migration uses `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS` and constraints inline in the table. It is safe on an empty database and on the database that already has the tables, and it keeps every row.
+- The first migration uses `CREATE TABLE IF NOT EXISTS`, a check before `CREATE INDEX`, and constraints inline in the table. These guards were added by hand; later files stay as generated. It is safe on an empty database and on the database that already has the tables, and it keeps every row.
+- Migrations go forward only. A Vercel rollback to an older version does not undo them, so it works only while the tables still fit that version. Undo a change with a new migration.
+- One statement may take 60 seconds, and all new files run in one transaction. `CREATE INDEX CONCURRENTLY` does not work there.
+- Local database: set `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to your own Postgres database and run `MIGRATE=1 bun run db:migrate` once before you use the scores. The local server needs a Neon address, because its driver talks to Neon over HTTP. Without a database, the game works and the score list shows an error message.
 - `bun run db:check` checks the migration files. `bun test` fails if `schema.ts` changes without a new migration.
 - To delete a bad entry, open the Neon SQL editor and run:
   ```sql
