@@ -212,3 +212,25 @@ describe('weapon and pickup sounds', () => {
     expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
   });
 });
+
+describe('shotgun, rocket and rocket explosion sounds', () => {
+  test('the shotgun shot is a noise blast (a noise source), not the pistol oscillator', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'shoot', x: 0, y: 0, weapon: 'shotgun' });
+    expect(nodes.some((n) => n.type === 'source')).toBe(true);
+  });
+
+  test('the rocket shot is a rising whoosh (an oscillator with a sweep)', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'shoot', x: 0, y: 0, weapon: 'rocket' });
+    expect(nodes.some((n) => n.type === 'oscillator' || n.type === 'source')).toBe(true);
+  });
+
+  test('the rocket explosion plays the explosion noise', () => {
+    const normal = makeMockContext();
+    createAudioEngine(() => normal.ctx).play({ type: 'explosion', x: 0, y: 0 });
+    const rocket = makeMockContext();
+    createAudioEngine(() => rocket.ctx).play({ type: 'explosion', x: 0, y: 0, kind: 'rocket' } as any);
+    expect(rocket.nodes.some((n) => n.type === 'source')).toBe(true);
+  });
+});

@@ -105,24 +105,29 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
           // straight up from the raised muzzle; the bullet's centre sits on the muzzle point
           const mx = this.x + this.w / 2 + (this.facingRight ? AIM_UP_MUZZLE_DX : -AIM_UP_MUZZLE_DX);
           const my = this.y + AIM_UP_MUZZLE_Y;
+          // bulletSize is along the flight: when aimed up, its height is the length
+          const bw = def.bulletSize ? def.bulletSize.h : BULLET_UP_W;
+          const bh = def.bulletSize ? def.bulletSize.w : BULLET_UP_H;
           for (const angle of def.angles) {
             const rad = (angle * Math.PI) / 180;
             world.spawn({
-              type: 'bullet-player', x: mx - BULLET_UP_W / 2, y: my - BULLET_UP_H / 2,
-              vx: -def.speed * Math.sin(rad) + 0, vy: def.speed * Math.cos(rad), w: BULLET_UP_W, h: BULLET_UP_H,
-              damage: def.damage, weapon: this.weapon,
+              type: 'bullet-player', x: mx - bw / 2, y: my - bh / 2,
+              vx: -def.speed * Math.sin(rad) + 0, vy: def.speed * Math.cos(rad), w: bw, h: bh,
+              damage: def.damage, weapon: this.weapon, range: def.range, blast: def.blast,
             });
           }
           world.emit({ type: 'shoot', x: mx, y: my, weapon: this.weapon });
         } else {
           const bx = this.x + (this.facingRight ? this.w : -0.5);
           const dir = this.facingRight ? 1 : -1;
+          const bw = def.bulletSize ? def.bulletSize.w : BULLET_W;
+          const bh = def.bulletSize ? def.bulletSize.h : BULLET_H;
           for (const angle of def.angles) {
             const rad = (angle * Math.PI) / 180;
             world.spawn({
               type: 'bullet-player', x: bx, y: this.y + 0.8,
-              vx: dir * def.speed * Math.cos(rad), vy: def.speed * Math.sin(rad), w: BULLET_W, h: BULLET_H,
-              damage: def.damage, weapon: this.weapon,
+              vx: dir * def.speed * Math.cos(rad), vy: def.speed * Math.sin(rad), w: bw, h: bh,
+              damage: def.damage, weapon: this.weapon, range: def.range, blast: def.blast,
             });
           }
           world.emit({ type: 'shoot', x: bx, y: this.y + 0.8, weapon: this.weapon });

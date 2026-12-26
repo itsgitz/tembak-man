@@ -234,7 +234,7 @@ export function createGame(
     const id = nextEntityId();
     const base = { id, alive: true, mesh: null, vx: 0, vy: 0, w: 1, h: 1, update: () => {} };
     switch (template.type) {
-      case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.w, template.h, { damage: template.damage, weapon: template.weapon });
+      case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.w, template.h, { damage: template.damage, weapon: template.weapon, range: template.range, blast: template.blast });
       case 'bullet-enemy': return createBullet('bullet-enemy', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       case 'grenade': return createGrenade(template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       default: return null;

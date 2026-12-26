@@ -7,6 +7,7 @@ import type { BossKind } from '../bosses.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
+import { CRATE_WEAPONS } from './factories/crate-frames.js';
 import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.js';
 import { bakeScenery } from './factories/scenery-layers.js';
 import { terrainFrames } from './factories/terrain-frames.js';
@@ -51,8 +52,8 @@ function stageOneTasks(hero: HeroId): (() => void)[] {
     () => { bakeHero(hero); },
     () => { createGroundMesh(PROBE, JUNGLE); },
     () => { createPlatformMesh(PROBE, JUNGLE); },
-    // needed within seconds: the weapon crates (x 38 and 140) come before the first enemies
-    () => { createCrateMesh(); },
+    // needed within seconds: the weapon crates (first at x 38) come before the first enemies, one sheet each
+    ...CRATE_WEAPONS.map((w) => () => { createCrateMesh(w); }),
     // needed within seconds: first enemies (x 50 onwards) and the jungle scenery
     () => { createSoldierMesh(); },
     () => { createTurretMesh(); },

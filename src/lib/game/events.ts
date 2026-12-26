@@ -1,6 +1,6 @@
 import type { WeaponId } from './weapons.js';
 
-export type ExplosionKind = 'soldier' | 'turret' | 'drone' | 'boss' | 'grenade';
+export type ExplosionKind = 'soldier' | 'turret' | 'drone' | 'boss' | 'grenade' | 'rocket';
 
 export type GameEvent =
   | { type: 'shoot'; x: number; y: number; weapon?: WeaponId }

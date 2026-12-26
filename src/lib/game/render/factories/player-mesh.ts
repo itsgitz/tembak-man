@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import type { AnimatedParts, AnimState, AnimLocal, AnimateFn } from './types.js';
 import { bakeSheet, createSprite, type SpriteMesh } from '../pixel/sprite.js';
 import { DEFAULT_HERO, type HeroId } from '../../heroes.js';
+import type { WeaponId } from '../../weapons.js';
 import {
   buildPlayerLegsFrames,
   buildPlayerTorsoFrames,
-  buildPlayerFlashFrames,
-  buildPlayerFlashUpFrames,
+  FLASH_LOOK,
   FRAME_W,
   FRAME_H,
   FLASH_W,
@@ -37,8 +37,20 @@ const SHOOT_FRAME_MS = 27;
 // Sheet keys carry the hero id, so two heroes never share a cached atlas. Flash sheets are shared.
 const legsSheet = (hero: HeroId) => bakeSheet(`player-legs-${hero}`, () => buildPlayerLegsFrames(hero));
 const torsoSheet = (hero: HeroId) => bakeSheet(`player-torso-${hero}`, () => buildPlayerTorsoFrames(hero));
-const flashSheet = () => bakeSheet('player-flash', buildPlayerFlashFrames);
-const flashUpSheet = () => bakeSheet('player-flash-up', buildPlayerFlashUpFrames);
+// Flash sprites per weapon. Pistol and machine gun share one set; shotgun and rocket have their own.
+// Each part is one sprite; animatePlayer shows only the weapon's pair.
+const FLASH_PARTS: Record<WeaponId, { flash: string; flashUp: string }> = {
+  pistol: { flash: 'flash', flashUp: 'flashUp' },
+  machinegun: { flash: 'flash', flashUp: 'flashUp' },
+  shotgun: { flash: 'flashShotgun', flashUp: 'flashShotgunUp' },
+  rocket: { flash: 'flashRocket', flashUp: 'flashRocketUp' },
+};
+const ALL_FLASH_PARTS = ['flash', 'flashUp', 'flashShotgun', 'flashShotgunUp', 'flashRocket', 'flashRocketUp'];
+const FLASH_SHEET_KEY: Record<WeaponId, string> = {
+  pistol: 'player-flash', machinegun: 'player-flash', shotgun: 'player-flash-shotgun', rocket: 'player-flash-rocket',
+};
+const flashSheet = (weapon: WeaponId) => bakeSheet(FLASH_SHEET_KEY[weapon], FLASH_LOOK[weapon].horizontal);
+const flashUpSheet = (weapon: WeaponId) => bakeSheet(`${FLASH_SHEET_KEY[weapon]}-up`, FLASH_LOOK[weapon].up);
 
 // Muzzle origin in world units from the feet (the flash sprite is anchored at its left-centre pixel).
 const FLASH_ANCHOR_X = 4;
@@ -60,8 +72,11 @@ function animatePlayer(
 
   const legs = parts.legs as SpriteMesh;
   const torso = parts.torso as SpriteMesh;
-  const flash = parts.flash as SpriteMesh;
-  const flashUp = parts.flashUp as SpriteMesh;
+  // show only the weapon's flash pair
+  for (const name of ALL_FLASH_PARTS) parts[name].visible = false;
+  const pair = FLASH_PARTS[state.weapon ?? 'pistol'];
+  const flash = parts[pair.flash] as SpriteMesh;
+  const flashUp = parts[pair.flashUp] as SpriteMesh;
 
   const aim = !!state.aimUp;
   const moving = Math.abs(state.vx) > 0.5 && state.grounded;
@@ -91,8 +106,6 @@ function animatePlayer(
   const shooting = state.muzzleFlash > 0;
   let kick = 0;
   let kickDown = 0;
-  flash.visible = false;
-  flashUp.visible = false;
   if (shooting) {
     // muzzleFlash counts down from the shot's length: frame 0 at the kick, then recover in thirds
     const left = state.muzzleFlash;
@@ -129,22 +142,30 @@ export function createPlayerMesh(hero: HeroId = DEFAULT_HERO): THREE.Group {
 
   const legs = createSprite(legsSheet(hero), { anchorX: 0.5, anchorY: 1, z: 0 });
   const torso = createSprite(torsoSheet(hero), { anchorX: 0.5, anchorY: 1, z: 0.1 });
-  const flash = createSprite(flashSheet(), { anchorX: FLASH_ANCHOR_X / FLASH_W, anchorY: 0.5, z: 0.2 });
-  flash.position.set(TIP_X, TIP_Y, 0.2);
-  flash.visible = false;
-  // aim-up flash: bottom centre of its frame sits on the raised muzzle
-  const flashUp = createSprite(flashUpSheet(), { anchorX: 0.5, anchorY: 1, z: 0.2 });
-  flashUp.position.set(AIM_TIP_X, AIM_TIP_Y, 0.2);
-  flashUp.visible = false;
+  const parts: AnimatedParts = { legs, torso };
+  const flashParts: { name: string; sprite: SpriteMesh }[] = [];
+  for (const weapon of Object.keys(FLASH_PARTS) as WeaponId[]) {
+    const pair = FLASH_PARTS[weapon];
+    if (parts[pair.flash]) continue; // pistol and machine gun share the same two sprites
+    // horizontal flash: its left-centre pixel sits on the muzzle
+    const flash = createSprite(flashSheet(weapon), { anchorX: FLASH_ANCHOR_X / FLASH_W, anchorY: 0.5, z: 0.2 });
+    flash.position.set(TIP_X, TIP_Y, 0.2);
+    // aim-up flash: bottom centre of its frame sits on the raised muzzle
+    const flashUp = createSprite(flashUpSheet(weapon), { anchorX: 0.5, anchorY: 1, z: 0.2 });
+    flashUp.position.set(AIM_TIP_X, AIM_TIP_Y, 0.2);
+    flash.renderOrder = bandOrder(RENDER_BAND.player, 3);
+    flashUp.renderOrder = bandOrder(RENDER_BAND.player, 3);
+    parts[pair.flash] = flash;
+    parts[pair.flashUp] = flashUp;
+    flashParts.push({ name: pair.flash, sprite: flash }, { name: pair.flashUp, sprite: flashUp });
+  }
+  for (const { sprite } of flashParts) sprite.visible = false;
   legs.renderOrder = bandOrder(RENDER_BAND.player, 1);
   torso.renderOrder = bandOrder(RENDER_BAND.player, 2);
-  flash.renderOrder = bandOrder(RENDER_BAND.player, 3);
-  flashUp.renderOrder = bandOrder(RENDER_BAND.player, 3);
 
-  group.add(legs, torso, flash, flashUp);
+  group.add(legs, torso, ...flashParts.map((f) => f.sprite));
   group.position.z = 15;
 
-  const parts: AnimatedParts = { legs, torso, flash, flashUp };
   const animate: AnimateFn = animatePlayer;
   group.userData.parts = parts;
   group.userData.animate = animate;

@@ -87,7 +87,7 @@ Already-triggered spawns are removed from the pending set. Spawns are initialize
 
 ## Stage 1 — "Jungle Outpost" (Authoring Guide)
 
-**Weapon crates:** `{ x: 38, y: 1 }` on the ground and `{ x: 140, y: 4 }` on the platform at x 130..150 (both machine gun). Stage 2 has none.
+**Weapon crates:** stage 1: machine gun `{ x: 38, y: 1 }`, shotgun `{ x: 104, y: 1 }`, machine gun `{ x: 134, y: 4 }` and rocket `{ x: 146, y: 4 }` on the platform at x 130..150 (before the boss). Stage 2: machine gun `{ x: 48, y: 1 }`, rocket `{ x: 62, y: 5 }` on the platform at x 60..72, shotgun `{ x: 118, y: 1 }`, rocket `{ x: 172, y: 5 }` on the platform at x 170..178, machine gun `{ x: 192, y: 1 }`.
 
 
 **Bosses:** `['komodo', 'kumbang']`. One is picked at random per run, through the injected `random` in `createGame`.

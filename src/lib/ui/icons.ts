@@ -76,6 +76,25 @@ const WEAPON_ICONS: Record<WeaponId, () => Pix> = {
     .rect(14, 3, 3, 1, RAMPS.steel[4])
     .poly([[7, 5], [11, 5], [11, 8], [8, 8]], RAMPS.steel, { shade: 2 })
     .outline(INK),
+  // shotgun: two long barrels side by side, a wooden pump under them, a wooden stock at the back
+  shotgun: () => new Pix(18, 9)
+    .rect(3, 0, 13, 2, RAMPS.gunmetal[3])
+    .rect(3, 1, 13, 1, RAMPS.gunmetal[0])
+    .rect(14, 2, 2, 2, RAMPS.gunmetal[2])
+    .rect(7, 4, 5, 2, RAMPS.wood[3])
+    .rect(0, 4, 5, 3, RAMPS.wood[2])
+    .rect(0, 6, 2, 1, RAMPS.wood[1])
+    .outline(INK),
+  // rocket: a thick olive tube with a flared tail fin set, and a red nose cone at the front
+  rocket: () => new Pix(18, 9)
+    .rect(1, 0, 3, 1, RAMPS.gunmetal[2])
+    .rect(1, 8, 3, 1, RAMPS.gunmetal[2])
+    .rect(0, 2, 3, 5, RAMPS.gunmetal[2])
+    .rect(3, 2, 11, 5, RAMPS.olivePaint[2])
+    .rect(4, 3, 9, 1, RAMPS.olivePaint[4])
+    .rect(14, 2, 2, 5, 0xc83a2a)
+    .rect(16, 3, 1, 3, 0xe85a40)
+    .outline(INK),
 };
 
 /** Weapon icon for the HUD, at most 18 x 9 px. */

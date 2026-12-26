@@ -1,4 +1,4 @@
-import type { GameEvent } from '../events.js';
+import type { ExplosionKind, GameEvent } from '../events.js';
 import type { WeaponId } from '../weapons.js';
 import { createMusicPlayer } from './music.js';
 import type { MusicPlayer, MusicTheme, MusicIntensity } from './music.js';
@@ -38,6 +38,59 @@ function osc(ctx: AudioContext, type: OscillatorType, freq: number): OscillatorN
   o.frequency.value = freq;
   return o;
 }
+
+/** One weapon's shot sound: plays into the destination node. */
+type ShotVoice = (c: AudioContext, dest: AudioNode) => void;
+
+/** Shotgun: a low noise blast with a short body thump, about 0.22 s. */
+function shotgunShot(c: AudioContext, dest: AudioNode): void {
+  const src = noise(c, 0.22, 0);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 900;
+  lp.frequency.exponentialRampToValueAtTime(200, c.currentTime + 0.22);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.5, c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.22);
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(dest);
+  src.start(c.currentTime);
+  src.stop(c.currentTime + 0.22);
+  // body thump: a sine that drops fast
+  const thump = osc(c, 'sine', detune(110));
+  const tg = c.createGain();
+  tg.gain.setValueAtTime(0.45, c.currentTime);
+  tg.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.15);
+  thump.frequency.exponentialRampToValueAtTime(45, c.currentTime + 0.15);
+  thump.connect(tg);
+  tg.connect(dest);
+  thump.start(c.currentTime);
+  thump.stop(c.currentTime + 0.15);
+}
+
+/** Rocket launch: a noise whoosh whose band sweeps up, about 0.3 s. */
+function rocketShot(c: AudioContext, dest: AudioNode): void {
+  const src = noise(c, 0.3, 0);
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(300, c.currentTime);
+  bp.frequency.exponentialRampToValueAtTime(1800, c.currentTime + 0.3);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.3, c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.3);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(dest);
+  src.start(c.currentTime);
+  src.stop(c.currentTime + 0.3);
+}
+
+/** Shot voice per weapon. Pistol and machine gun are handled in playShoot. */
+const SHOT_VOICE: Partial<Record<WeaponId, ShotVoice>> = {
+  shotgun: shotgunShot,
+  rocket: rocketShot,
+};
 
 // ±3% random pitch spread — avoids machine-gun same-sample fatigue
 const DETUNE_SPREAD = 0.06;
@@ -88,6 +141,8 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
   function playShoot(x?: number, weapon?: WeaponId): void {
     const { ctx: c, sfx } = getCtx();
     const dest = out(c, sfx, x);
+    const voice = weapon ? SHOT_VOICE[weapon] : undefined;
+    if (voice) { voice(c, dest); return; }
     if (weapon === 'machinegun') {
       // short, sharp burst: a sawtooth that drops fast, a little quieter so 12 a second is not tiring
       const m = osc(c, 'sawtooth', detune(520));
@@ -141,22 +196,25 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     o.stop(c.currentTime + 0.18);
   }
 
-  function playExplosion(x?: number): void {
+  function playExplosion(x?: number, kind?: ExplosionKind): void {
     const { ctx: c, sfx } = getCtx();
     const dest = out(c, sfx, x);
-    const src = noise(c, 0.5, 0);
+    // a rocket blast is a little lower and longer than the others
+    const rocket = kind === 'rocket';
+    const len = rocket ? 0.8 : 0.5;
+    const src = noise(c, len, 0);
     const filter = c.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 600;
-    filter.frequency.exponentialRampToValueAtTime(80, c.currentTime + 0.4);
+    filter.frequency.value = rocket ? 450 : 600;
+    filter.frequency.exponentialRampToValueAtTime(rocket ? 60 : 80, c.currentTime + len * 0.8);
     const g = c.createGain();
-    g.gain.setValueAtTime(0.8, c.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.5);
+    g.gain.setValueAtTime(rocket ? 0.7 : 0.8, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + len);
     src.connect(filter);
     filter.connect(g);
     g.connect(dest);
     src.start(c.currentTime);
-    src.stop(c.currentTime + 0.5);
+    src.stop(c.currentTime + len);
   }
 
   function playJump(): void {
@@ -262,7 +320,7 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
           case 'shoot': playShoot(event.x, event.weapon); break;
           case 'pickup': playPickup(); break;
           case 'grenade-throw': playGrenadeThrow(event.x); break;
-          case 'explosion': playExplosion(event.x); break;
+          case 'explosion': playExplosion(event.x, event.kind); break;
           case 'jump': playJump(); break;
           case 'player-hit': playPlayerHit(); break;
           case 'enemy-death': playEnemyDeath(event.x); break;

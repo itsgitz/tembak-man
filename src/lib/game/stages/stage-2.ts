@@ -22,7 +22,13 @@ export const stage2: StageConfig = {
     { zDepth: 0, parallaxFactor: 0.2, color: 0x2a2a3e },
     { zDepth: 5, parallaxFactor: 0.5, color: 0x1a1a2e },
   ],
-  pickups: [],
+  pickups: [
+    { x: 48, y: 1, weapon: 'machinegun' },
+    { x: 62, y: 5, weapon: 'rocket' },
+    { x: 118, y: 1, weapon: 'shotgun' },
+    { x: 172, y: 5, weapon: 'rocket' },
+    { x: 192, y: 1, weapon: 'machinegun' },
+  ],
   spawns: [
     { x: 55,  type: 'enemy-soldier', count: 2, formation: 'line' },
     { x: 75,  type: 'enemy-turret',  count: 1, formation: 'line' },

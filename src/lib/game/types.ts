@@ -1,7 +1,7 @@
 import type { GameEvent } from './events.js';
 import type { HeroId } from './heroes.js';
 import type { BossKind } from './bosses.js';
-import type { WeaponId } from './weapons.js';
+import type { BlastDef, WeaponId } from './weapons.js';
 
 export type EntityType =
   | 'player'
@@ -49,6 +49,12 @@ export interface Entity {
   damage?: number;
   /** Weapon a player bullet was fired from, or the weapon a crate gives. */
   weapon?: WeaponId;
+  /** Units a player bullet may travel before it disappears (undefined: no limit). */
+  range?: number;
+  /** Units travelled so far by a player bullet. */
+  travelled?: number;
+  /** Explodes on contact (rocket). */
+  blast?: BlastDef;
 }
 
 export interface ActionMap {

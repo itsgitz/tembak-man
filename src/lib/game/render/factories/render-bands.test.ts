@@ -94,16 +94,16 @@ describe('render bands', () => {
     const pool = createBulletMeshPool(scene, 3);
     const got: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
-      const m = pool.acquire('player');
+      const m = pool.acquire('pistol');
       expect(m).not.toBeNull();
       got.push(m!);
     }
     expect(new Set(got).size).toBe(3);
-    expect(pool.acquire('player')).toBeNull();
+    expect(pool.acquire('pistol')).toBeNull();
 
     // released bullets come back to the pool, still in the scene
     pool.release(got[0]);
-    expect(pool.acquire('player')).toBe(got[0]);
+    expect(pool.acquire('pistol')).toBe(got[0]);
     pool.dispose();
   });
 });

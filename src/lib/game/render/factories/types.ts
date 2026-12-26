@@ -1,3 +1,4 @@
+import type { WeaponId } from '../../weapons.js';
 import type * as THREE from 'three';
 
 export interface AnimatedParts {
@@ -12,6 +13,8 @@ export interface AnimState {
   muzzleFlash: number;
   /** Full length of the current flash in ms. */
   flashMs?: number;
+  /** Weapon in hand (player only): picks the muzzle flash. Absent means the pistol. */
+  weapon?: WeaponId;
   phase?: number;
   invincible?: boolean;
   tMs: number;

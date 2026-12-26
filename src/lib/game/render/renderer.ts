@@ -7,8 +7,9 @@ import type { AnimatedParts, AnimateFn, AnimLocal, AnimState, DieFn } from './fa
 import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
 import { createBossMesh } from './factories/boss-mesh.js';
-import { createFXPool, createBulletMeshPool } from './factories/fx-mesh.js';
+import { createFXPool, createBulletMeshPool, BULLET_LOOK, ROCKET_SMOKE_MS } from './factories/fx-mesh.js';
 import type { FXKind } from './factories/fx-mesh.js';
+import type { SpriteMesh } from './pixel/sprite.js';
 import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.js';
 import { createShadowPool } from './factories/shadow-mesh.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
@@ -133,11 +134,11 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
       case 'boss': return createBossMesh(entity.bossKind);
-      case 'bullet-player': return bulletPool.acquire(entity.weapon === 'machinegun' ? 'machinegun' : 'player');
+      case 'bullet-player': return bulletPool.acquire(entity.weapon ?? 'pistol');
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();
       case 'end-gate': return createEndGateMesh();
-      case 'pickup': return createCrateMesh();
+      case 'pickup': return createCrateMesh(entity.weapon === 'shotgun' || entity.weapon === 'rocket' ? entity.weapon : 'machinegun');
       case 'terrain': {
         if (entity.terrainKind === 'ground') {
           return createGroundMesh({ x: entity.x, y: entity.y, width: entity.w, height: entity.h }, stageTheme);
@@ -245,6 +246,20 @@ export function createRenderer(ctx: SceneContext): Renderer {
           entry.mesh.rotation.z = Math.atan2(ent.vy, ent.vx);
         }
 
+        // player bullets: a flickering sprite (rocket exhaust) and a smoke trail (rocket)
+        if (ent.type === 'bullet-player' && ent.weapon) {
+          const look = BULLET_LOOK[ent.weapon];
+          if (look.frames > 1) (entry.mesh as SpriteMesh).setFrame(look.anim, Math.floor(tMs / look.frameMs) % look.frames);
+          if (ent.weapon === 'rocket') {
+            entry.local.smokeMs = (entry.local.smokeMs ?? 0) - dt;
+            if (entry.local.smokeMs <= 0) {
+              const len = Math.hypot(ent.vx, ent.vy) || 1;
+              fxPool.puff(ix + ent.w / 2 - (ent.vx / len) * 1.3, iy + ent.h / 2 - (ent.vy / len) * 1.3);
+              entry.local.smokeMs = ROCKET_SMOKE_MS;
+            }
+          }
+        }
+
         // white hit-flash after an hp drop
         const hp = (ent as Entity & { hp?: number }).hp;
         if (hp !== undefined) {
@@ -265,6 +280,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
             facingRight,
             muzzleFlash: ent.muzzleFlash ?? 0,
             flashMs: ent.flashMs,
+            weapon: ent.weapon,
             phase: ent.phase,
             invincible: ent.invincible,
             tMs,

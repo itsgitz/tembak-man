@@ -55,11 +55,11 @@ function frame(ms = 16): void {
 const player = (game: { getEntities(): Entity[] }) => game.getEntities().find((e) => e.type === 'player' && e.alive) as any;
 
 describe('weapon crates in a real run', () => {
-  test('stage 1 starts with two crates in the level and the pistol in hand', () => {
+  test('stage 1 starts with four crates in the level and the pistol in hand', () => {
     const { game } = setup();
     frame();
     const crates = game.getEntities().filter((e) => e.type === 'pickup');
-    expect(crates.length).toBe(2);
+    expect(crates.length).toBe(4);
     expect(gameState.weapon).toBe('pistol');
     expect(gameState.ammo).toBe(Infinity);
   });
@@ -74,7 +74,7 @@ describe('weapon crates in a real run', () => {
     expect(gameState.weapon).toBe('machinegun');
     expect(gameState.ammo).toBe(100);
     expect(game.getEntities().some((e) => e.type === 'pickup' && !e.alive)).toBe(false);
-    expect(game.getEntities().filter((e) => e.type === 'pickup').length).toBe(1);
+    expect(game.getEntities().filter((e) => e.type === 'pickup').length).toBe(3);
   });
 
   test('a long machine gun burst keeps live player bullets under the mesh pool size', () => {

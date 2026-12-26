@@ -1,6 +1,7 @@
 import type { Entity, World } from '../types.js';
 import { onLifeLost } from '../entities/player.js';
 import { giveWeapon, type WeaponHolder } from '../weapons.js';
+import { blastVictims } from './blast.js';
 
 type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
 
@@ -62,6 +63,59 @@ function deathKind(type: Entity['type']): 'soldier' | 'turret' | 'drone' | 'boss
   return type.replace('enemy-', '') as 'soldier' | 'turret' | 'drone';
 }
 
+/** Kill a regular enemy and award its points. */
+function killEnemy(world: World, ctx: CollisionContext, enemy: Entity): void {
+  world.kill(enemy);
+  world.emit({ type: 'enemy-death', x: enemy.x + enemy.w / 2, y: enemy.y + enemy.h / 2, kind: deathKind(enemy.type) });
+  const pts = SCORE_TABLE[enemy.type];
+  if (pts) ctx.onScoreChange(pts);
+}
+
+/** Kill the boss: the same steps whether a bullet or a blast killed it. */
+function killBoss(world: World, ctx: CollisionContext, boss: Entity): void {
+  world.kill(boss);
+  world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
+  ctx.onScoreChange(SCORE_TABLE['boss']!);
+  ctx.onStageClear?.();
+}
+
+/**
+ * A rocket explodes at its centre: it dies, and every live enemy and boss within the blast radius is hurt once.
+ * Victims are read after the rocket dies, so no entity is hit twice.
+ */
+function detonate(world: World, ctx: CollisionContext, rocket: Entity): void {
+  const blast = rocket.blast!;
+  const cx = rocket.x + rocket.w / 2;
+  const cy = rocket.y + rocket.h / 2;
+  world.kill(rocket);
+  world.emit({ type: 'explosion', x: cx, y: cy, kind: 'rocket' });
+  for (const victim of blastVictims(world.entities, cx, cy, blast.radius)) {
+    if (victim.type === 'boss') {
+      const boss = victim as Entity & { hp: number };
+      boss.hp -= blast.damage;
+      if (boss.hp <= 0) killBoss(world, ctx, boss);
+    } else {
+      killEnemy(world, ctx, victim);
+    }
+  }
+}
+
+/** A player bullet meets a regular enemy: a plain bullet kills it, a rocket detonates. */
+function playerBulletHitsEnemy(world: World, ctx: CollisionContext, bullet: Entity, enemy: Entity): void {
+  if (bullet.blast) { detonate(world, ctx, bullet); return; }
+  world.kill(bullet);
+  killEnemy(world, ctx, enemy);
+}
+
+/** A player bullet meets the boss: a plain bullet takes its damage, a rocket detonates. */
+function playerBulletHitsBoss(world: World, ctx: CollisionContext, bullet: Entity, boss: Entity): void {
+  if (bullet.blast) { detonate(world, ctx, bullet); return; }
+  world.kill(bullet);
+  const target = boss as Entity & { hp: number };
+  target.hp -= bullet.damage ?? BULLET_DAMAGE;
+  if (target.hp <= 0) killBoss(world, ctx, boss);
+}
+
 export function processCollisions(world: World, ctx: CollisionContext): void {
   const { entities } = world;
 
@@ -70,6 +124,8 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
     if (!a.alive) continue;
 
     for (let j = i + 1; j < entities.length; j++) {
+      // a bullet that died on an earlier pair (or a blast that killed a) hits nothing more
+      if (!a.alive) break;
       const b = entities[j];
       if (!b.alive) continue;
       if (!overlaps(a, b)) continue;
@@ -77,53 +133,25 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
       const pair = `${a.type}|${b.type}`;
 
       switch (pair) {
-        // player bullet kills regular enemy
+        // player bullet hits a regular enemy (either pair order)
         case 'bullet-player|enemy-soldier':
         case 'bullet-player|enemy-turret':
-        case 'bullet-player|enemy-drone': {
-          world.kill(a);
-          world.kill(b);
-          world.emit({ type: 'enemy-death', x: b.x + b.w / 2, y: b.y + b.h / 2, kind: deathKind(b.type) });
-          const pts = SCORE_TABLE[b.type as Entity['type']];
-          if (pts) ctx.onScoreChange(pts);
+        case 'bullet-player|enemy-drone':
+          playerBulletHitsEnemy(world, ctx, a, b);
           break;
-        }
         case 'enemy-soldier|bullet-player':
         case 'enemy-turret|bullet-player':
-        case 'enemy-drone|bullet-player': {
-          world.kill(b);
-          world.kill(a);
-          world.emit({ type: 'enemy-death', x: a.x + a.w / 2, y: a.y + a.h / 2, kind: deathKind(a.type) });
-          const pts = SCORE_TABLE[a.type as Entity['type']];
-          if (pts) ctx.onScoreChange(pts);
+        case 'enemy-drone|bullet-player':
+          playerBulletHitsEnemy(world, ctx, b, a);
           break;
-        }
 
-        // player bullet hits boss — decrement HP
-        case 'bullet-player|boss': {
-          world.kill(a);
-          const boss = b as Entity & { hp: number };
-          boss.hp -= a.damage ?? BULLET_DAMAGE;
-          if (boss.hp <= 0) {
-            world.kill(boss);
-            world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
-            ctx.onScoreChange(SCORE_TABLE['boss']!);
-            ctx.onStageClear?.();
-          }
+        // player bullet hits the boss — decrement HP (either pair order)
+        case 'bullet-player|boss':
+          playerBulletHitsBoss(world, ctx, a, b);
           break;
-        }
-        case 'boss|bullet-player': {
-          world.kill(b);
-          const boss = a as Entity & { hp: number };
-          boss.hp -= b.damage ?? BULLET_DAMAGE;
-          if (boss.hp <= 0) {
-            world.kill(boss);
-            world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
-            ctx.onScoreChange(SCORE_TABLE['boss']!);
-            ctx.onStageClear?.();
-          }
+        case 'boss|bullet-player':
+          playerBulletHitsBoss(world, ctx, b, a);
           break;
-        }
 
         // enemy bullet hits player
         case 'bullet-enemy|player':

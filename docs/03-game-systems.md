@@ -143,11 +143,13 @@ Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, set
 
 ### Weapons and pickups
 
-- `weapons.ts` holds the weapon data. Pistol: 200 ms, damage 10, speed 20, unlimited ammo. Machine gun: 80 ms, damage 6, speed 26, 100 rounds from a crate, 200 at most, 56 ms muzzle flash, no smoke.
+- `weapons.ts` holds the weapon data. Pistol: 200 ms, damage 10, speed 20, unlimited ammo. Machine gun: 80 ms, damage 6, speed 26, 100 rounds from a crate, 200 at most, 56 ms muzzle flash, no smoke. Shotgun: 560 ms, five pellets at -12..12 degrees, damage 8 each, 9-unit `range`, 20 rounds, 40 at most. Rocket: 800 ms, speed 15, `blast` of radius 3 and damage 60, 10 rounds, 20 at most.
 - The player fires from `WEAPONS[weapon]`. One round per trigger pull. At 0 rounds the pistol returns.
 - A crate (`type 'pickup'`) gives its weapon on touch. The same weapon adds rounds up to the maximum; a different weapon replaces the held one. A pickup works while invincible.
 - Losing a life (bullet, touch) or a pit death returns the pistol and refills grenades.
-- Boss damage per bullet: `bullet.damage`, so the machine gun does 6 and the pistol 10.
+- Boss damage per bullet: `bullet.damage`, so the machine gun does 6 and the pistol 10. A rocket does no direct damage; its blast does 60 to the boss once.
+- `range` ends a bullet after that many units (`travelled`). `blast` makes a bullet explode on contact (`systems/blast.ts`, `collision.ts` `detonate`): the rocket dies, every live soldier, turret, drone and boss whose hitbox is within the radius is hurt once, and the hero is not hurt. A blast boss kill runs the same steps as a bullet kill.
+- Ammo is low at 20 % of the start ammo or less (`isLowAmmo`): the HUD count turns red.
 
 ### Touch Adapter
 

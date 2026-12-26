@@ -12,14 +12,44 @@ import {
   buildPuff,
   buildPlayerTracer,
   buildMachineGunTracer,
+  buildShotgunPellet,
+  buildRocket,
   buildEnemyOrb,
 } from './fx-frames.js';
+import type { Pix } from '../pixel/pix.js';
+import type { WeaponId } from '../../weapons.js';
 
 // Pooled pixel FX (presentation only). Every effect is a pre-built sprite; nothing is
 // allocated during play. Explosion frames run every 45 ms.
 
-export type FXKind = 'soldier' | 'turret' | 'drone' | 'boss' | 'grenade' | 'default';
-export type BulletKind = 'player' | 'machinegun' | 'enemy';
+export type FXKind = 'soldier' | 'turret' | 'drone' | 'boss' | 'grenade' | 'rocket' | 'default';
+/** A player weapon's bullet, or the enemy orb. */
+export type BulletKind = WeaponId | 'enemy';
+
+/**
+ * Bullet look per player weapon. One table: a new weapon must add its own look and pool here (TypeScript
+ * enforces it). `anim` is the sprite anim; `frames` > 1 flickers it every `frameMs`.
+ */
+export const BULLET_LOOK: Record<WeaponId, {
+  build: () => Record<string, Pix[]>;
+  key: string;
+  /** Pool size: live shots at the widest view, with a margin. */
+  count: number;
+  anchorX: number;
+  anim: string;
+  frames: number;
+  frameMs: number;
+}> = {
+  pistol: { build: buildPlayerTracer, key: 'fx-bullet-player', count: 40, anchorX: 0.8, anim: 'streak', frames: 1, frameMs: 0 },
+  machinegun: { build: buildMachineGunTracer, key: 'fx-bullet-mg', count: 40, anchorX: 0.8, anim: 'streak', frames: 1, frameMs: 0 },
+  // 5 pellets a shell, about 2 shells live at once, 2x margin
+  shotgun: { build: buildShotgunPellet, key: 'fx-bullet-shotgun', count: 5 * 2 * 2, anchorX: 0.8, anim: 'pellet', frames: 1, frameMs: 0 },
+  // about 2 rockets live at once, with margin
+  rocket: { build: buildRocket, key: 'fx-bullet-rocket', count: 12, anchorX: 0.5, anim: 'fly', frames: 2, frameMs: 70 },
+};
+
+/** Shots fired in a row at most this often, for the rocket smoke trail. */
+export const ROCKET_SMOKE_MS = 90;
 
 const GROUND_Y = 1; // stage ground top
 const SHARD_Z = 20;
@@ -217,6 +247,14 @@ export function createFXPool(scene: THREE.Scene, size = 64): {
           sparks(sparkPool, x, y, 8, 5);
           puffAt(x, y);
           return;
+        case 'rocket':
+          // a 3-unit blast: a larger fireball than a turret's, a wide spray of sparks and debris
+          boom(bigPool, 12, x, y, 1.6);
+          boom(bigPool, 12, x + (rand() - 0.5), y + 0.5, 1.1, 90);
+          debris(x, y, 8);
+          sparks(sparkPool, x, y, 16, 9);
+          puffAt(x, y, 60);
+          return;
         case 'drone':
           boom(cyanPool, 9, x, y, 0.75);
           sparks(sparkCyanPool, x, y, 8, 7);
@@ -272,29 +310,27 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
   release(mesh: THREE.Mesh): void;
   dispose(): void;
 } {
-  const playerSheet = bakeSheet('fx-bullet-player', buildPlayerTracer);
-  const mgSheet = bakeSheet('fx-bullet-mg', buildMachineGunTracer);
   const enemySheet = bakeSheet('fx-bullet-enemy', buildEnemyOrb);
   const enemyCount = Math.max(4, Math.round(size * 0.6));
 
-  // Player tracer: anchor near the head, so the hitbox centre sits on the bright tip.
-  const playerPool: SpriteMesh[] = [];
-  for (let i = 0; i < size; i++) {
-    const m = createSprite(playerSheet, { anchorX: 0.8, anchorY: 0.5, z: 15 });
-    m.renderOrder = bandOrder(RENDER_BAND.bullet);
-    m.visible = false;
-    scene.add(m);
-    playerPool.push(m);
+  // Each player weapon has its own pool, so one weapon's shots never take another's slots.
+  // Pistol and machine gun use `size`; the others use their table count.
+  const pools = {} as Record<WeaponId, SpriteMesh[]>;
+  for (const id of Object.keys(BULLET_LOOK) as WeaponId[]) {
+    const look = BULLET_LOOK[id];
+    const sheet = bakeSheet(look.key, look.build);
+    const n = id === 'pistol' || id === 'machinegun' ? size : look.count;
+    const pool: SpriteMesh[] = [];
+    for (let i = 0; i < n; i++) {
+      const m = createSprite(sheet, { anchorX: look.anchorX, anchorY: 0.5, z: 15 });
+      m.renderOrder = bandOrder(RENDER_BAND.bullet);
+      m.visible = false;
+      scene.add(m);
+      pool.push(m);
+    }
+    pools[id] = pool;
   }
-  // Machine gun: its own pool, so its shots never take a pistol slot. About 20 are live at the widest view.
-  const mgPool: SpriteMesh[] = [];
-  for (let i = 0; i < size; i++) {
-    const m = createSprite(mgSheet, { anchorX: 0.8, anchorY: 0.5, z: 15 });
-    m.renderOrder = bandOrder(RENDER_BAND.bullet);
-    m.visible = false;
-    scene.add(m);
-    mgPool.push(m);
-  }
+  const playerPools = Object.values(pools);
   const enemyPool: SpriteMesh[] = [];
   for (let i = 0; i < enemyCount; i++) {
     const m = createSprite(enemySheet, { anchorX: 0.5, anchorY: 0.5, z: 15 });
@@ -305,8 +341,8 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
   }
 
   return {
-    acquire(kind: BulletKind = 'player'): THREE.Mesh | null {
-      const pool = kind === 'enemy' ? enemyPool : kind === 'machinegun' ? mgPool : playerPool;
+    acquire(kind: BulletKind = 'pistol'): THREE.Mesh | null {
+      const pool = kind === 'enemy' ? enemyPool : pools[kind];
       const mesh = pool.find((m) => !m.visible);
       if (!mesh) return null; // never share a mesh that a live bullet still uses
       mesh.visible = true;
@@ -318,7 +354,7 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
       mesh.rotation.z = 0;
     },
     dispose(): void {
-      for (const m of [...playerPool, ...mgPool, ...enemyPool]) {
+      for (const m of [...playerPools.flat(), ...enemyPool]) {
         scene.remove(m);
         m.geometry.dispose();
         (m.material as THREE.MeshBasicMaterial).dispose();

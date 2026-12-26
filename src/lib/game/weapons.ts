@@ -1,6 +1,14 @@
 // Player weapons as data (pure: no svelte, no three). A new weapon is one more WEAPONS entry.
 
-export type WeaponId = 'pistol' | 'machinegun';
+export type WeaponId = 'pistol' | 'machinegun' | 'shotgun' | 'rocket';
+
+/** Area damage of a bullet that explodes on contact. */
+export interface BlastDef {
+  /** Radius from the contact point, in world units, measured to the nearest point of each target's hitbox. */
+  radius: number;
+  /** Damage to a boss in the blast. Enemies die in any blast. */
+  damage: number;
+}
 
 /** The weapon a player holds at the start of a life and after losing one. */
 export const DEFAULT_WEAPON: WeaponId = 'pistol';
@@ -25,6 +33,12 @@ export interface WeaponDef {
   flashMs: number;
   /** Whether each shot puffs muzzle smoke. */
   smoke: boolean;
+  /** Units a bullet travels before it disappears. Undefined means no limit (the bullet ends on a hit or when culled). */
+  range?: number;
+  /** Explodes on contact with an enemy, hitting everything near it. Undefined means a plain bullet. */
+  blast?: BlastDef;
+  /** Hitbox size in world units, along the flight direction (w) and across it (h). Undefined keeps the default size. */
+  bulletSize?: { w: number; h: number };
 }
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
@@ -52,6 +66,33 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     flashMs: 56, // kick, recover, settle: one tick each, then a gap before the next shot
     smoke: false,
   },
+  shotgun: {
+    id: 'shotgun',
+    name: 'SHOTGUN',
+    cooldownMs: 560,
+    damage: 8,
+    speed: 24,
+    startAmmo: 20,
+    maxAmmo: 40,
+    angles: [-12, -6, 0, 6, 12], // five pellets per shell: wide at close range, thin at long range
+    flashMs: 96,
+    smoke: true,
+    range: 9,
+  },
+  rocket: {
+    id: 'rocket',
+    name: 'ROCKET',
+    cooldownMs: 800,
+    damage: 0, // no direct damage: all of it is the blast
+    speed: 15,
+    startAmmo: 10,
+    maxAmmo: 20,
+    angles: [0],
+    flashMs: 96,
+    smoke: true,
+    blast: { radius: 3, damage: 60 },
+    bulletSize: { w: 0.9, h: 0.35 },
+  },
 };
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
@@ -74,6 +115,12 @@ export function giveWeapon(holder: WeaponHolder, id: WeaponId): void {
   }
   holder.weapon = id;
   holder.ammo = def.startAmmo;
+}
+
+/** Low ammo: 20 % of the start ammo or less. The pistol (unlimited) is never low. */
+export function isLowAmmo(id: WeaponId, ammo: number): boolean {
+  const start = WEAPONS[id].startAmmo;
+  return Number.isFinite(start) && ammo <= start * 0.2;
 }
 
 /** One round per shot. The last round returns the pistol. */

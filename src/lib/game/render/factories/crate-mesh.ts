@@ -2,12 +2,11 @@ import { RENDER_BAND, bandOrder } from './render-bands.js';
 import * as THREE from 'three';
 import { bakeSheet, createSprite, type SpriteMesh } from '../pixel/sprite.js';
 import type { AnimatedParts, AnimState, AnimLocal, AnimateFn } from './types.js';
-import { buildCrateFrames } from './crate-frames.js';
+import { buildCrateFrames, type CrateWeapon } from './crate-frames.js';
 
 // Weapon crate: a static pickup. The sprite stands on the group origin (bottom centre) and bobs up and
 // down by CRATE_BOB inside the group. The glint steps across the brass every GLINT_MS.
 
-const SHEET_KEY = 'crate';
 /** Total vertical travel of the bob, in world units. */
 export const CRATE_BOB = 0.1;
 const BOB_PERIOD_MS = 1400;
@@ -26,8 +25,9 @@ const animateCrate: AnimateFn = (
   sprite.position.y = CRATE_BOB * 0.5 * (1 + Math.sin((state.tMs / BOB_PERIOD_MS) * Math.PI * 2));
 };
 
-export function createCrateMesh(): THREE.Group {
-  const sheet = bakeSheet(SHEET_KEY, buildCrateFrames);
+/** One cached sheet per weapon, so each crate reads differently from a distance. */
+export function createCrateMesh(weapon: CrateWeapon = 'machinegun'): THREE.Group {
+  const sheet = bakeSheet(`crate-${weapon}`, () => buildCrateFrames(weapon));
   const group = new THREE.Group();
   const sprite = createSprite(sheet, { anchorX: 0.5, anchorY: 1, z: 0 });
   sprite.renderOrder = bandOrder(RENDER_BAND.pickup);

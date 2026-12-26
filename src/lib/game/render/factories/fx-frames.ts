@@ -272,3 +272,49 @@ export function buildMachineGunTracer(): Record<string, Pix[]> {
   }
   return { streak: [p] };
 }
+
+/** Shotgun pellet: a fat white-hot round with a long orange trail behind it. 15 x 6 px. */
+export function buildShotgunPellet(): Record<string, Pix[]> {
+  const p = new Pix(15, 6).bitmap(0, 0, [
+    '.......oooYYY..',
+    '..ooooYYYWWWWY.',
+    'ooooYYYYWWWWWWY',
+    'ooooYYYYWWWWWWY',
+    '..ooooYYYWWWWY.',
+    '.......oooYYY..',
+  ], { W: 0xfffbe0, Y: 0xffd84a, o: 0xe8601c });
+  return { pellet: [p] };
+}
+
+/**
+ * Rocket: olive body with a red nose cone, fins at the back and a porthole. 18 x 8 px, pointing right.
+ * Two exhaust frames flicker in turn.
+ */
+export function buildRocket(): Record<string, Pix[]> {
+  const OLIVE = 0x6b7a34;
+  const OLIVE_LIGHT = 0x9aa84e;
+  const OLIVE_SHADE = 0x3c4620;
+  const RED = 0xc83a2a;
+  const RED_LIGHT = 0xe85a40;
+  const FIN = 0x4a4f5c;
+  const FIN_LIGHT = 0x7c8498;
+  const frames = [0, 1].map((f) => {
+    const p = new Pix(18, 8);
+    // exhaust flicker: a long orange flame, then a short hot one
+    if (f === 0) {
+      p.rect(0, 3, 3, 2, 0xff8a1a).rect(0, 3, 2, 2, 0xffd84a);
+    } else {
+      p.rect(0, 2, 2, 4, 0xe8601c).rect(0, 3, 1, 2, 0xfffbe0);
+    }
+    // body: lit top, dark underside
+    p.rect(3, 2, 11, 4, OLIVE).rect(3, 2, 11, 1, OLIVE_LIGHT).rect(3, 5, 11, 1, OLIVE_SHADE);
+    p.rect(8, 3, 2, 2, 0x2a2c44); // porthole
+    // fins above and below the tail
+    p.rect(3, 0, 2, 2, FIN).rect(3, 0, 2, 1, FIN_LIGHT);
+    p.rect(3, 6, 2, 2, FIN).rect(3, 7, 2, 1, FIN_LIGHT);
+    // red nose cone, tapering to the tip
+    p.rect(14, 2, 2, 4, RED).rect(16, 3, 1, 2, RED_LIGHT);
+    return p;
+  });
+  return { fly: frames };
+}

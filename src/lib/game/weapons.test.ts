@@ -76,3 +76,62 @@ describe('resetWeapon()', () => {
     expect(h).toEqual({ weapon: 'pistol', ammo: Infinity });
   });
 });
+
+import { isLowAmmo, WEAPON_IDS } from './weapons.js';
+
+describe('shotgun and rocket data', () => {
+  test('shotgun: 560 ms, 8 damage, 5 pellets over 24 degrees, 9-unit range, start 20, max 40', () => {
+    const s = WEAPONS.shotgun;
+    expect(s.name).toBe('SHOTGUN');
+    expect([s.cooldownMs, s.damage, s.speed, s.startAmmo, s.maxAmmo]).toEqual([560, 8, 24, 20, 40]);
+    expect(s.angles).toEqual([-12, -6, 0, 6, 12]);
+    expect(s.range).toBe(9);
+    expect(s.smoke).toBe(true);
+  });
+
+  test('rocket: 800 ms, no direct damage, blast 3 units and 60 damage, start 10, max 20, no range limit', () => {
+    const r = WEAPONS.rocket;
+    expect(r.name).toBe('ROCKET');
+    expect([r.cooldownMs, r.damage, r.speed, r.startAmmo, r.maxAmmo]).toEqual([800, 0, 15, 10, 20]);
+    expect(r.angles).toEqual([0]);
+    expect(r.blast).toEqual({ radius: 3, damage: 60 });
+    expect(r.range).toBeUndefined();
+    expect(r.bulletSize).toEqual({ w: 0.9, h: 0.35 });
+  });
+
+  test('the old weapons have no range, blast or bullet size', () => {
+    for (const id of ['pistol', 'machinegun'] as const) {
+      expect(WEAPONS[id].range).toBeUndefined();
+      expect(WEAPONS[id].blast).toBeUndefined();
+      expect(WEAPONS[id].bulletSize).toBeUndefined();
+    }
+  });
+
+  test('a crate of either new weapon replaces the held one with its start ammo', () => {
+    const h = holder('machinegun', 50);
+    giveWeapon(h, 'shotgun');
+    expect(h).toEqual({ weapon: 'shotgun', ammo: 20 });
+    giveWeapon(h, 'rocket');
+    expect(h).toEqual({ weapon: 'rocket', ammo: 10 });
+  });
+
+  test('every weapon id is a key of WEAPONS', () => {
+    expect(WEAPON_IDS.sort()).toEqual(['machinegun', 'pistol', 'rocket', 'shotgun']);
+  });
+});
+
+describe('isLowAmmo()', () => {
+  test('low means 20 % of the start ammo or less', () => {
+    expect(isLowAmmo('machinegun', 20)).toBe(true);
+    expect(isLowAmmo('machinegun', 21)).toBe(false);
+    expect(isLowAmmo('shotgun', 4)).toBe(true);
+    expect(isLowAmmo('shotgun', 5)).toBe(false);
+    expect(isLowAmmo('rocket', 2)).toBe(true);
+    expect(isLowAmmo('rocket', 3)).toBe(false);
+  });
+
+  test('the pistol is never low', () => {
+    expect(isLowAmmo('pistol', Infinity)).toBe(false);
+    expect(isLowAmmo('pistol', 0)).toBe(false);
+  });
+});

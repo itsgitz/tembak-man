@@ -16,7 +16,7 @@
   import type { Entity } from '$lib/game/types.js';
   import { getTitleArt, ART_W, ART_H } from '$lib/ui/title-art.js';
   import { heroFaceIcon, grenadeIcon, speakerIcon, pauseIcon, jumpIcon, bulletIcon, weaponIcon, infinityIcon } from '$lib/ui/icons.js';
-  import { WEAPONS } from '$lib/game/weapons.js';
+  import { WEAPONS, isLowAmmo } from '$lib/game/weapons.js';
   import PixelText from '$lib/ui/PixelText.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import FloatingStick from '$lib/ui/touch/FloatingStick.svelte';
@@ -395,9 +395,9 @@
   const buildHero = () => heroFaceIcon(chosenHero);
   const buildGrenade = () => grenadeIcon();
   const buildWeapon = () => weaponIcon(gameState.weapon);
-  // unlimited ammo (the pistol) shows an infinity sign; limited ammo shows the count, red at 20 or less
+  // unlimited ammo (the pistol) shows an infinity sign; limited ammo shows the count, red at 20 % of the start ammo or less
   const ammoLimited = $derived(Number.isFinite(gameState.ammo));
-  const ammoLow = $derived(ammoLimited && gameState.ammo <= 20);
+  const ammoLow = $derived(ammoLimited && isLowAmmo(gameState.weapon, gameState.ammo));
   const weaponLabel = $derived(
     ammoLimited
       ? `Weapon ${WEAPONS[gameState.weapon].name}, ${gameState.ammo} rounds`

@@ -19,12 +19,27 @@ function base(): StageConfig {
 }
 
 describe('stage pickups', () => {
-  test('the real stages have pickups data (stage 1 two machine guns, stage 2 none)', () => {
+  test('the real stages place every weapon, the rocket on a platform before the boss', () => {
     expect(stage1.pickups).toEqual([
       { x: 38, y: 1, weapon: 'machinegun' },
-      { x: 140, y: 4, weapon: 'machinegun' },
+      { x: 104, y: 1, weapon: 'shotgun' },
+      { x: 134, y: 4, weapon: 'machinegun' },
+      { x: 146, y: 4, weapon: 'rocket' },
     ]);
-    expect(stage2.pickups).toEqual([]);
+    expect(stage2.pickups).toEqual([
+      { x: 48, y: 1, weapon: 'machinegun' },
+      { x: 62, y: 5, weapon: 'rocket' },
+      { x: 118, y: 1, weapon: 'shotgun' },
+      { x: 172, y: 5, weapon: 'rocket' },
+      { x: 192, y: 1, weapon: 'machinegun' },
+    ]);
+  });
+
+  test('each stage has at least one shotgun and one rocket crate', () => {
+    for (const s of [stage1, stage2]) {
+      expect(s.pickups.some((c) => c.weapon === 'shotgun')).toBe(true);
+      expect(s.pickups.some((c) => c.weapon === 'rocket')).toBe(true);
+    }
   });
 
   test('a crate on the ground and a crate on a platform top are valid', () => {

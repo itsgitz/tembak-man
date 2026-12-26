@@ -20,7 +20,9 @@ export const stage1: StageConfig = {
   ],
   pickups: [
     { x: 38, y: 1, weapon: 'machinegun' },
-    { x: 140, y: 4, weapon: 'machinegun' },
+    { x: 104, y: 1, weapon: 'shotgun' },
+    { x: 134, y: 4, weapon: 'machinegun' },
+    { x: 146, y: 4, weapon: 'rocket' },
   ],
   spawns: [
     { x: 50,  type: 'enemy-soldier', count: 2, formation: 'line' },

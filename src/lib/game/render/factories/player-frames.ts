@@ -6,6 +6,7 @@
 // Builders that draw a hero take `hero: HeroId = DEFAULT_HERO`.
 
 import { Pix, RAMPS } from '../pixel/pix.js';
+import type { WeaponId } from '../../weapons.js';
 import { DEFAULT_HERO, type HeroId } from '../../heroes.js';
 import { HERO_SKINS } from './heroes/index.js';
 import { OUT, type HeroSkin, type TorsoPose } from './heroes/skin.js';
@@ -249,6 +250,97 @@ export function buildPlayerFlashUpFrames(): Record<string, Pix[]> {
   }
   return { flashUp: frames };
 }
+
+/** Ragged round front edge for the fan: tongues of flame, not a flat triangle. */
+function inFan(along: number, across: number, reach: number): boolean {
+  const tongue = Math.abs(across) % 3 === 0 ? 0 : 2;
+  return Math.hypot(along, across) <= reach + 0.5 - tongue;
+}
+
+/** Shotgun fan, reaching right from the muzzle: a wide flame fan, orange edge and yellow core. */
+function fanRight(p: Pix, ox: number, oy: number, reach: number, spread: number, color: number): void {
+  for (let dx = 0; dx <= reach; dx++) {
+    const half = Math.round(dx * spread);
+    for (let dy = -half; dy <= half; dy++) if (inFan(dx, dy, reach)) p.px(ox + dx, oy + dy, color);
+  }
+}
+
+/** Shotgun fan, reaching up from the raised muzzle. */
+function fanUp(p: Pix, ox: number, oy: number, reach: number, spread: number, color: number): void {
+  for (let dy = 0; dy <= reach; dy++) {
+    const half = Math.round(dy * spread);
+    for (let dx = -half; dx <= half; dx++) if (inFan(dy, dx, reach)) p.px(ox + dx, oy - dy, color);
+  }
+}
+
+/** Shotgun muzzle flash: a wide fan that narrows over three frames. */
+export function buildShotgunFlashFrames(): Record<string, Pix[]> {
+  const frames: Pix[] = [];
+  const reaches = [10, 8, 6];
+  for (let i = 0; i < 3; i++) {
+    const p = new Pix(FLASH_W, FLASH_H);
+    fanRight(p, 4, 8, reaches[i], 0.55, 0xff8a1a);
+    fanRight(p, 4, 8, reaches[i] * 0.6, 0.35, 0xffd830);
+    p.ellipse(4, 8, 2 - i * 0.3, 2 - i * 0.3, [0xffffff], { dither: false });
+    frames.push(p);
+  }
+  return { flash: frames };
+}
+
+/** Shotgun aim-up flash: the fan points up from the bottom-centre muzzle. */
+export function buildShotgunFlashUpFrames(): Record<string, Pix[]> {
+  const frames: Pix[] = [];
+  const reaches = [7, 6, 5];
+  for (let i = 0; i < 3; i++) {
+    const p = new Pix(FLASH_UP_W, FLASH_UP_H);
+    fanUp(p, 8, 9, reaches[i], 0.55, 0xff8a1a);
+    fanUp(p, 8, 9, reaches[i] * 0.6, 0.35, 0xffd830);
+    p.ellipse(8, 9, 2 - i * 0.3, 2 - i * 0.3, [0xffffff], { dither: false });
+    frames.push(p);
+  }
+  return { flashUp: frames };
+}
+
+/** Rocket launch flash: a round orange-white burst at the muzzle, shrinking over three frames. */
+export function buildRocketFlashFrames(): Record<string, Pix[]> {
+  const frames: Pix[] = [];
+  const radii = [5, 4, 3];
+  for (let i = 0; i < 3; i++) {
+    const p = new Pix(FLASH_W, FLASH_H);
+    const R = radii[i];
+    p.ellipse(5, 8, R + 1.5, R + 1.5, [0xff8a1a], { dither: false });
+    p.ellipse(5, 8, R, R, [0xffd830], { dither: false });
+    p.ellipse(5, 8, R * 0.5, R * 0.5, [0xffffff], { dither: false });
+    frames.push(p);
+  }
+  return { flash: frames };
+}
+
+/** Rocket aim-up flash: the same round burst, centred on the raised muzzle. */
+export function buildRocketFlashUpFrames(): Record<string, Pix[]> {
+  const frames: Pix[] = [];
+  const radii = [5, 4, 3];
+  for (let i = 0; i < 3; i++) {
+    const p = new Pix(FLASH_UP_W, FLASH_UP_H);
+    const R = radii[i];
+    p.ellipse(8, 9, R + 1.5, R + 1.5, [0xff8a1a], { dither: false });
+    p.ellipse(8, 9, R, R, [0xffd830], { dither: false });
+    p.ellipse(8, 9, R * 0.5, R * 0.5, [0xffffff], { dither: false });
+    frames.push(p);
+  }
+  return { flashUp: frames };
+}
+
+/**
+ * Muzzle flash builders per weapon. Pistol and machine gun share the first flash. Each builder returns
+ * the anim name the sprite uses ('flash' or 'flashUp').
+ */
+export const FLASH_LOOK: Record<WeaponId, { horizontal: () => Record<string, Pix[]>; up: () => Record<string, Pix[]> }> = {
+  pistol: { horizontal: buildPlayerFlashFrames, up: buildPlayerFlashUpFrames },
+  machinegun: { horizontal: buildPlayerFlashFrames, up: buildPlayerFlashUpFrames },
+  shotgun: { horizontal: buildShotgunFlashFrames, up: buildShotgunFlashUpFrames },
+  rocket: { horizontal: buildRocketFlashFrames, up: buildRocketFlashUpFrames },
+};
 
 // ---------- composites for the contact sheet ----------
 

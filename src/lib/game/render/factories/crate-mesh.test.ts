@@ -85,7 +85,7 @@ describe('bullet pools', () => {
     }
     expect(pool.acquire('machinegun')).toBeNull();
     // a machine gun mesh never takes a pistol slot
-    expect(pool.acquire('player')).not.toBeNull();
+    expect(pool.acquire('pistol')).not.toBeNull();
     pool.release(mgs[0]);
     expect(pool.acquire('machinegun')).toBe(mgs[0]);
   });
