@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (455 tests, all pass)
+- `bun test` — run unit tests (467 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,12 +24,13 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 455 tests pass (bun test).
+All core gameplay implemented and working. 467 tests pass (bun test).
 
 ### Heroes, bosses, selection
 
 - Three heroes (`src/lib/game/heroes.ts`: `caping`, `kurir`, `pendekar`), same gameplay. `createGame(canvas, onRender, { hero, random })`. The player entity carries the `hero` render hint; the renderer calls `createPlayerMesh(hero)`. The HUD lives icon is `heroFaceIcon(hero)`.
 - Last used hero: `localStorage['tembakMan:hero']` via `readStoredHero` / `writeStoredHero`. A throwing store is ignored.
+- Pause: P or Escape (keyboard, playing and stage-clear only), the HUD pause button (`aria-label` "Pause game", beside mute), and a hidden tab. The overlay (`role="dialog"`) offers CONTINUE (focused) and RESTART. A `runId` `$state` counter makes RESTART rerun the run effect; the music and theme effects must not read `paused`. The pause controls also act on touch `pointerup` (`onTap`), because phones send `click` for the first finger only.
 - Selection: `src/lib/ui/HeroSelect.svelte`, the `select` screen. START (or a tap on the title, on touch) opens it. Choices within 350 ms of opening are ignored. A/D or arrows move, Enter/Space/Z start, Escape goes back. Game over and victory offer TRY AGAIN (same hero) and CHANGE HERO.
 - Bosses: `StageConfig.bosses` (non-empty, checked in `validate.ts`). Stage 1: `komodo`, `kumbang`. Stage 2: `truk`. `pickBossKind(kinds, random)` picks one at stage start. The boss entity carries the `bossKind` hint; `createBossMesh(kind)` draws it. The HUD label shows `BOSS_NAMES`.
 - Prewarm (`render/prewarm.ts`): the stored hero first, then stage 1 with its bosses, the other heroes, and stage 2 with its boss, in idle slots. The chosen hero is baked on START.
@@ -42,7 +43,7 @@ All core gameplay implemented and working. 455 tests pass (bun test).
 - `types.ts` — `Entity`, `World` (with `emit`), `ActionMap`, `Screen`; optional render-hint fields on Entity: `onGround?`, `facingRight?`, `muzzleFlash?`, `phase?`, `invincible?`, `terrainKind?`, `aimAngle?`, `telegraph?`, `alert?`
 - `events.ts` — pure `GameEvent` union + `createEventBus()`; `explosion`/`enemy-death` carry optional `kind?: ExplosionKind` (`soldier|turret|drone|boss|grenade`)
 - `loop.ts` — fixed-timestep 60 Hz game loop with state machine (NEVER add freeze logic here — hit-stop lives in orchestrator)
-- `state.svelte.ts` — thin Svelte 5 runes bridge for HUD values (score, lives, bossHp, screen, stageIndex)
+- `state.svelte.ts` — thin Svelte 5 runes bridge for HUD values (score, lives, bossHp, screen, stageIndex, paused). `paused` is a flag, not a Screen: the screen stays `playing` so the page effects do not reset the run
 - `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, max `MAX_GRENADES = 10`; at 0 no throw), jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`
 - `entities/enemies.ts` — soldier (patrol + `alert` state: holds fire until player within `alertRange` 12u), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
@@ -86,6 +87,7 @@ All core gameplay implemented and working. 455 tests pass (bun test).
 - `halfView` field (default 10 for headless/tests; real value injected via `setHalfView`); used by camera clamp, initStage cameraX, spawn manager, bullet cull
 - Boss arena: on boss trigger, `createArena` builds `[min(bossSpawnX-17, playerX), bossSpawnX+17]`; camera, player and boss are clamped to it while the boss is alive or the arena is set. Outside it the player is clamped to `[cameraMinX, cameraMaxX-w]`. The boss spawns at `bossSpawnInArena` (just off screen)
 - `releaseAll()` releases held actions (call on rotation/visibility change); `setGrenades` syncs `gameState.grenades` each update
+- `pause()` / `resume()`: pause works only on a started `playing` or `stage-clear` run; while paused `gameLoop` schedules frames and does nothing else. Stage clear uses a countdown (`STAGE_CLEAR_MS`), not a timer, so it freezes too. `AudioEngine.pause()` / `resume()` suspend and resume the AudioContext
 - `render/prewarm.ts` — `buildPrewarmTasks(hero)` (one idempotent task per idle slot), `prewarmStartCount`, `bakeHero`, `bakeBoss`: bakes unit sprite sheets, terrain textures and scenery for both themes
 - Hit-stop: `hitStop.tick()` early-return at top of onUpdate
 - Boss spawned at `stage.bossTrigger.x` (camera-gated), end-gate spawned simultaneously

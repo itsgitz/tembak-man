@@ -32,6 +32,7 @@ Play in landscape. On Android, the game asks for fullscreen and landscape when y
 | `Space` | Jump |
 | `Z` or `X` | Shoot (hold) |
 | `C` | Throw a grenade |
+| `P` or `Esc` | Pause or continue |
 
 You have 3 lives, and 10 grenades for each life.
 

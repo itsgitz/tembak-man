@@ -154,3 +154,37 @@ describe('createAudioEngine()', () => {
     audio.dispose();
   });
 });
+
+describe('pause and resume of the audio context', () => {
+  test('pause suspends the context', () => {
+    const { ctx } = makeMockContext();
+    const calls = { suspend: 0 };
+    ctx.suspend = () => { calls.suspend++; return Promise.resolve(); };
+    const audio = createAudioEngine(() => ctx);
+    audio.resume(); // create the context
+    audio.pause();
+    expect(calls.suspend).toBe(1);
+  });
+
+  test('resume calls ctx.resume even when the state is already running', () => {
+    const { ctx } = makeMockContext();
+    const calls = { resume: 0 };
+    ctx.resume = () => { calls.resume++; return Promise.resolve(); };
+    const audio = createAudioEngine(() => ctx);
+    audio.resume(); // first call only creates the context
+    expect(calls.resume).toBe(0);
+    audio.resume(); // state is 'running' here, and resume is still called
+    expect(calls.resume).toBe(1);
+  });
+
+  test('a rejected suspend or resume is caught', async () => {
+    const { ctx } = makeMockContext();
+    ctx.suspend = () => Promise.reject(new Error('no'));
+    ctx.resume = () => Promise.reject(new Error('no'));
+    const audio = createAudioEngine(() => ctx);
+    audio.resume();
+    expect(() => audio.pause()).not.toThrow();
+    expect(() => audio.resume()).not.toThrow();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+});

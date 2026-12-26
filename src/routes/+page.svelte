@@ -15,7 +15,7 @@
   import type { AudioEngine } from '$lib/game/audio/sfx.js';
   import type { Entity } from '$lib/game/types.js';
   import { getTitleArt, ART_W, ART_H } from '$lib/ui/title-art.js';
-  import { heroFaceIcon, grenadeIcon, speakerIcon, jumpIcon, bulletIcon } from '$lib/ui/icons.js';
+  import { heroFaceIcon, grenadeIcon, speakerIcon, pauseIcon, jumpIcon, bulletIcon } from '$lib/ui/icons.js';
   import PixelText from '$lib/ui/PixelText.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import FloatingStick from '$lib/ui/touch/FloatingStick.svelte';
@@ -41,6 +41,8 @@
   let touchMode = $state(false);
   // the hero for the current run; TRY AGAIN keeps it, CHANGE HERO picks another
   let chosenHero = $state<HeroId>(DEFAULT_HERO);
+  // counts each run start, so a restart from the same screen (pause, game over) reruns the run effect
+  let runId = $state(0);
 
   const STAGE_THEMES = ['jungle', 'industrial'] as const;
   const SEGMENTS = 20;
@@ -52,7 +54,9 @@
   });
 
   // music + stage theme follow screen state; a new stage starts with no meshes left from the last one
+  // reads runId (not paused): a pause or continue must not restart the music or reset the scene
   $effect(() => {
+    void runId;
     if (gameState.screen === 'playing') {
       const theme = STAGE_THEMES[gameState.stageIndex] ?? 'jungle';
       audio?.startMusic(theme);
@@ -214,6 +218,47 @@
     }
   }
 
+  // pause: the game freezes and the audio clock stops. Keys and touch holds are dropped on pause and on continue.
+  function pauseGame() {
+    game?.pause();
+    if (!gameState.paused) return;
+    audio?.pause();
+    resetTouch();
+  }
+
+  function continueGame() {
+    resetTouch();
+    audio?.resume();
+    game?.resume();
+  }
+
+  // Escape or P toggles pause during a run. Other screens keep their own keys (HeroSelect uses Escape).
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return;
+    if (gameState.screen !== 'playing' && gameState.screen !== 'stage-clear') return;
+    if (gameState.paused) continueGame(); else pauseGame();
+  }
+
+  function restartFromPause() {
+    if (gameState.paused) handleRestart(); // a tap can arrive twice: pointerup, then click
+  }
+
+  // Phones send `click` for the first finger only. With a thumb on the stick, a tap on a pause control
+  // must act on pointerup. The click that can follow does nothing, because every action here runs once.
+  function onTap(run: () => void) {
+    return (e: PointerEvent & { currentTarget: HTMLElement }) => {
+      if (e.pointerType !== 'touch') return;
+      const over = document.elementFromPoint(e.clientX, e.clientY);
+      if (e.currentTarget.contains(over)) run(); // a finger that slid off the button cancels
+    };
+  }
+
+  // focus CONTINUE when the pause overlay opens, so Enter works
+  function focusOnMount(node: HTMLElement) {
+    node.focus();
+  }
+
   function toggleMute() {
     muted = !muted;
     audio?.setMuted(muted);
@@ -246,6 +291,7 @@
     if (game || !sceneCtx || !renderer || !audio) return;
     if (touchMode) requestLandscape(); // the player can leave fullscreen between runs
     chosenHero = hero;
+    runId++;
     writeStoredHero(localStorage, hero);
     resetTouch();
     bakeHero(hero); // the first frame needs this hero's sprite, even if it was not prewarmed
@@ -293,6 +339,11 @@
     iconScale = h >= 370 ? 4 : 3;
     sceneCtx.resize(w, h);
     game?.setHalfView(sceneCtx.getHalfWidth());
+    // a resize clears the canvas: while paused, draw the frozen frame once more
+    if (gameState.paused && game && renderer) {
+      renderer.syncEntities(game.getEntities());
+      renderer.renderFrame(game.getEntities(), 1, game.getCameraX(), 0);
+    }
   }
 
   onMount(() => {
@@ -312,7 +363,12 @@
     const orientationQuery = window.matchMedia('(orientation: portrait)');
     const onOrientation = () => resetTouch();
     orientationQuery.addEventListener('change', onOrientation);
-    const onVisibility = () => { if (document.visibilityState === 'hidden') resetTouch(); };
+    // a hidden tab pauses the run; it waits for the player on return and never resumes by itself
+    const onVisibility = () => {
+      if (document.visibilityState !== 'hidden') return;
+      resetTouch();
+      pauseGame();
+    };
     document.addEventListener('visibilitychange', onVisibility);
 
     chosenHero = readStoredHero(localStorage);
@@ -341,8 +397,11 @@
   const buildBullet = () => bulletIcon();
   const buildSpeakerOn = () => speakerIcon(false);
   const buildSpeakerOff = () => speakerIcon(true);
+  const buildPause = () => pauseIcon();
   const pad7 = (n: number) => n.toString().padStart(7, '0');
 </script>
+
+<svelte:window onkeydown={onKeyDown} />
 
 <div class="root">
   <div class="canvas-container" bind:this={container}></div>
@@ -350,7 +409,7 @@
 
   <!-- HUD -->
   {#if gameState.screen === 'playing'}
-    <div class="hud">
+    <div class="hud" inert={gameState.paused}>
       <div class="hud-left panel">
         <PixelText text="SCORE {pad7(gameState.score)}" scale={2} />
         <PixelText text="HI {pad7(gameState.hiScore)}" color={0xffffff} scale={2} />
@@ -377,9 +436,15 @@
           <PixelIcon build={buildGrenade} scale={3} label="Grenades" />
           <PixelText text="X{gameState.grenades}" color={gameState.grenades > 0 ? 0xffffff : 0xff5a4a} scale={2} />
         </div>
-        <button class="mute-btn" onclick={toggleMute} aria-label={muted ? 'Unmute sound' : 'Mute sound'} aria-pressed={muted} title="Toggle sound">
-          <PixelIcon build={muted ? buildSpeakerOff : buildSpeakerOn} scale={3} />
-        </button>
+        <div class="hud-btns">
+          <button class="hud-btn" onclick={toggleMute} onmousedown={(e) => e.preventDefault()} aria-label={muted ? 'Unmute sound' : 'Mute sound'} aria-pressed={muted} title="Toggle sound">
+            <PixelIcon build={muted ? buildSpeakerOff : buildSpeakerOn} scale={3} />
+          </button>
+          <!-- mousedown does not take focus, so Space (jump) cannot click this button again -->
+          <button class="hud-btn" onclick={pauseGame} onpointerup={onTap(pauseGame)} onmousedown={(e) => e.preventDefault()} aria-label="Pause game" title="Pause (P or Esc)">
+            <PixelIcon build={buildPause} scale={3} />
+          </button>
+        </div>
       </div>
     </div>
 
@@ -388,6 +453,7 @@
     <FloatingStick bind:this={stick} onchange={onStick} />
     <div
       class="touch-controls"
+      inert={gameState.paused}
       role="group"
       aria-label="Touch controls"
       onpointerdown={touchDown}
@@ -449,7 +515,7 @@
 
   <!-- Stage clear -->
   {#if gameState.screen === 'stage-clear'}
-    <div class="overlay overlay--clear overlay--delayed">
+    <div class="overlay overlay--clear overlay--delayed" class:frozen={gameState.paused}>
       <PixelText text="STAGE CLEAR!" color={0xb8ff8a} scale={3} />
       <PixelText text="SCORE {pad7(gameState.score)}" color={0xffffff} scale={2} />
       <p class="lives-line">Lives remaining: {gameState.lives}</p>
@@ -474,6 +540,16 @@
       <PixelText text="HI-SCORE {pad7(gameState.hiScore)}" color={0xffb050} scale={2} />
       <button class="start-btn" onclick={handleRestart}>PLAY AGAIN</button>
       <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>
+    </div>
+  {/if}
+
+  <!-- Pause: last in the markup, so it sits above the HUD, the touch controls and stage clear -->
+  {#if gameState.paused}
+    <div class="overlay overlay--pause" role="dialog" aria-modal="true" aria-label="Paused">
+      <PixelText text="PAUSED" color={0xffffff} scale={3} />
+      <button class="start-btn" onclick={continueGame} onpointerup={onTap(continueGame)} use:focusOnMount>CONTINUE</button>
+      <button class="start-btn start-btn--alt" onclick={restartFromPause} onpointerup={onTap(restartFromPause)}>RESTART</button>
+      <p class="pause-hint">ESC or P to continue</p>
     </div>
   {/if}
 </div>
@@ -606,7 +682,12 @@
     opacity: 0.85;
   }
 
-  .mute-btn {
+  .hud-btns {
+    display: flex;
+    gap: 6px;
+  }
+
+  .hud-btn {
     background: #241a2e;
     border: 2px solid var(--ink);
     box-shadow: inset 0 0 0 1px #7a6a8a, 0 2px 0 var(--ink);
@@ -618,6 +699,23 @@
     display: grid;
     place-items: center;
   }
+
+  .pause-hint {
+    display: none;
+    margin: 0;
+    font-size: 0.8rem;
+    color: #ffe9c0;
+    text-shadow: 1px 1px 0 var(--ink);
+  }
+
+  @media (pointer: fine) {
+    .pause-hint { display: block; }
+  }
+
+  /* a CSS delay is a timer too: it waits during pause */
+  .overlay.frozen { animation-play-state: paused; }
+
+  .overlay--pause { background: rgba(12, 6, 16, 0.8); }
 
   .boss-bar-wrap {
     display: flex;

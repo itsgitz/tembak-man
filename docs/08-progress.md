@@ -220,6 +220,13 @@ bun test           # run game-core unit tests
 - Bake times at 4x CPU throttle: first hero sheet 300 ms, komodo 248 ms, kumbang 134 ms, truk 115 ms, each in its own idle slot. A chosen hero that is already baked costs about 1 ms on START.
 - Not measured: no-jump and no-shot on the START key (by code path only); the update banner under a real update; a full frame-by-frame walk of every hero animation.
 
+### Ticket #4 — Pause
+
+- Pause button in the HUD (44 px, beside mute), P or Escape to pause and continue, pause overlay with CONTINUE and RESTART.
+- Paused: nothing moves, no timer advances, no frame is drawn, all audio is suspended. A hidden tab pauses and never resumes by itself.
+- Continue clears held keys and edges. Stage-clear countdown is frame-based, so it freezes too.
+- Tests: `src/lib/game/pause.test.ts` (8), audio pause/resume (3), pause icon (1).
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

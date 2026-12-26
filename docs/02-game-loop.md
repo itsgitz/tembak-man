@@ -90,6 +90,17 @@ On transition **into** `playing` from `stage-clear`:
 - Carry score and lives forward
 - Reset entities (clear all except player; respawn player at stage 2 start)
 
+Stage clear runs a countdown (`STAGE_CLEAR_MS`, 3.2 s) inside `gameLoop`. It drops by at most 250 ms per frame, and stage 2 starts when it reaches 0. No timer is used, so `stop()` or a pause stops the countdown.
+
+## Pause
+
+`GameInstance.pause()` and `resume()` (`game.ts`):
+- `pause()` works only for a started run on the `playing` or `stage-clear` loop screen. It releases held keys and clears the jump and grenade edges, then sets `gameState.paused`.
+- While paused, `gameLoop` only schedules the next frame. No `tick`, no `onRender`, so entities, FX and the countdown all freeze.
+- `resume()` clears held keys and edges again, calls `loop.onResume()`, resets `lastTime`, and clears the pause. The first frame after resume counts no elapsed time.
+- The screen stays `playing` during a pause, so the page does not reset the scene or restart the music.
+- `stop()` clears the pause and schedules no frame.
+
 ## Runes Store Bridge
 
 `state.svelte.ts` exports a `$state` object the Svelte HUD reads reactively.

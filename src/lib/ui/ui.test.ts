@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { heroFaceIcon } from './icons.js';
+import { heroFaceIcon, pauseIcon } from './icons.js';
 import { HERO_IDS, DEFAULT_HERO } from '../game/heroes.js';
 import { Pix } from '../game/render/pixel/pix.js';
 import { integerFit, upscale } from './scale.js';
@@ -76,4 +76,11 @@ test('every hero has a 12x12 face icon, and the three differ', () => {
   const sigs = faces.map((f) => Buffer.from(f.data).toString('hex'));
   expect(new Set(sigs).size).toBe(HERO_IDS.length);
   expect(heroFaceIcon().data).toEqual(heroFaceIcon(DEFAULT_HERO).data);
+});
+
+test('pause icon is 11x10 px, two solid bars', () => {
+  const p = pauseIcon();
+  expect([p.w, p.h]).toEqual([11, 10]);
+  expect(bits(p)).toContain('#');
+  expect(bits(pauseIcon())).toBe(bits(p));
 });

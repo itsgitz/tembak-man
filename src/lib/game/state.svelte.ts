@@ -11,6 +11,8 @@ export interface GameState {
   /** Name of the boss on screen (BOSS_NAMES), empty when none. */
   bossName: string;
   grenades: number;
+  /** True while the run is paused. The screen stays 'playing' so the scene and music are not reset. */
+  paused: boolean;
 }
 
 export const gameState = $state<GameState>({
@@ -23,7 +25,12 @@ export const gameState = $state<GameState>({
   bossHpMax: 0,
   bossName: '',
   grenades: 10,
+  paused: false,
 });
+
+export function setPaused(p: boolean): void {
+  if (gameState.paused !== p) gameState.paused = p;
+}
 
 export function setScreen(s: Screen): void {
   if (gameState.screen !== s) gameState.screen = s;

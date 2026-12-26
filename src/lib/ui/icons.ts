@@ -31,6 +31,14 @@ export function speakerIcon(muted: boolean): Pix {
 
 const INK = 0x120c14;
 
+/** Pause: two solid light bars, 11x10 px, with a steel shade on the right edge of each bar. */
+export function pauseIcon(): Pix {
+  const p = new Pix(11, 10)
+    .rect(2, 2, 3, 6, 0xe6ecf2).rect(4, 2, 1, 6, 0xb4bccb)
+    .rect(6, 2, 3, 6, 0xe6ecf2).rect(8, 2, 1, 6, 0xb4bccb);
+  return p.outline(INK);
+}
+
 // Hero faces for the lives counter, 12x12 px. Each hero keeps its headgear: caping's straw hat,
 // kurir's orange helmet with a teal visor, pendekar's maroon head cloth with gold dots.
 const HERO_FACES: Record<HeroId, () => Pix> = {

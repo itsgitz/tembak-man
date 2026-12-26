@@ -17,7 +17,7 @@ import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
 import { createArena, bossSpawnInArena, clampCameraCentre, clampX, BOSS_W, type Arena } from './systems/arena.js';
-import { gameState, setScreen, addScore, setLives, setBossHp, setBossName, setGrenades, advanceStage, resetForStage } from './state.svelte.js';
+import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, advanceStage, resetForStage } from './state.svelte.js';
 import { pickBossKind, BOSS_NAMES, type BossKind } from './bosses.js';
 import { DEFAULT_HERO, type HeroId } from './heroes.js';
 import { stage1 } from './stages/stage-1.js';
@@ -29,6 +29,8 @@ const ARENA_WALL_MARGIN = 3;
 let entityIdCounter = 10000;
 // stage clear shows for the boss death (1.4 s) plus about 1.8 s of text before the next stage starts
 export const STAGE_CLEAR_MS = 3200;
+/** Longest frame the stage-clear countdown counts, so a background tab cannot skip it. */
+const MAX_FRAME_MS = 250;
 
 export interface GameOptions {
   /** Hero to play. Gameplay is the same for every hero. */
@@ -40,6 +42,10 @@ export interface GameOptions {
 export interface GameInstance {
   start(): void;
   stop(): void;
+  /** Pause a playing or stage-clear run. Nothing moves and no timer advances until resume(). */
+  pause(): void;
+  /** Continue a paused run. Held keys and edge inputs are cleared first. */
+  resume(): void;
   getActions(): ActionMap;
   getEntities(): Entity[];
   getCameraX(): number;
@@ -83,6 +89,11 @@ export function createGame(
   let spawnMgr = createSpawnManager([], { onSpawn: () => {} });
   let rafId = 0;
   let lastTime = 0;
+  /** True between start() and stop(). */
+  let active = false;
+  let paused = false;
+  /** Milliseconds left before stage 2 starts, counted down only while stage-clear is on screen. */
+  let stageClearCountdown = 0;
 
   const loop = createLoop({
     onUpdate(dt: number, world: World): void {
@@ -275,7 +286,7 @@ export function createGame(
     if (stageIndex < STAGES.length - 1) {
       loop.transition('stage-clear');
       setScreen('stage-clear');
-      setTimeout(() => initStage(stageIndex + 1), STAGE_CLEAR_MS);
+      stageClearCountdown = STAGE_CLEAR_MS;
     } else {
       loop.transition('victory');
       setScreen('victory');
@@ -284,9 +295,21 @@ export function createGame(
   }
 
   function gameLoop(timestamp: number): void {
+    // paused: keep the frame request alive, but nothing ticks or draws, so animations and FX freeze too
+    if (paused) {
+      rafId = requestAnimationFrame(gameLoop);
+      return;
+    }
     const elapsed = lastTime ? timestamp - lastTime : 0;
     lastTime = timestamp;
     loop.tick(elapsed, world);
+    if (loop.getScreen() === 'stage-clear' && stageClearCountdown > 0) {
+      stageClearCountdown -= Math.min(elapsed, MAX_FRAME_MS);
+      if (stageClearCountdown <= 0) {
+        stageClearCountdown = 0;
+        initStage(stageIndex + 1);
+      }
+    }
     // presentation only: the simulation stays paused off the playing screen, but death animations keep drawing
     if (loop.getScreen() !== 'playing') onRender(entities, 1, cameraX);
     rafId = requestAnimationFrame(gameLoop);
@@ -297,6 +320,10 @@ export function createGame(
 
   return {
     start(): void {
+      active = true;
+      paused = false;
+      setPaused(false);
+      stageClearCountdown = 0;
       scoring = new Scoring(3);
       setLives(3);
       addScore(-gameState.score); // reset score
@@ -309,9 +336,36 @@ export function createGame(
     },
 
     stop(): void {
+      active = false;
+      paused = false;
+      setPaused(false);
+      stageClearCountdown = 0;
       cancelAnimationFrame(rafId);
       detachKb();
       loop.transition('menu');
+    },
+
+    pause(): void {
+      if (!active || paused) return;
+      const screen = loop.getScreen();
+      if (screen !== 'playing' && screen !== 'stage-clear') return;
+      // held input must not survive the pause; edges pressed during it are dropped too
+      kb.releaseHeld();
+      actions.jump = false;
+      actions.grenade = false;
+      paused = true;
+      setPaused(true);
+    },
+
+    resume(): void {
+      if (!paused) return;
+      kb.releaseHeld();
+      actions.jump = false;
+      actions.grenade = false;
+      loop.onResume();
+      lastTime = 0;
+      paused = false;
+      setPaused(false);
     },
 
     getActions: () => actions,

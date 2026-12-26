@@ -4,6 +4,8 @@ import type { MusicPlayer, MusicTheme, MusicIntensity } from './music.js';
 
 export interface AudioEngine {
   play(event: GameEvent): void;
+  /** Suspend the audio clock: music and sound tails stop, and continue from the same place on resume(). */
+  pause(): void;
   resume(): void;
   setMuted(muted: boolean): void;
   setCameraX(x: number): void;
@@ -242,9 +244,18 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
       }
     },
 
+    pause(): void {
+      if (!ctx) return;
+      try { ctx.suspend().catch(() => {}); } catch { /* ignore */ }
+    },
+
     resume(): void {
-      if (ctx?.state === 'suspended') ctx.resume();
-      if (!ctx) getCtx(); // lazy init on first gesture
+      // always ask: a suspend may still be pending, and iOS reports 'interrupted' instead of 'suspended'
+      if (ctx) {
+        try { ctx.resume().catch(() => {}); } catch { /* ignore */ }
+      } else {
+        getCtx(); // lazy init on first gesture
+      }
     },
 
     setMuted(m: boolean): void {
