@@ -1,7 +1,8 @@
 import type { Entity, World } from '../types.js';
 import { onLifeLost } from '../entities/player.js';
 import { giveWeapon, type WeaponHolder } from '../weapons.js';
-import { blastVictims } from './blast.js';
+import { blastVictims, distanceToHitbox } from './blast.js';
+import { ENEMY_BLAST_RADIUS } from '../entities/enemy-grenade.js';
 import { GRENADE_CAP, type Reward } from '../rewards.js';
 import { freePrisoner, PRISONER_POINTS } from '../entities/prisoner.js';
 import { ENEMIES, isEnemy, type EnemyType } from '../enemies.js';
@@ -87,6 +88,24 @@ function resolveKnifeStrike(world: World, ctx: CollisionContext): void {
   }
 }
 
+/**
+ * An enemy grenade explodes: it dies, and the hero loses a life if the blast reaches him. The blast never
+ * hurts enemies, the boss, prisoners or crates. A grenade hurts the hero at most once, since it dies here.
+ */
+function resolveEnemyBlasts(world: World, ctx: CollisionContext): void {
+  for (const grenade of world.entities) {
+    if (!grenade.alive || grenade.type !== 'grenade-enemy' || !grenade.detonate) continue;
+    world.kill(grenade);
+    const cx = grenade.x + grenade.w / 2;
+    const cy = grenade.y + grenade.h / 2;
+    for (const player of world.entities) {
+      if (!player.alive || player.type !== 'player') continue;
+      if (distanceToHitbox(cx, cy, player) > ENEMY_BLAST_RADIUS) continue;
+      hurtPlayer(world, ctx, player, player.x + player.w / 2 < cx ? -1 : 1);
+    }
+  }
+}
+
 /** Kill the boss: the same steps whether a bullet or a blast killed it. */
 function killBoss(world: World, ctx: CollisionContext, boss: Entity): void {
   world.kill(boss);
@@ -148,6 +167,7 @@ function hurtPlayer(world: World, ctx: CollisionContext, player: Entity, kbDir: 
 
 export function processCollisions(world: World, ctx: CollisionContext): void {
   resolveKnifeStrike(world, ctx);
+  resolveEnemyBlasts(world, ctx);
   const { entities } = world;
 
   for (let i = 0; i < entities.length; i++) {

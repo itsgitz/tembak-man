@@ -43,6 +43,8 @@ A red-banded crate holds a shotgun: five pellets per shell, deadly at close rang
 
 Close range: when a soldier or turret stands right in front of you on the ground, Shoot swings a knife instead of firing. The knife uses no ammo, kills every such enemy in reach at once, and gives double points. It does not hit flying enemies or the boss, and aim up always uses the gun.
 
+Grenadier: a grenadier on a platform (or the ground) waits for the hero to come within 15 units, shows a 0.6 s wind-up with a red and yellow blink, then lobs a dark red grenade in an arc to where the hero's feet were. It bursts there after 1.1 s. A hero who stands still is hit; a hero who runs away is not. The blast never hurts enemies, prisoners or crates.
+
 Tied prisoners wait in each stage. Touch one to free it: it gives 300 points and drops a reward (a weapon, 5 grenades, or bonus points), then runs away. You can carry up to 20 grenades.
 
 ---

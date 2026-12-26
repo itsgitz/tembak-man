@@ -17,6 +17,7 @@ export type EntityType =
   | 'bullet-player'
   | 'bullet-enemy'
   | 'grenade'
+  | 'grenade-enemy'
   | 'boss'
   | 'terrain'
   | 'end-gate'
@@ -76,6 +77,14 @@ export interface Entity {
   knifeMs?: number;
   /** True in the tick a knife swing lands (player only). processCollisions clears it. */
   knifeStrike?: boolean;
+  /** Thrower: ms into the current wind-up (render hint). 0 when not winding up. */
+  windupMs?: number;
+  /** Thrower: ms left in the follow-through after a throw (render hint). */
+  throwMs?: number;
+  /** Enemy grenade: top of its target (the hero's feet) at the throw. It explodes when it falls to this height. */
+  landY?: number;
+  /** Enemy grenade: true in the tick it explodes. processCollisions resolves the blast and clears it. */
+  detonate?: boolean;
 }
 
 export interface ActionMap {

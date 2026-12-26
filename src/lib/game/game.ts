@@ -13,6 +13,8 @@ import { createSoldier, createTurret, createDrone } from './entities/enemies.js'
 import { createBoss } from './entities/boss.js';
 import { createBullet } from './entities/bullet.js';
 import { createGrenade } from './entities/grenade.js';
+import { createEnemyGrenade } from './entities/enemy-grenade.js';
+import { createThrower } from './entities/thrower.js';
 import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
@@ -249,6 +251,7 @@ export function createGame(
       case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.w, template.h, { damage: template.damage, weapon: template.weapon, range: template.range, blast: template.blast });
       case 'bullet-enemy': return createBullet('bullet-enemy', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       case 'grenade': return createGrenade(template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
+      case 'grenade-enemy': return createEnemyGrenade(template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.landY ?? template.y ?? 0);
       case 'pickup': return template.reward ? createRewardDrop(template.x ?? 0, template.y ?? 0, template.reward, template.facingRight ?? true) : null;
       default: return null;
     }
@@ -286,6 +289,7 @@ export function createGame(
             case 'enemy-soldier': entities.push(createSoldier(entry.x + offsetX, entry.y ?? 1)); break;
             case 'enemy-turret': entities.push(createTurret(entry.x + offsetX, entry.y ?? 1)); break;
             case 'enemy-drone': entities.push(createDrone(entry.x + offsetX, 0, entry.altitude ?? 6)); break;
+            case 'enemy-thrower': entities.push(createThrower(entry.x + offsetX, entry.y ?? 1)); break;
           }
         }
       },

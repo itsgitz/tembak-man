@@ -305,3 +305,11 @@ Hi-score is loaded at page mount and saved on game-over and victory. Never block
 - Boss death triggers stage-clear hook
 - `loadHiScore` returns 0 when storage empty; returns saved value after `saveHiScore`
 - `saveHiScore` does not throw when localStorage unavailable (mocked to throw)
+
+### Grenadier (enemy thrower)
+- `entities/thrower.ts` (pure): `createThrower(x, y)`, 0.8 x 1.8, hp 1, stands still, faces the hero (frozen during the wind-up). Alert when the hero is within `THROW_RANGE` 15 (horizontal). The first wind-up starts at least `FIRST_THROW_MS` 900 after the hero comes in range; throws follow every `CYCLE_MS` 2600 (throw to throw, no drift). Each wind-up lasts `WINDUP_MS` 600 with `telegraph` true. A wind-up waits while the hero is out of range or dead. `throwVelocity(from, to)` gives the launch velocity for `THROW_FLIGHT_MS` 1100 under `ENEMY_GRENADE_GRAVITY` 20.
+- Target: the centre of the hero's feet at the moment of the throw. It is not updated afterwards.
+- `entities/enemy-grenade.ts` (`grenade-enemy`): 0.4 square, flies through platforms, uses a trapezoid step (exact for constant gravity). It detonates when it falls to `landY` (the target height) or after 1.2 s, whichever is first. It emits `explosion` (kind `grenade`) and sets `detonate` for one tick.
+- `systems/collision.ts` `resolveEnemyBlasts` runs after the knife strike: the grenade dies, and the hero loses a life when `distanceToHitbox` from the blast centre is within `ENEMY_BLAST_RADIUS` 1.6. Enemies, the boss, prisoners and crates are never hurt. Player bullets do not touch the grenade.
+- Points: 200 (see `enemies.ts`). Ground enemy: the knife reaches it. Event `enemy-throw` plays the grenade-throw sound.
+- Art: `render/factories/thrower-frames.ts` (idle, windup, throw, die, hit; 80 x 52, beret, satchel, no rifle), `thrower-mesh.ts`; `enemy-grenade-mesh.ts` (12 px, dark red, blinking light).

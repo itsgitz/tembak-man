@@ -7,30 +7,30 @@ type V = [number, number];
 
 export const SOLDIER_FRAME_W = 80;
 export const SOLDIER_FRAME_H = 52;
-const OX = 12; // horizontal offset that centres the 56 px figure in the 80 px frame
-const GROUND = 49.8;
+export const OX = 12; // horizontal offset that centres the 56 px figure in the 80 px frame
+export const GROUND = 49.8;
 const LEG = 6.4;
 /** Muzzle height above the feet when aiming: 25 px (about 1.5 units, where the bullet spawns, see SOLDIER_MUZZLE_Y). Above a crouched hero's top (1.2 units = 19 px). */
 const MUZZLE_Y = GROUND - 25;
 const INK = 0x120c14;
 
-const KHAKI: Ramp = [0x2c2638, 0x4e4632, 0x7a6a40, 0xa8905a, 0xd4bc84];
-const KHAKI_FAR: Ramp = [0x1c1a2c, 0x2e2c1e, 0x4c4628, 0x6c6240, 0x8c8054];
-const SKIN: Ramp = RAMPS.skin;
-const SKIN_FAR: Ramp = [0x3a1e34, 0x5a3440, 0x7e4e4a, 0xa6705c, 0xc8906c];
+export const KHAKI: Ramp = [0x2c2638, 0x4e4632, 0x7a6a40, 0xa8905a, 0xd4bc84];
+export const KHAKI_FAR: Ramp = [0x1c1a2c, 0x2e2c1e, 0x4c4628, 0x6c6240, 0x8c8054];
+export const SKIN: Ramp = RAMPS.skin;
+export const SKIN_FAR: Ramp = [0x3a1e34, 0x5a3440, 0x7e4e4a, 0xa6705c, 0xc8906c];
 // bright face: shadow only at the jaw edge (lowest index)
-const FACE: Ramp = [0xc88a64, 0xe0a878, 0xf0b888, 0xf8ccA0, 0xfff0d8];
-const HAIR: Ramp = [0x1a1020, 0x2e1e24, 0x4a3028, 0x6a4634, 0x8a6044];
+export const FACE: Ramp = [0xc88a64, 0xe0a878, 0xf0b888, 0xf8ccA0, 0xfff0d8];
+export const HAIR: Ramp = [0x1a1020, 0x2e1e24, 0x4a3028, 0x6a4634, 0x8a6044];
 const STEEL: Ramp = RAMPS.steel;
 const LEATHER: Ramp = RAMPS.leather;
-const BOOT: Ramp = [0x100c14, 0x1e1420, 0x321e22, 0x4a2e26, 0x6a4630];
-const BOOT_FAR: Ramp = [0x0c0a12, 0x161018, 0x261a1e, 0x3a2820, 0x4e3626];
+export const BOOT: Ramp = [0x100c14, 0x1e1420, 0x321e22, 0x4a2e26, 0x6a4630];
+export const BOOT_FAR: Ramp = [0x0c0a12, 0x161018, 0x261a1e, 0x3a2820, 0x4e3626];
 const WOOD: Ramp = [0x2e1a10, 0x5a3418, 0x8a5428, 0xb07a40, 0xd8a862];
 const GUNM: Ramp = RAMPS.gunmetal;
 const SAND: Ramp = RAMPS.sand;
 const FIRE = RAMPS.fire;
 
-const LIVE_FACE = [
+export const LIVE_FACE = [
   '.BBB.BBB.', // heavy angry brows
   '.WKW.WKW.',
   '.WWW.WWW.',
@@ -38,7 +38,7 @@ const LIVE_FACE = [
   '..MMM....',
   '..KKK....',
 ];
-const DEAD_FACE = [
+export const DEAD_FACE = [
   '.K.K.K.K.', // X eyes
   '..K...K..',
   '.K.K.K.K.',
@@ -51,7 +51,7 @@ const FACE_PAL = { B: 0x2a1418, K: INK, W: 0xf4f0e0, M: 0x7a2a2a } as const;
 interface Leg { hip: V; knee: V; ankle: V }
 interface Arm { sh: V; el: V; wr: V }
 
-interface Skel {
+export interface Skel {
   H: V; // hip centre
   N: V; // neck
   C: V; // head centre
@@ -66,7 +66,7 @@ interface Skel {
   dead: boolean; // X eyes
 }
 
-interface Pose {
+export interface Pose {
   legNear: number; // hip angle, + = forward (rad)
   legFar: number;
   kneeNear: number; // knee bend, + = bends backward (rad)
@@ -90,7 +90,7 @@ function legAt(hip: V, a: number, bend: number): Leg {
 }
 
 /** Standing / walking / aiming skeleton. Legs are solved, then the body is lifted so the lower foot touches GROUND. */
-function stand(q: Pose): Skel {
+export function stand(q: Pose): Skel {
   const nearRel = legAt([0, 0], q.legNear, q.kneeNear);
   const farRel = legAt([0, 0], q.legFar, q.kneeFar);
   const hy = GROUND - Math.max(nearRel.ankle[1], farRel.ankle[1]);
@@ -137,18 +137,18 @@ function walkPose(k: number): Pose {
   };
 }
 
-const IDLE: Pose = { legNear: 0.05, legFar: -0.05, kneeNear: 0.04, kneeFar: 0.04, breath: 0, lean: 0, arms: 'carry', recoil: 0, flash: 0 };
+export const IDLE: Pose = { legNear: 0.05, legFar: -0.05, kneeNear: 0.04, kneeFar: 0.04, breath: 0, lean: 0, arms: 'carry', recoil: 0, flash: 0 };
 const AIM: Pose = { legNear: 0.06, legFar: -0.1, kneeNear: 0.05, kneeFar: 0.08, breath: 0, lean: 1, arms: 'aim', recoil: 0, flash: 0 };
 
 // ---- drawing ----
 
-function rotOff(dx: number, dy: number, th: number): V {
+export function rotOff(dx: number, dy: number, th: number): V {
   const c = Math.cos(th);
   const s = Math.sin(th);
   return [dx * c - dy * s, dx * s + dy * c];
 }
 
-function legDraw(p: Pix, leg: Leg, cloth: Ramp, boot: Ramp): void {
+export function legDraw(p: Pix, leg: Leg, cloth: Ramp, boot: Ramp): void {
   const { hip, knee, ankle } = leg;
   p.capsule(hip[0], hip[1], knee[0], knee[1], 2.9, 2.4, cloth);
   p.capsule(knee[0], knee[1], ankle[0], ankle[1], 2.4, 2.0, cloth);
@@ -156,7 +156,7 @@ function legDraw(p: Pix, leg: Leg, cloth: Ramp, boot: Ramp): void {
   p.capsule(ankle[0] - 0.6, ankle[1] + 1.2, ankle[0] + 3.4, ankle[1] + 1.9, 1.1, 1.0, boot);
 }
 
-function armDraw(p: Pix, arm: Arm, cloth: Ramp, skin: Ramp): void {
+export function armDraw(p: Pix, arm: Arm, cloth: Ramp, skin: Ramp): void {
   p.capsule(arm.sh[0], arm.sh[1], arm.el[0], arm.el[1], 2.1, 1.9, cloth);
   p.capsule(arm.el[0], arm.el[1], arm.wr[0], arm.wr[1], 1.9, 1.6, cloth);
   p.ellipse(arm.wr[0], arm.wr[1], 1.7, 1.6, skin);
@@ -181,7 +181,7 @@ function helmetDraw(p: Pix, cx: number, cy: number): void {
 }
 
 /** Stamps a hand-drawn bitmap around the head centre, rotated with the body. dx=col-3, dy=row-1. */
-function faceDraw(p: Pix, C: V, th: number, rows: string[]): void {
+export function faceDraw(p: Pix, C: V, th: number, rows: string[]): void {
   rows.forEach((row, ry) => {
     for (let rx = 0; rx < row.length; rx++) {
       const c = row[rx];
@@ -294,7 +294,7 @@ function rot(v: V, o: V, th: number): V {
   return [o[0] + dx * c - dy * s, o[1] + dx * s + dy * c];
 }
 
-function mapSkel(s: Skel, f: (v: V) => V): Skel {
+export function mapSkel(s: Skel, f: (v: V) => V): Skel {
   const m = (l: Leg): Leg => ({ hip: f(l.hip), knee: f(l.knee), ankle: f(l.ankle) });
   const a = (r: Arm): Arm => ({ sh: f(r.sh), el: f(r.el), wr: f(r.wr) });
   return {
@@ -315,7 +315,7 @@ function skelPoints(s: Skel): V[] {
   return [s.H, s.N, s.C, s.legFar.hip, s.legFar.knee, s.legFar.ankle, s.legNear.knee, s.legNear.ankle, s.armFar.el, s.armFar.wr, s.armNear.el, s.armNear.wr];
 }
 
-interface DieSpec {
+export interface DieSpec {
   th: number; // fall angle about the hip (0 upright, -PI/2 flat on the back)
   raise: number; // 0..1 arms flying up
   helmet: V | null; // loose helmet centre (unshifted px)
@@ -324,7 +324,7 @@ interface DieSpec {
   dead: boolean;
 }
 
-function dieSkel(base: Skel, d: DieSpec): Skel {
+export function dieSkel(base: Skel, d: DieSpec): Skel {
   let s = mapSkel(base, (v) => rot(v, base.H, d.th));
   if (d.raise > 0) {
     const u = d.raise;

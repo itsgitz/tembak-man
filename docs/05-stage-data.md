@@ -182,3 +182,8 @@ These are enforced via `bun test` schema checks in `stages/validate.test.ts`.
 - Spawn trigger: spawn at x=50 fires when `camera.x` crosses 50, not before
 - Spawn trigger: already-fired spawn does not re-fire on stage reload
 - Malformed config (missing endGate, spawn after boss trigger) fails validation with descriptive error
+
+### Grenadiers (`enemy-thrower`)
+- Stage 1: x 90 on the platform 85..95 (top 6), and x 141 on the platform 130..150 (top 4).
+- Stage 2: x 152 on the platform 145..160 (top 7), and x 176 on the platform 170..178 (top 5). Moved from 175 so it stays 2 units from the crate at x 172.
+- A spawn with `y` must stand on a ground or platform top at that y for its full 0.8 width (`validate.ts`).
