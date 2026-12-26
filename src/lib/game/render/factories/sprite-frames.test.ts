@@ -4,7 +4,7 @@ import {
   buildPlayerLegsFrames, buildPlayerTorsoFrames, buildPlayerFlashFrames, buildPlayerFlashUpFrames, buildPlayerFrames, buildPlayerHeroFrames,
 } from './player-frames.js';
 import { HERO_IDS } from '../../heroes.js';
-import { BOSS_KINDS } from '../../bosses.js';
+import { TANK_BOSS_KINDS } from '../../bosses.js';
 import { buildSoldierFrames } from './soldier-frames.js';
 import {
   buildTurretBagsFrames, buildTurretDomeFrames, buildTurretGlowFrames, buildTurretBarrelFrames,
@@ -14,6 +14,7 @@ import {
   buildDroneHullFrames, buildDroneRotorFrames, buildDroneLightFrames, buildDroneNavFrames, buildDroneCompositeFrames,
 } from './drone-frames.js';
 import { buildBossFrames, buildBossCompositeFrames, buildBossDeathFrames, buildBossMuzzleFrames } from './boss-frames.js';
+import { buildCapungFrames, buildCapungCompositeFrames } from './capung-frames.js';
 import {
   buildExplosionBig, buildExplosionSmall, buildExplosionCyan, buildDebris, buildSpark, buildSparkCyan,
   buildPuff, buildPlayerTracer, buildEnemyOrb,
@@ -27,7 +28,7 @@ const BLANK_BY_DESIGN: Record<string, Record<string, number[]>> = {
   'drone nav': { blink: [1] },
 };
 /** Boss death frames 6 (blink off) and 7 (boss gone) are blank for every kind. */
-for (const kind of BOSS_KINDS) BLANK_BY_DESIGN[`boss death ${kind}`] = { death: [6, 7] };
+for (const kind of TANK_BOSS_KINDS) BLANK_BY_DESIGN[`boss death ${kind}`] = { death: [6, 7] };
 
 /** Every sprite frame builder in the render layer. Each boss layer is its own sheet (own size). */
 const BUILDERS: Array<[string, () => Record<string, Pix[]>]> = [
@@ -46,6 +47,8 @@ const BUILDERS: Array<[string, () => Record<string, Pix[]>]> = [
   ['drone nav', buildDroneNavFrames],
   ['drone composite', buildDroneCompositeFrames],
   ['boss muzzle', buildBossMuzzleFrames],
+  ['capung body', buildCapungFrames],
+  ['capung composite', buildCapungCompositeFrames],
   ['fx explosion big', buildExplosionBig],
   ['fx explosion small', buildExplosionSmall],
   ['fx explosion cyan', buildExplosionCyan],
@@ -66,7 +69,7 @@ for (const hero of HERO_IDS) {
     [`player hero ${hero}`, () => buildPlayerHeroFrames(hero)],
   );
 }
-for (const kind of BOSS_KINDS) {
+for (const kind of TANK_BOSS_KINDS) {
   BUILDERS.push(
     [`boss composite ${kind}`, () => buildBossCompositeFrames(kind)],
     [`boss death ${kind}`, () => buildBossDeathFrames(kind)],

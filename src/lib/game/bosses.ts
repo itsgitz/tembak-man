@@ -1,15 +1,29 @@
-// Stage bosses. Pure data: no three, no svelte.
+// Boss kinds. Pure data: no three, no svelte.
 
-export const BOSS_KINDS = ['komodo', 'truk', 'kumbang'] as const;
-export type BossKind = (typeof BOSS_KINDS)[number];
+/** Bosses drawn as tanks (ground bosses). */
+export const TANK_BOSS_KINDS = ['komodo', 'truk', 'kumbang'] as const;
+export type TankBossKind = (typeof TANK_BOSS_KINDS)[number];
 
-export const DEFAULT_BOSS: BossKind = 'truk';
+/** Bosses that fly over the arena. */
+export const FLYING_BOSS_KINDS = ['capung'] as const;
+export type FlyingBossKind = (typeof FLYING_BOSS_KINDS)[number];
+
+export const BOSS_KINDS = [...TANK_BOSS_KINDS, ...FLYING_BOSS_KINDS] as const;
+export type BossKind = TankBossKind | FlyingBossKind;
+
+export const DEFAULT_BOSS: TankBossKind = 'truk';
 
 export const BOSS_NAMES: Record<BossKind, string> = {
   komodo: 'KOMODO',
   truk: 'TRUK',
   kumbang: 'KUMBANG',
+  capung: 'CAPUNG',
 };
+
+/** True for a boss that flies (capung). */
+export function isFlyingBoss(kind: BossKind): kind is FlyingBossKind {
+  return (FLYING_BOSS_KINDS as readonly string[]).includes(kind);
+}
 
 /** Picks one boss from a stage's list. `random` returns [0, 1); injected so tests can fix the pick. */
 export function pickBossKind(kinds: readonly BossKind[], random: () => number = Math.random): BossKind {

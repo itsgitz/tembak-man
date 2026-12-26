@@ -16,7 +16,7 @@ import {
   buildBossMuzzleFrames,
   buildBossTrackFrames,
   buildBossTurretFrames,
-  type BossKind,
+  type TankBossKind,
 } from './boss-frames.js';
 import { BOSS_SKINS } from './bosses/index.js';
 
@@ -41,7 +41,7 @@ function bodySprite(key: string, build: SheetBuild, order: number): SpriteMesh {
 }
 
 /** Sheet key per kind: the sprite cache must not mix two bosses. */
-function keyOf(name: string, kind: BossKind): string {
+function keyOf(name: string, kind: TankBossKind): string {
   return `boss-${name}-${kind}`;
 }
 
@@ -138,7 +138,7 @@ function dieBoss(
 }
 
 // Local x is centred on the hitbox (boss w = 4): the group origin is at hitbox bottom-centre.
-export function createBossMesh(kind: BossKind = DEFAULT_BOSS): THREE.Group {
+export function createBossMesh(kind: TankBossKind = DEFAULT_BOSS): THREE.Group {
   const group = new THREE.Group();
 
   const hull = bodySprite(keyOf('hull', kind), () => buildBossHullFrames(kind), 1);

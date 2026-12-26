@@ -1151,12 +1151,15 @@
   /* Stage clear and victory wait 1.3 s so the boss death animation plays first.
      Reduced motion: no fade, the overlay still appears at the same delay. */
   .overlay--delayed { animation: overlay-in 0.35s ease-out 1.3s both; }
+  /* the flying boss falls for about 2.2 s before the victory screen appears */
+  .overlay--victory.overlay--delayed { animation-delay: 2.4s; }
   @keyframes overlay-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) {
     .overlay--delayed { animation: overlay-in 0.001s linear 1.3s both; }
+    .overlay--victory.overlay--delayed { animation-delay: 2.4s; }
   }
 
   /* touch devices have no keyboard: the key hints would only sit on top of the art */

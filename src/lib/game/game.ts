@@ -21,7 +21,7 @@ import { createThrower } from './entities/thrower.js';
 import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
-import { createArena, bossSpawnInArena, clampCameraCentre, clampX, MID_ARENA_HALF, type Arena } from './systems/arena.js';
+import { createArena, bossSpawnInArena, clampCameraCentre, clampX, MID_ARENA_HALF, ARENA_WALL_MARGIN, type Arena } from './systems/arena.js';
 import { pitRespawnX, RESPAWN_INVINCIBILITY_MS } from './systems/respawn.js';
 import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, advanceStage, resetForStage, setPrisonersFreed, setPrisonersTotal } from './state.svelte.js';
 import { createPickup } from './entities/pickup.js';
@@ -29,12 +29,11 @@ import { createPrisoner } from './entities/prisoner.js';
 import { createRewardDrop } from './entities/reward-item.js';
 import { nextEntityId } from './entities/ids.js';
 import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
-import { pickBossKind, BOSS_NAMES, type BossKind } from './bosses.js';
+import { pickBossKind, BOSS_NAMES, isFlyingBoss, type BossKind } from './bosses.js';
+import { createFlyingBoss, FLYING_BOSS_W } from './entities/flying-boss.js';
 import { isEnemy } from './enemies.js';
 import { DEFAULT_HERO, type HeroId } from './heroes.js';
 import { STAGES } from './stages/index.js';
-/** Gap, in world units, between the hero and a boss-arena wall. */
-const ARENA_WALL_MARGIN = 3;
 // stage clear shows for the boss death (1.4 s) plus about 1.8 s of text before the next stage starts
 export const STAGE_CLEAR_MS = 3200;
 /** Longest frame the stage-clear countdown counts, so a background tab cannot skip it. */
@@ -169,10 +168,7 @@ export function createGame(
         midBossSpawned = true;
         const trigPlayer = entities.find(e => e.type === 'player' && e.alive);
         arena = createArena(stage.midBoss.spawnX, trigPlayer ? trigPlayer.x : stage.midBoss.spawnX, MID_ARENA_HALF);
-        for (const ent of entities) {
-          if (!ent.alive || !isEnemy(ent.type)) continue;
-          if (ent.x + ent.w <= arena.left || ent.x >= arena.right) { ent.leftBehind = true; ent.alive = false; }
-        }
+        removeEnemiesOutsideArena(arena);
         const spawnX = bossSpawnInArena(stage.midBoss.spawnX, cameraX, halfView, arena, MID_BOSS_W);
         entities.push(createMidBoss(spawnX, stage.midBoss.spawnY, stage.midBoss.kind, stage.midBoss.hp));
         setBossName(MID_BOSSES[stage.midBoss.kind].name);
@@ -189,9 +185,15 @@ export function createGame(
         bossLocked = true;
         const trigPlayer = entities.find(e => e.type === 'player' && e.alive);
         arena = createArena(stage.bossTrigger.bossSpawnX, trigPlayer ? trigPlayer.x : stage.bossTrigger.bossSpawnX);
-        const spawnX = bossSpawnInArena(stage.bossTrigger.bossSpawnX, cameraX, halfView, arena);
+        removeEnemiesOutsideArena(arena);
+        const flyingBoss = isFlyingBoss(stageBoss);
+        const spawnX = bossSpawnInArena(stage.bossTrigger.bossSpawnX, cameraX, halfView, arena, flyingBoss ? FLYING_BOSS_W : undefined);
         // stage clear is resolved once in the post-collision path above, not by the boss AI callback
-        entities.push(createBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => {}, stageBoss));
+        if (isFlyingBoss(stageBoss)) {
+          entities.push(createFlyingBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp));
+        } else {
+          entities.push(createBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => {}, stageBoss));
+        }
         setBossName(BOSS_NAMES[stageBoss]);
         // spawn end-gate entity (collision handler already handles it)
         entities.push({
@@ -284,6 +286,14 @@ export function createGame(
     camera: { get x() { return cameraX; }, get halfView() { return halfView; } },
     get arena() { return arena; },
   };
+
+  /** Removes regular enemies outside the arena quietly: no points, no death event. */
+  function removeEnemiesOutsideArena(bossArena: Arena): void {
+    for (const ent of entities) {
+      if (!ent.alive || !isEnemy(ent.type)) continue;
+      if (ent.x + ent.w <= bossArena.left || ent.x >= bossArena.right) { ent.leftBehind = true; ent.alive = false; }
+    }
+  }
 
   /** Adds points to the run (the saved high score) and to the HUD. */
   function addPoints(pts: number): void {

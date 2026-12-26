@@ -159,6 +159,7 @@ While `up` is held, the player fires straight up instead of forward.
 
 - Each life starts with `MAX_GRENADES` (10) grenades. A throw uses one. At 0 the throw does nothing: no event, no cooldown.
 - Refill to 10 at stage start, on pit respawn, and after a hit that costs a life.
+- A pit fall (`player.y < PIT_DEATH_Y`) kills the hero, costs one life, emits `player-hit`, and with lives left spawns a fresh player at `systems/respawn.ts` `pitRespawnX(stage.ground, deathCx, heroW)`: the ground segment with the greatest right edge at or before the hero's centre x, at `right - 4 - heroW` but never before `segment.x + 1` (or 5 if none). During a boss fight the respawn stays at `arena.left + 1`. The new hero faces right, starts at y = 1, and is invincible for `RESPAWN_INVINCIBILITY_MS` 2000 ms. The camera follows by its normal easing. Platforms in a pit do not count.
 - `gameState.grenades` mirrors the player value each update, for the HUD.
 
 Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, sets flag on `keydown` and expects game core to consume (reset) it after one tick.
@@ -252,10 +253,22 @@ Boss death (hp ≤ 0) → triggers stage-clear (or victory for the last stage) v
 - Render: `render/factories/mid-boss-frames.ts` + `mid-boss-mesh.ts`; baked per stage in `render/prewarm.ts`.
 - Stage order lives in `stages/index.ts` (`STAGES = [stage1, stage2, stage3]`). Clearing stage 2 starts stage 3 and keeps lives and score; clearing stage 3 shows victory.
 
+### Flying boss (stage 3: CAPUNG)
+
+- Boss kinds (`bosses.ts`): `TANK_BOSS_KINDS` (`komodo`, `truk`, `kumbang`) drive the tank art; `FLYING_BOSS_KINDS` is `['capung']`; `BOSS_KINDS` is both lists and `isFlyingBoss(kind)` tells them apart. `bossPhaseFor(hp, hpMax)` in `systems/boss-ai.ts` is the shared 66 % / 33 % phase rule (phase 1 above 66 %, 2 at or below 66 %, 3 at or below 33 %) used by both the tank boss AI and CAPUNG.
+- `entities/flying-boss.ts` `createFlyingBoss(x, y, hp)`: `type: 'boss'`, `bossKind: 'capung'`, hitbox 5 x 2, hovers at y = 7.5 with a ±0.25 bob and never descends while alive (a jumping hero cannot touch it). It does not attack without a live hero.
+- States use `midState`/`attack`/`stateMs`/`telegraph`/`facingRight`/`muzzleFlash` hints. `approach` flies toward a station above the hero with ±3 sway at 4 u/s (9 u/s while any part is outside `world.camera.x ± halfView`), clamped to the arena. It can start `windup` only after 900 ms and only while `isOnScreen`, or at 1800 ms on screen even away from the station. `windup` is 700 ms (`telegraph`, x still). `attack` runs the chosen pattern. `recover` is 900 ms almost still, then `approach` again. `attack` values are the union `FlyingBossAttack` (`aim`, `bombs`, `rain`); `MidBossAttack` is unchanged.
+- Pattern order by phase, with a change taking effect at the next attack: phase 1 `aim`; phase 2 `bombs`, `aim`; phase 3 `rain`, `bombs`, `aim`.
+- `aim` (all phases): at the end of the wind-up it locks the hero's centre (x and hitbox centre y). The chin gun fires 3 `bullet-enemy` 150 ms apart at 11 u/s toward that locked point (0.4 x 0.4, 80 ms muzzle flash). A moving hero is missed.
+- `bombs` (phases 2 and 3): flies at 9 u/s toward the hero and past him (if the hero is directly below, toward the side with more arena room), dropping up to 5 `grenade-enemy` with `vx: 0, vy: 0, landY: 1` — the first at once, then one every 6.5 units — and emits `enemy-throw` per bomb. It stops at 5 bombs, the arena wall, or the view edge, then recovers. With the 1.6 blast radius the gap midway between two bombs is safe.
+- `rain` (phase 3 only): two waves 1400 ms apart. Each wave spawns vertical `bullet-enemy` at y = 12.5 (`vx: 0, vy: -8`, 0.4 x 0.5) every 1.4 units across hero centre ±9 clamped to the arena, except a gap 4 units wide. The gap centre is 3.5 units from the hero centre at spawn, alternating sides per wave; it must lie in the hero's walk range (`arena walls + ARENA_WALL_MARGIN`), so if one side has no room the other is used. The hero (8 u/s) can always reach the gap in time. The wind-up art shows tail flares glowing.
+- `game.ts`: at the stage boss trigger (`isFlyingBoss`) it creates the arena, quietly removes regular enemies outside it, spawns CAPUNG with its own width (5) and the stage `bossSpawnY` 7.5, sets the HUD name and bar, and emits `boss-phase` on phase changes (music and shake). Defeat uses the same post-collision path: 5000 points and stage clear/victory once.
+- Art and death: `render/factories/capung-frames.ts` (104 x 56 frames: 4-frame rotor loop, distinct aim/bombs/rain wind-ups, attacks, recover, hit, damage variants `D`/`DD` for phase 2 smoke and dents and phase 3 fire and cracked eye) + `capung-mesh.ts` (rotor blur, nose-down tilt when moving, hit flash never hides a wind-up). Death lasts `CAPUNG_DIE_MS` 2200 ms: rotors stop, it spins down from its height to y = 1 with smoke/fire, crashes at `CAPUNG_CRASH_MS` 1650 ms with a second `boss` FX burst and shake through the renderer, and blinks out. `explodeAtStart` fires the first burst. Prewarm bakes it in the stage 3 task. The victory overlay waits 2.4 s (`+page.svelte`), so the fall plays first; stage clear keeps 1.3 s.
+
 ## Heroes and Bosses
 
 - Heroes (`src/lib/game/heroes.ts`) play the same. The player entity has an optional `hero` hint; the renderer draws it with `createPlayerMesh(hero)`. Core code never imports three or svelte.
-- Bosses: `StageConfig.bosses` lists the kinds for a stage. `pickBossKind(kinds, random)` picks one at stage start. The boss entity has an optional `bossKind` hint. AI, hitbox and HP do not depend on the kind.
+- Bosses: `StageConfig.bosses` lists the kinds for a stage. `pickBossKind(kinds, random)` picks one at stage start. The boss entity has an optional `bossKind` hint. Stage 1 picks from the tank bosses `komodo`/`kumbang`, stage 2 has `truk`, and stage 3 has the flying boss `capung` (`BOSS_NAMES`: KOMODO, TRUK, KUMBANG, CAPUNG).
 - Hero storage: `readStoredHero` / `writeStoredHero` on `localStorage['tembakMan:hero']`. A missing, throwing or unknown value reads as the default (`caping`).
 - Selection screen: `HeroSelect.svelte` (the `select` screen). Its rules are in `CLAUDE.md`.
 
@@ -277,7 +290,7 @@ Boss death (hp ≤ 0) → triggers stage-clear (or victory for the last stage) v
 
 - Player starts with 3 lives
 - On hit: invincibility frames (1.5s), then if lives reach 0 → game-over
-- No respawning during boss fight — player has one attempt per boss encounter per run
+- A pit fall during a boss fight respawns at `arena.left + 1`; the boss stays and the arena remains
 
 ### High Score (localStorage)
 

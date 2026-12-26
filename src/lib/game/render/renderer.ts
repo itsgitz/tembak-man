@@ -9,6 +9,8 @@ import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factorie
 import { createShieldSoldierMesh } from './factories/shield-soldier-mesh.js';
 import { createBossMesh } from './factories/boss-mesh.js';
 import { createMidBossMesh } from './factories/mid-boss-mesh.js';
+import { createCapungMesh } from './factories/capung-mesh.js';
+import { isFlyingBoss } from '../bosses.js';
 import { createFXPool, createBulletMeshPool, BULLET_LOOK, ROCKET_SMOKE_MS } from './factories/fx-mesh.js';
 import type { FXKind } from './factories/fx-mesh.js';
 import type { SpriteMesh } from './pixel/sprite.js';
@@ -75,6 +77,8 @@ interface DyingEntry {
   parts?: AnimatedParts;
   die?: DieFn;
   explodeAtStart: boolean;
+  groundBurstMs?: number;
+  groundBurstDone: boolean;
   local: AnimLocal;
 }
 
@@ -146,7 +150,12 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
       case 'enemy-thrower': return createThrowerMesh();
-      case 'boss': return entity.midBoss ? createMidBossMesh(entity.midBoss) : createBossMesh(entity.bossKind);
+      case 'boss': {
+        if (entity.midBoss) return createMidBossMesh(entity.midBoss);
+        const kind = entity.bossKind ?? 'truk';
+        if (isFlyingBoss(kind)) return createCapungMesh();
+        return createBossMesh(kind);
+      }
       case 'bullet-player': return bulletPool.acquire(entity.weapon ?? 'pistol');
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();
@@ -223,6 +232,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
               parts: entry.parts,
               die: entry.mesh.userData.die as DieFn | undefined,
               explodeAtStart,
+              groundBurstMs: entry.mesh.userData.groundBurstMs as number | undefined,
+              groundBurstDone: false,
               local: entry.local,
             });
             meshMap.delete(id);
@@ -338,6 +349,13 @@ export function createRenderer(ctx: SceneContext): Renderer {
         const d = dying[i];
         d.life -= dt;
         const elapsed = Math.min(d.total, d.total - d.life);
+        if (d.groundBurstMs !== undefined && !d.groundBurstDone && elapsed >= d.groundBurstMs) {
+          d.groundBurstDone = true;
+          fxPool.explode(d.mesh.position.x, 1 + 0.75, 'boss');
+          shakeIntensity = 0.7;
+          shakeDuration = 300;
+          shakeTotalMs = 300;
+        }
         if (d.die && d.parts) {
           // the die function owns position and rotation
           d.die(d.mesh, d.parts, elapsed, d.local);

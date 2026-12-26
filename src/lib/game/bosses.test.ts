@@ -1,10 +1,16 @@
 import { test, expect } from 'bun:test';
-import { BOSS_KINDS, DEFAULT_BOSS, BOSS_NAMES } from './bosses.js';
+import { BOSS_KINDS, TANK_BOSS_KINDS, FLYING_BOSS_KINDS, DEFAULT_BOSS, BOSS_NAMES, isFlyingBoss } from './bosses.js';
 
 test('boss kinds have names and a valid default', () => {
   expect(BOSS_KINDS).toContain(DEFAULT_BOSS);
   expect(DEFAULT_BOSS).toBe('truk');
   for (const k of BOSS_KINDS) expect(BOSS_NAMES[k]).toBe(BOSS_NAMES[k].toUpperCase());
+  expect(BOSS_KINDS).toEqual([...TANK_BOSS_KINDS, ...FLYING_BOSS_KINDS]);
+  expect(TANK_BOSS_KINDS).toEqual(['komodo', 'truk', 'kumbang']);
+  expect(FLYING_BOSS_KINDS).toEqual(['capung']);
+  expect(BOSS_NAMES.capung).toBe('CAPUNG');
+  expect(isFlyingBoss('capung')).toBe(true);
+  for (const k of TANK_BOSS_KINDS) expect(isFlyingBoss(k)).toBe(false);
 });
 
 import { pickBossKind } from './bosses.js';

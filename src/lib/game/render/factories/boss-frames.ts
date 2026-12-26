@@ -3,7 +3,7 @@
 // Frames are BOSS_FW x BOSS_FH px. Bottom-centre = group origin (ground line).
 
 import { Pix, PX_PER_UNIT, RAMPS } from '../pixel/pix.js';
-import { DEFAULT_BOSS, type BossKind } from '../../bosses.js';
+import { DEFAULT_BOSS, type TankBossKind } from '../../bosses.js';
 import { BOSS_SKINS } from './bosses/index.js';
 import {
   BOSS_FW,
@@ -15,7 +15,7 @@ import {
 } from './bosses/tank-space.js';
 
 export { BOSS_FW, BOSS_FH, BOSS_FLASH_PX, BOSS_MUZZLE_PX, BOSS_TURRET_PX, BOSS_CANNON_PX, DEFAULT_BOSS };
-export type { BossKind };
+export type { TankBossKind };
 
 const OL = 0x120c14;
 
@@ -44,7 +44,7 @@ function scaleColour(c: number, f: number): number {
 }
 
 /** Hull at two idle poses: the second drops the whole hull 1 px (engine shake or breath). */
-function hullFrames(kind: BossKind, dmg: number): Pix[] {
+function hullFrames(kind: TankBossKind, dmg: number): Pix[] {
   const base = BOSS_SKINS[kind].hull(dmg);
   const shaken = new Pix(BOSS_FW, BOSS_FH).blit(base, 0, 1);
   return [base, shaken];
@@ -89,25 +89,25 @@ function muzzleChargeFrame(f: number): Pix {
 
 // ---- sheet builders (pure) ---------------------------------------------------
 
-export function buildBossHullFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossHullFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   const d3 = hullFrames(kind, 3);
   return withVariants({ d1: hullFrames(kind, 1), d2: hullFrames(kind, 2), d3 }, d3[0]);
 }
 
 /** 'roll' is the moving cycle (4 steps). 'still' is the stopped pose, so legs and wheels rest when the boss stops. */
-export function buildBossTrackFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossTrackFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   const skin = BOSS_SKINS[kind];
   const frames = [0, 1, 2, 3].map((f) => skin.tracks(f));
   return withVariants({ roll: frames, still: [frames[0]] }, frames[0]);
 }
 
-export function buildBossTurretFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossTurretFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   const skin = BOSS_SKINS[kind];
   const d3 = skin.turret(3);
   return withVariants({ d1: [skin.turret(1)], d2: [skin.turret(2)], d3: [d3] }, d3);
 }
 
-export function buildBossCannonFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossCannonFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   const c = BOSS_SKINS[kind].cannon();
   return withVariants({ idle: [c] }, c);
 }
@@ -120,7 +120,7 @@ export function buildBossMuzzleFrames(): Record<string, Pix[]> {
 }
 
 /** Eyes: 'eyes' and 'hot' for phases 1-2. 'broken' and 'brokenhot' are the phase 3 look (one eye destroyed). */
-export function buildBossEyeFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossEyeFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   const skin = BOSS_SKINS[kind];
   return {
     eyes: [skin.eyes(false, 0, false), skin.eyes(false, 1, false)],
@@ -130,7 +130,7 @@ export function buildBossEyeFrames(kind: BossKind = DEFAULT_BOSS): Record<string
   };
 }
 
-export function buildBossFxFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossFxFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   const skin = BOSS_SKINS[kind];
   return {
     f2: [0, 1, 2, 3].map((f) => skin.fx(2, f)),
@@ -139,7 +139,7 @@ export function buildBossFxFrames(kind: BossKind = DEFAULT_BOSS): Record<string,
 }
 
 /** All layers, keyed by layer name. Each value is a sheet ready for bakeSheet(). */
-export function buildBossFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Record<string, Pix[]>> {
+export function buildBossFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Record<string, Pix[]>> {
   return {
     hull: buildBossHullFrames(kind),
     tracks: buildBossTrackFrames(kind),
@@ -152,7 +152,7 @@ export function buildBossFrames(kind: BossKind = DEFAULT_BOSS): Record<string, R
 }
 
 /** Full assembled boss per phase for contact sheets. Anims: phase1..3, and phase1hit..phase3hit. */
-export function buildBossCompositeFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossCompositeFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   const out: Record<string, Pix[]> = {};
   for (let phase = 1; phase <= 3; phase++) {
     const frame = composeBoss(kind, phase);
@@ -162,7 +162,7 @@ export function buildBossCompositeFrames(kind: BossKind = DEFAULT_BOSS): Record<
   return out;
 }
 
-function composeBoss(kind: BossKind, phase: number): Pix {
+function composeBoss(kind: TankBossKind, phase: number): Pix {
   const skin = BOSS_SKINS[kind];
   const dmg = phase;
   const p = new Pix(BOSS_FW, BOSS_FH);
@@ -238,7 +238,7 @@ function transformLayer(src: Pix, pivotX: number, pivotY: number, rot: number, d
 
 const DEATH_STEPS_MS = [0, 150, 300, 500, 750, 1000, 1250, 1380];
 
-function deathFrame(kind: BossKind, t: number): Pix {
+function deathFrame(kind: TankBossKind, t: number): Pix {
   const pose = bossDeathPose(t);
   const out = new Pix(BOSS_FW, BOSS_FH);
   if (!pose.visible) return out;
@@ -260,6 +260,6 @@ function deathFrame(kind: BossKind, t: number): Pix {
 }
 
 /** Death sequence, 8 steps across the 1.4 s die animation. Anim 'death'. */
-export function buildBossDeathFrames(kind: BossKind = DEFAULT_BOSS): Record<string, Pix[]> {
+export function buildBossDeathFrames(kind: TankBossKind = DEFAULT_BOSS): Record<string, Pix[]> {
   return { death: DEATH_STEPS_MS.map((t) => deathFrame(kind, t)) };
 }

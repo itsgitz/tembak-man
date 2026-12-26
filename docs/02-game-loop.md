@@ -20,6 +20,8 @@ requestAnimationFrame fires
 
 **Why fixed timestep:** collision detection and entity velocities behave consistently regardless of frame rate. A player bullet travels the same distance per simulated second on a 30 Hz phone as on a 120 Hz desktop.
 
+**Render time:** rendering still gets the real elapsed frame time. `game.ts` passes `frameMs` (elapsed ms clamped to 0..50; 0 on the first frame and on the first frame after resume) as the 4th argument of `onRender`, and `+page.svelte` passes it to `renderer.renderFrame(..., frameMs)`. Animation, FX, shake and snow therefore run at one real-time speed on 60 Hz, 120 Hz and slower screens. The simulation tick keeps its fixed 16 ms step.
+
 **Spiral-of-death guard:** if the tab loses focus and resumes after several seconds, `elapsed` would be huge and cause thousands of update ticks in one frame. Clamping elapsed to 250ms prevents this at the cost of one brief "slow" frame.
 
 ## Loop Lifecycle
@@ -88,7 +90,9 @@ On transition **into** `playing` from `stage-clear`:
 - Advance stage index
 - Load the next stage's config
 - Carry score and lives forward
-- Reset entities (clear all except player; respawn player at the stage start)
+- Reset entities and spawn the player at the stage start
+
+A pit fall does not reset the stage. The hero loses one life and respawns on the ground just before that pit (`systems/respawn.ts`), or at `arena.left + 1` during a boss fight, invincible for 2000 ms.
 
 Stage clear runs a countdown (`STAGE_CLEAR_MS`, 3.2 s) inside `gameLoop`. It drops by at most 250 ms per frame, and the next stage starts when it reaches 0. No timer is used, so `stop()` or a pause stops the countdown.
 

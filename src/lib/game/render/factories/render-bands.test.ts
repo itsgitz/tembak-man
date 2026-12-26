@@ -5,6 +5,7 @@ import { createPlayerMesh } from './player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './enemy-meshes.js';
 import { createBossMesh } from './boss-mesh.js';
 import { createMidBossMesh } from './mid-boss-mesh.js';
+import { createCapungMesh } from './capung-mesh.js';
 import { createGrenadeMesh } from './grenade-mesh.js';
 import { createPrisonerMesh } from './prisoner-mesh.js';
 import { createRewardMesh } from './reward-mesh.js';
@@ -62,6 +63,7 @@ describe('render bands', () => {
     inBand('boss', orders(createBossMesh('kumbang')));
     inBand('boss', orders(createMidBossMesh('celeng')));
     inBand('boss', orders(createMidBossMesh('bajaj')));
+    inBand('boss', orders(createCapungMesh()));
     inBand('grenade', orders(createGrenadeMesh()));
     inBand('prisoner', orders(createPrisonerMesh()));
     inBand('pickup', orders(createRewardMesh('grenades')));

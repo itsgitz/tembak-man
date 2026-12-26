@@ -4,6 +4,7 @@ import type { BossKind } from './bosses.js';
 import type { BlastDef, WeaponId } from './weapons.js';
 import type { Reward } from './rewards.js';
 import type { MidBossKind, MidBossAttack } from './mid-bosses.js';
+import type { FlyingBossAttack } from './entities/flying-boss.js';
 
 /** Where a prisoner is in its rescue. */
 export type PrisonerState = 'tied' | 'freed' | 'running';
@@ -63,8 +64,8 @@ export interface Entity {
   leftBehind?: boolean;
   /** Which mid-boss this boss entity is drawn as (type stays 'boss'). */
   midBoss?: MidBossKind;
-  /** Mid-boss attack currently winding up, running or recovering. */
-  attack?: MidBossAttack;
+  /** Boss attack currently winding up, running or recovering (mid-boss or flying boss). */
+  attack?: MidBossAttack | FlyingBossAttack;
   /** Mid-boss state (render hint). */
   midState?: 'approach' | 'windup' | 'attack' | 'recover';
   /** Damage a player bullet does to a boss. Missing means the default (10). */

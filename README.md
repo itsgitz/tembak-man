@@ -37,7 +37,7 @@ On phones that support it, the game vibrates briefly for a hero hit, an explosio
 | `C` | Throw a grenade |
 | `P` or `Esc` | Pause or continue |
 
-You have 3 lives, and 10 grenades for each life.
+You have 3 lives, and 10 grenades for each life. If you fall in a pit, you lose a life and return to the ground just before that pit, briefly invincible.
 
 A wooden ammo crate with a teal band holds a machine gun: it fires faster, uses one round per shot, and holds up to 200 rounds. When the rounds run out, or you lose a life, you go back to the normal gun.
 
@@ -50,6 +50,8 @@ Shield soldier: his riot shield stops bullets from the front. When you are close
 Grenadier: a grenadier on a platform (or the ground) waits for the hero to come within 15 units, never throws from off screen, shows a 0.6 s wind-up with a red and yellow blink, then lobs a dark red grenade in an arc to where the hero's feet were. It bursts there after 1.1 s. A hero who stands still is hit; a hero who runs away is not. The blast never hurts enemies, prisoners or crates.
 
 The three stages are Jungle Outpost, Industrial Fortress and Snow Summit. Each stage has a mid-boss that blocks the way before the final boss. Stage 1 has CELENG, an armoured wild boar with a back mortar that charges and lobs two grenades. Stage 2 has BAJAJ, an armoured orange and blue three-wheeler with a roof gun that charges and fires a low three-shot burst (crouch to pass under it). Stage 3 has CELENG again, toughened to 360 hp. They warn before each attack, hold the camera in an arena, and drop 2000 points when they fall. The way opens, and the final boss still waits at the end.
+
+The final boss of stage 3 is CAPUNG, an armoured dragonfly gunship. It hovers out of reach, so aim up with `↑` or `W` and move to avoid its attacks. It warns before every attack, and its three phases add new ones: aimed chin-gun bursts, bombs dropped along a pass with a safe gap between them, and two waves of vertical rain with a four-unit gap. Its victory shows after its long fall and crash.
 
 Tied prisoners wait in each stage. Touch one to free it: it gives 300 points and drops a reward (a weapon, 5 grenades, or bonus points), then runs away. You can carry up to 20 grenades.
 
@@ -88,8 +90,8 @@ bun run preview   # serve the production build → http://localhost:4173
 src/
   lib/
     game/
-      entities/     player, enemies, boss, bullets, grenades, terrain
-      systems/      input, collision, scoring, spawning, boss AI, boss arena
+      entities/     player, enemies, bosses, bullets, grenades, terrain
+      systems/      input, collision, scoring, spawning, boss AI, arena, respawn
       stages/       stage data and its checks
       audio/        synthesised sound effects and music
       render/       Three.js scene, sprites, effects, backgrounds

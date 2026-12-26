@@ -2,11 +2,12 @@ import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
 import { createShieldSoldierMesh } from './factories/shield-soldier-mesh.js';
 import { createBossMesh } from './factories/boss-mesh.js';
+import { createCapungMesh } from './factories/capung-mesh.js';
 import { createMidBossMesh } from './factories/mid-boss-mesh.js';
 import type { MidBossKind } from '../mid-bosses.js';
 import type { HeroId } from '../heroes.js';
 import { HERO_IDS } from '../heroes.js';
-import type { BossKind } from '../bosses.js';
+import type { TankBossKind } from '../bosses.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createThrowerMesh } from './factories/thrower-mesh.js';
 import { createEnemyGrenadeMesh } from './factories/enemy-grenade-mesh.js';
@@ -41,8 +42,13 @@ export function bakeHero(hero: HeroId): void {
 }
 
 /** Bake one boss kind's sprite sheets. Idempotent. */
-export function bakeBoss(kind: BossKind): void {
+export function bakeBoss(kind: TankBossKind): void {
   createBossMesh(kind);
+}
+
+/** Bake the flying boss sprite sheets. Idempotent. */
+export function bakeCapung(): void {
+  createCapungMesh();
 }
 
 /** Bake one mid-boss kind's sprite sheet. Idempotent. */
@@ -106,6 +112,7 @@ const STAGE_THREE_TASKS: (() => void)[] = [
   () => { createPlatformMesh(PROBE, SNOW); },
   () => { terrainFrames(SNOW); },
   () => { bakeScenery(SNOW); },
+  () => { bakeCapung(); },
 ];
 
 /** Number of leading tasks that START must finish before the first frame of stage 1. */

@@ -178,13 +178,13 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 
 **Theme and art:** `snow`, a military base high on a snowy mountain at night. Its own sky (stars, moon, aurora), scenery, terrain, falling snow and music. Ground is blue-white snow over frozen earth and blue ice; platforms are snow-covered timber beams.
 
-**Weapon crates:** `{ x: 34, y: 1 }` machine gun, `{ x: 46, y: 4 }` shotgun on the platform x 40..52, `{ x: 92, y: 5 }` rocket on the platform x 90..102, `{ x: 108, y: 1 }` machine gun, `{ x: 150, y: 1 }` shotgun, `{ x: 203, y: 5 }` rocket on the platform x 200..212, `{ x: 224, y: 1 }` machine gun.
+**Weapon crates:** `{ x: 34, y: 1 }` machine gun, `{ x: 46, y: 4 }` shotgun on the platform x 40..52, `{ x: 92, y: 5 }` rocket on the platform x 90..102, `{ x: 108, y: 1 }` machine gun, `{ x: 150, y: 1 }` shotgun, `{ x: 203, y: 5 }` rocket on the platform x 200..212, `{ x: 234, y: 1 }` machine gun inside the boss arena.
 
 **Prisoners:** `{ x: 42, y: 4 }` 1000 points on the platform x 40..52, `{ x: 82, y: 1 }` 5 grenades, `{ x: 155, y: 4 }` rocket on the platform x 152..162, `{ x: 165, y: 7 }` 1000 points on the platform x 163..173, `{ x: 210, y: 5 }` 5 grenades on the platform x 200..212.
 
 **Mid-boss:** `{ kind: 'celeng', triggerX: 125, spawnX: 130, spawnY: 1, hp: 360 }` — arena `[113, 147]`, 360 hp (override), attacks charge then mortar. Regular spawns are clear of the arena: the soldiers at x 103 end at 105 and the next group starts at x 154.
 
-**Bosses:** `['truk', 'komodo', 'kumbang']` until the flying boss is added. One is picked at random per run.
+**Bosses:** `['capung']` — CAPUNG, the flying dragonfly gunship. `bossTrigger` has `bossSpawnX: 250`, `bossSpawnY: 7.5`, hp 600. It hovers at 7.5 and never descends while alive, so the hero must aim up. Attacks by phase: phase 1 aimed chin gun (3 bullets 150 ms apart); phase 2 adds a bombing pass (up to 5 bombs every 6.5 units, safe gap between); phase 3 starts with two vertical rain waves 1400 ms apart (4-unit gap 3.5 off the hero centre, sides alternate). The other tank bosses are not used in stage 3. The boss arena is `[228, 272]` around spawnX 250; every regular spawn stays before x 228.
 
 **Setting:** snow mountain base. Uses every current enemy type, with two pits and six platforms. The first pit is 6 units wide (x 70..76); the second is 16 units wide (x 176..192) and is crossed in two jumps via the platform at x 181..187 (top 3).
 
@@ -216,12 +216,12 @@ Platforms: x=40 (y=3,w=12), x=90 (y=4,w=12), x=152 (y=3,w=10),
 | 208 | grenadier | 1 |  | on the platform top at y=5 |
 | 216 | soldier | 2 | spread |  |
 | 222 | turret | 1 |  |  |
-| 228 | soldier | 1 |  |  |
-| 234 | drone | 2 | staggered | altitude=6 |
+| 225 | soldier | 1 |  |  |
+| 214 | drone | 2 | staggered | altitude=9 |
 
-- `bossTrigger.x = 240` — locks camera, spawns boss at x=250
+- `bossTrigger.x = 240` — locks camera, spawns CAPUNG at x = 250, y = 7.5 (flying)
 - `endGate.x = 275`, `type = 'boss-cleared'`
-- Boss HP: 600. Same 3-phase thresholds.
+- Boss HP: 600. Same 3-phase thresholds; phase changes use the shared `bossPhaseFor` (66 % / 33 %).
 - `background`: `{ zDepth: 0, parallaxFactor: 0.2, color: 0x1a2440 }`, `{ zDepth: 5, parallaxFactor: 0.5, color: 0x2a3a5e }`
 
 ## Difficulty Pacing Notes

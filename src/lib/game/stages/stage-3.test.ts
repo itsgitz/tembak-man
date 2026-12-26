@@ -91,8 +91,11 @@ describe('stage 3 data', () => {
     expect(stage3.theme).toBe('snow');
     expect(stage3.length).toBe(280);
     expect(stage3.cameraMaxX).toBe(280);
-    expect(stage3.bosses).toEqual(['truk', 'komodo', 'kumbang']);
+    expect(stage3.bosses).toEqual(['capung']);
     expect(stage3.bossHp).toBe(600);
+    expect(stage3.bossTrigger.bossSpawnX).toBe(250);
+    expect(stage3.bossTrigger.bossSpawnY).toBe(7.5);
+    expect(stage3.pickups.find((p) => p.x === 234)?.weapon).toBe('machinegun');
     expect(stage3.midBoss).toEqual({ kind: 'celeng', triggerX: 125, spawnX: 130, spawnY: 1, hp: 360 });
     expect(stage3.endGate).toEqual({ x: 275, type: 'boss-cleared' });
     const types = new Set(stage3.spawns.map((s) => s.type));

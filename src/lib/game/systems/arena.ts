@@ -1,3 +1,5 @@
+/** Gap, in world units, between the hero and a boss-arena wall. */
+export const ARENA_WALL_MARGIN = 3;
 /** Half width of the boss arena, in world units. The arena is 2 × ARENA_HALF wide. */
 export const ARENA_HALF = 22;
 /** Half width of a mid-boss arena, in world units. */

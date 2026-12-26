@@ -1,7 +1,7 @@
 import { test, expect, describe } from 'bun:test';
 import { BOSS_FW, BOSS_FH, buildBossFrames, buildBossCompositeFrames, buildBossHullFrames, buildBossMuzzleFrames, BOSS_MUZZLE_PX, BOSS_FLASH_PX } from './boss-frames.js';
 import { createBossMesh } from './boss-mesh.js';
-import { BOSS_KINDS, DEFAULT_BOSS, type BossKind } from '../../bosses.js';
+import { TANK_BOSS_KINDS, DEFAULT_BOSS, type TankBossKind } from '../../bosses.js';
 import type { Pix } from '../pixel/pix.js';
 import { BOSS_SKINS } from './bosses/index.js';
 
@@ -26,12 +26,12 @@ function bounds(frame: Pix) {
   return { minX, maxX, minY, maxY };
 }
 
-function composite(kind: (typeof BOSS_KINDS)[number], phase: number): Pix {
+function composite(kind: TankBossKind, phase: number): Pix {
   return buildBossCompositeFrames(kind)[`phase${phase}`][0];
 }
 
 describe('boss frames (all kinds)', () => {
-  for (const kind of BOSS_KINDS) {
+  for (const kind of TANK_BOSS_KINDS) {
     test(`${kind}: body layers share one frame size and have the required anims`, () => {
       const layers = buildBossFrames(kind);
       for (const name of ['hull', 'tracks', 'turret', 'cannon', 'eyes', 'fx']) {
@@ -106,7 +106,7 @@ describe('boss frames (all kinds)', () => {
 
   test('the kinds differ from each other in every phase', () => {
     for (const phase of [1, 2, 3]) {
-      const frames = BOSS_KINDS.map((k) => composite(k, phase).data);
+      const frames = TANK_BOSS_KINDS.map((k) => composite(k, phase).data);
       for (let i = 0; i < frames.length; i++) for (let j = i + 1; j < frames.length; j++) {
         expect(frames[i]).not.toEqual(frames[j]);
       }
@@ -119,7 +119,7 @@ describe('boss frames (all kinds)', () => {
 });
 
 describe('damage fire', () => {
-  test.each([...BOSS_KINDS])('%s: no flame burns at ground level', (kind: BossKind) => {
+  test.each([...TANK_BOSS_KINDS])('%s: no flame burns at ground level', (kind: TankBossKind) => {
     for (const phase of [2, 3] as const) for (let f = 0; f < 4; f++) {
       const p = BOSS_SKINS[kind].fx(phase, f);
       for (let y = BOSS_FH - 10; y < BOSS_FH; y++) for (let x = 0; x < BOSS_FW; x++) {

@@ -1,4 +1,6 @@
 import type { WeaponId } from '../../weapons.js';
+import type { MidBossAttack } from '../../mid-bosses.js';
+import type { FlyingBossAttack } from '../../entities/flying-boss.js';
 import type * as THREE from 'three';
 
 export interface AnimatedParts {
@@ -51,8 +53,8 @@ export interface AnimState {
   stateMs?: number;
   /** Milliseconds of white hit-flash left (starts at 80 after an hp drop). Absent when not flashing. */
   hitFlash?: number;
-  /** Mid-boss attack currently running (render hint). */
-  attack?: 'charge' | 'mortar' | 'burst';
+  /** Boss attack currently running (render hint): mid-boss or flying boss. */
+  attack?: MidBossAttack | FlyingBossAttack;
   /** Mid-boss state (render hint). */
   midState?: 'approach' | 'windup' | 'attack' | 'recover';
 }
