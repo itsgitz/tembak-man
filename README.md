@@ -20,9 +20,9 @@ Play in landscape. On Android, the game asks for fullscreen and landscape when y
 |---------|--------|
 | Left thumb, anywhere on the left side | Floating stick: push left or right to run, up to aim up, down to crouch |
 | Large red button | Shoot (hold) |
-| Arrow button | Jump |
+| Jump button (jumping person) | Jump |
 | Blue button | Throw a grenade (fire the tank cannon while driving) |
-| Left stick up + Arrow button | Get out of the tank (push up and tap Jump) |
+| Left stick up + Jump button | Get out of the tank (push up and tap Jump) |
 
 On phones that support it, the game vibrates briefly for a hero hit, an explosion and a boss defeat. Pause has a VIBRATION ON/OFF button, and the setting is remembered.
 

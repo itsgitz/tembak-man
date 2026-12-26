@@ -142,15 +142,26 @@ const COPPER = 0xc8742e;
 const COPPER_LIGHT = 0xe8905a;
 const SPARK = 0xfff0c0;
 
-/** Solid block arrow pointing up, 11x11 px: a wide head over a thick shaft. Used for JUMP. */
+/** Jumping person, 15x15 px: dark side silhouette with one knee up, one leg back, a raised arm and speed lines. */
 export function jumpIcon(): Pix {
-  const p = new Pix(11, 11);
-  for (let r = 0; r <= 5; r++) for (let x = 5 - r; x <= 5 + r; x++) p.px(x, r, DARK);
-  for (let y = 5; y <= 10; y++) for (let x = 3; x <= 7; x++) p.px(x, y, DARK);
-  return p;
-}
-
-/** Bullet facing right, 19x8 px, with two speed lines behind it. Brass case, copper pointed tip. */
+  return new Pix(15, 15).bitmap(0, 0, [
+    '....##......##.',
+    '......####..#..',
+    '.......###..#..',
+    '.......###.#...',
+    '........#.#....',
+    '.......####.#..',
+    '......###.###..',
+    '......#####.#..',
+    '....##......##.',
+    '..##.......###.',
+    '.###...........',
+    '...............',
+    '...............',
+    '..###.....###..',
+    '......###......',
+  ], { '#': DARK });
+}/** Bullet facing right, 19x8 px, with two speed lines behind it. Brass case, copper pointed tip. */
 export function bulletIcon(): Pix {
   const p = new Pix(19, 8);
   // speed lines
