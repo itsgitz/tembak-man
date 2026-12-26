@@ -2,7 +2,7 @@ import { test, expect, describe } from 'bun:test';
 import type { Entity, World } from '../types.js';
 import {
   createSoldier, SOLDIER_ADVANCE_SPEED, SOLDIER_STOP_GAP, SOLDIER_STOP_STEP,
-  SOLDIER_RESUME_GAP, SOLDIER_LEASH, SOLDIER_FIRST_SHOT_MS, SOLDIER_GROUND_MARGIN,
+  SOLDIER_RESUME_GAP, SOLDIER_LEASH, SOLDIER_FIRST_SHOT_MS, SOLDIER_GROUND_MARGIN, SOLDIER_SPACING,
 } from './enemies.js';
 import { createGround, createPlatform } from './terrain.js';
 
@@ -188,5 +188,28 @@ describe('soldier shooting', () => {
     expect(world.spawned.length).toBe(0);
     expect(soldier.alert).toBe(false);
     expect(Math.abs(soldier.x - 10)).toBeLessThanOrEqual(5 + 1e-6);
+  });
+});
+
+describe('soldiers keep apart', () => {
+  test('two groups that meet, and a hero who runs past a pair: never closer than the spacing', () => {
+    for (const heroX of [0, 60]) {
+      const hero = heroAt(heroX);
+      const group = [createSoldier(30, 1, 5, 0), createSoldier(32.4, 1, 5, 1), createSoldier(36, 1, 5, 0), createSoldier(38.4, 1, 5, 1)];
+      const world = makeWorld([hero, ...group]);
+      for (let t = 0; t < 12000; t += 16) {
+        for (const s of group) s.update(16, world);
+        const xs = group.map((s) => s.x).sort((a, b) => a - b);
+        for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1] - 0.8).toBeGreaterThanOrEqual(SOLDIER_SPACING - 1e-6);
+      }
+    }
+  });
+
+  test('patrol stays inside the advance bounds, so he cannot wander into an arena', () => {
+    const soldier = createSoldier(225, 1, 5, 0, { min: 147, max: 227.2 });
+    const world = makeWorld([heroAt(100), soldier]);
+    let max = -Infinity;
+    for (let t = 0; t < 20000; t += 16) { soldier.update(16, world); max = Math.max(max, soldier.x); }
+    expect(max).toBeLessThanOrEqual(227.2);
   });
 });

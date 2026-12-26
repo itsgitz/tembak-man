@@ -972,11 +972,10 @@
     padding: 0;
     width: var(--b);
     height: var(--b);
-    border: 2px solid rgba(244, 238, 220, 0.9);
+    border: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fffdf2, #e2d9bd 50%, #8a7c5e 100%);
-    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22), 0 3px 0 var(--ink);
-    opacity: 0.85;
+    background: none;
+    --face: radial-gradient(circle at 35% 30%, #fffdf2, #e2d9bd 50%, #8a7c5e 100%);
     pointer-events: auto;
     touch-action: none;
     cursor: pointer;
@@ -984,14 +983,31 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+    isolation: isolate; /* keeps the face (z-index -1) inside the button */
+  }
+
+  /* the face is see-through, because enemies arrive behind these buttons; the icon and the badge stay solid */
+  .act::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    box-sizing: border-box;
+    border: 2px solid rgba(244, 238, 220, 0.9);
+    border-radius: 50%;
+    background: var(--face);
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22), 0 3px 0 var(--ink);
+    opacity: 0.5;
   }
 
   /* pressed state is a class (set from the pointer tracker), so it stays correct with several fingers */
   .act.pressed {
-    opacity: 1;
     transform: translateY(3px);
-    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22), 0 1px 0 var(--ink);
     filter: brightness(1.2);
+  }
+  .act.pressed::before {
+    opacity: 0.8;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22), 0 1px 0 var(--ink);
   }
 
   .act :global(canvas) {
@@ -1004,7 +1020,7 @@
     bottom: var(--mb);
     width: var(--s);
     height: var(--s);
-    background: radial-gradient(circle at 35% 30%, #ffc0a6, #d8302a 55%, #7a1420);
+    --face: radial-gradient(circle at 35% 30%, #ffc0a6, #d8302a 55%, #7a1420);
   }
   .act-jump {
     right: calc(var(--mr) + var(--s) + var(--g));
@@ -1013,7 +1029,7 @@
   .act-grenade {
     right: calc(var(--mr) + var(--s) / 2 + (var(--s) / 2 + var(--g) + var(--b) / 2) * 0.7071 - var(--b) / 2);
     bottom: calc(var(--mb) + var(--s) / 2 + (var(--s) / 2 + var(--g) + var(--b) / 2) * 0.7071 - var(--b) / 2);
-    background: radial-gradient(circle at 35% 30%, #d6ecff, #2a6ad8 55%, #1a3a7a);
+    --face: radial-gradient(circle at 35% 30%, #d6ecff, #2a6ad8 55%, #1a3a7a);
   }
 
   .act-grenade.empty {

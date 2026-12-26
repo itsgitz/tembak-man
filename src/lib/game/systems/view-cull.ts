@@ -31,6 +31,18 @@ export function inFightZone(e: Entity, world: World): boolean {
   return e.x + e.w <= right && e.x >= left;
 }
 
+/** True when the entity's whole hitbox is inside the screen (no limit without halfView). */
+export function isWhollyOnScreen(e: Entity, world: World): boolean {
+  const { x: cameraX, halfView } = world.camera;
+  if (halfView === undefined) return true;
+  return e.x + e.w <= cameraX + halfView && e.x >= cameraX - halfView;
+}
+
+/** A player bullet moving left, at least as fast sideways as vertically. Shots upwards are never cut at a side. */
+function movingLeftSideways(vx: number, vy: number): boolean {
+  return vx < 0 && Math.abs(vx) >= Math.abs(vy);
+}
+
 /** A player bullet moving right sets the right zone rule only when it travels at least as fast sideways as vertically. */
 function movingRightSideways(vx: number, vy: number): boolean {
   return vx > 0 && Math.abs(vx) >= Math.abs(vy);
@@ -41,7 +53,7 @@ export function isPlayerBulletOutOfView(
   x: number, vx: number, vy: number, w: number,
   cameraX: number, halfView: number, arenaActive: boolean,
 ): boolean {
-  if (x < cameraX - halfView) return true;
+  if (movingLeftSideways(vx, vy)) return x < cameraX - halfView;
   if (!movingRightSideways(vx, vy)) return false;
   return x + w > fightRightEdge(cameraX, halfView, arenaActive);
 }
@@ -70,7 +82,7 @@ function bulletFade(x: number, vx: number, vy: number, w: number, cameraX: numbe
   let dist: number;
   if (movingRightSideways(vx, vy)) {
     dist = fightRightEdge(cameraX, halfView, arenaActive) - (x + w);
-  } else if (vx < 0) {
+  } else if (movingLeftSideways(vx, vy)) {
     dist = x - (cameraX - halfView);
   } else {
     return 1;
@@ -95,18 +107,12 @@ export function cullBulletsOutOfView(entities: Entity[], cameraX: number, halfVi
 const FIGHT_ZONE_ATTACKERS = new Set<Entity['type']>(['enemy-soldier', 'enemy-turret', 'enemy-drone', 'enemy-thrower']);
 
 /**
- * True when the entity's centre is inside the view. Regular attackers must also be inside the
- * fight zone, so nothing hits the hero from a place the hero's bullets cannot reach. A world
- * without a known view width has no limit. Bosses and shield soldiers keep the full screen rule.
+ * True when an enemy may start an attack. Regular attackers must be wholly inside the fight zone, the same
+ * rule that lets the hero's bullets hurt them. Others need their centre inside the view. A world without a
+ * known view width has no limit.
  */
 export function isOnScreen(e: Entity, world: World): boolean {
+  if (FIGHT_ZONE_ATTACKERS.has(e.type)) return inFightZone(e, world);
   const { x, halfView = Infinity } = world.camera;
-  const cx = e.x + e.w / 2;
-  if (halfView === Infinity) return true;
-  if (FIGHT_ZONE_ATTACKERS.has(e.type)) {
-    const right = fightRightEdge(x, halfView, !!world.arena);
-    const left = x - halfView;
-    return cx < right && cx > left;
-  }
-  return Math.abs(cx - x) <= halfView;
+  return Math.abs(e.x + e.w / 2 - x) <= halfView;
 }

@@ -184,7 +184,7 @@ describe('thrower: off screen', () => {
     const world = makeWorld([thrower, hero]);
     world.camera = { x: 0, halfView: 10 };
     for (let t = 0; t < 5000; t += DT) { thrower.update(DT, world); expect(thrower.telegraph).toBe(false); }
-    world.camera = { x: 6, halfView: 10 }; // centre 12.4 is inside the fight zone edge 12.75
+    world.camera = { x: 7, halfView: 10 }; // 12..12.8 is inside the fight zone edge 13.67
     let waited = 0;
     while (!thrower.telegraph && waited < 5000) { thrower.update(DT, world); waited += DT; }
     expect(waited).toBeGreaterThanOrEqual(FIRST_THROW_MS);

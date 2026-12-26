@@ -1,7 +1,7 @@
 import { test, expect, describe } from 'bun:test';
 import {
   isBulletOutOfView, isPlayerBulletOutOfView, cullBulletsOutOfView, fightInset, fightRightEdge,
-  inFightZone, isOnScreen, ENEMY_BULLET_CULL_MARGIN, BULLET_FADE_UNITS,
+  inFightZone, isOnScreen, isWhollyOnScreen, ENEMY_BULLET_CULL_MARGIN, BULLET_FADE_UNITS,
 } from './view-cull.js';
 import { createBullet } from '../entities/bullet.js';
 import { createPlayer } from '../entities/player.js';
@@ -104,17 +104,17 @@ describe('isOnScreen for regular attackers', () => {
     ({ id: 1, type: 'enemy-soldier', x, y: 1, vx: 0, vy: 0, w, h: 1.8, alive: true, mesh: null, update() {} }) as Entity;
 
   test('uses the fight zone right edge and the left screen edge', () => {
-    const world = makeWorld(100, 13.3); // view 86.7..113.3, zone edge 100 + 13.3 - 3.325 = 109.975
+    const world = makeWorld(100, 13.3); // view 86.7..113.3, zone edge 100 + 13.3 - 13.3 / 3 = 108.867
     const edge = fightRightEdge(100, 13.3, false);
-    expect(isOnScreen(at(edge - 0.41), world)).toBe(true); // centre just inside
-    expect(isOnScreen(at(edge - 0.39), world)).toBe(false); // centre just outside
-    expect(isOnScreen(at(100 - 13.3 - 0.4 - 0.1), world)).toBe(false);
-    expect(isOnScreen(at(100 - 13.3 - 0.4 + 0.1), world)).toBe(true);
+    expect(isOnScreen(at(edge - 0.81), world)).toBe(true); // whole hitbox just inside
+    expect(isOnScreen(at(edge - 0.79), world)).toBe(false); // front inside, back outside
+    expect(isOnScreen(at(100 - 13.3 - 0.1), world)).toBe(false);
+    expect(isOnScreen(at(100 - 13.3 + 0.1), world)).toBe(true);
   });
 
   test('inside an arena regular attackers use the full screen edge', () => {
     const world = makeWorld(100, 13.3, { left: 80, right: 120 });
-    expect(isOnScreen(at(100 + 13.3 - 0.5), world)).toBe(true);
+    expect(isOnScreen(at(100 + 13.3 - 0.9), world)).toBe(true);
   });
 
   test('a world without halfView has no limit', () => {
@@ -189,5 +189,27 @@ describe('player bullet pool over a long hold', () => {
     }
     expect(maxLive).toBeLessThanOrEqual(40);
     expect(maxLive).toBeGreaterThan(0);
+  });
+});
+
+describe('both sides follow one rule', () => {
+  const at = (x: number, type: Entity['type'] = 'enemy-soldier') => ({ type, x, y: 1, w: 0.8, h: 1.8, alive: true }) as Entity;
+  const world = { camera: { x: 100, halfView: 13.5 }, arena: null } as unknown as World; // zone right edge 109
+
+  test('an enemy may attack exactly where bullets can hurt it', () => {
+    for (let x = 85; x < 115; x += 0.1) expect(isOnScreen(at(x), world)).toBe(inFightZone(at(x), world));
+    expect(isOnScreen(at(108.5), world)).toBe(false); // centre inside, hitbox not
+    expect(isOnScreen(at(108.1), world)).toBe(true);
+  });
+
+  test('a grenade reaches an enemy past the zone but not one past the screen', () => {
+    expect(isWhollyOnScreen(at(112), world)).toBe(true);
+    expect(isWhollyOnScreen(at(113), world)).toBe(false);
+  });
+
+  test('shots upwards start outside the left edge and still live; shots to the left do not', () => {
+    expect(isPlayerBulletOutOfView(-0.35, 0, 20, 0.15, 13.5, 13.5, false)).toBe(false);
+    expect(isPlayerBulletOutOfView(-0.35, -4, 20, 0.15, 13.5, 13.5, false)).toBe(false);
+    expect(isPlayerBulletOutOfView(-0.35, -20, 0, 0.4, 13.5, 13.5, false)).toBe(true);
   });
 });

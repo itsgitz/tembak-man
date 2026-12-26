@@ -12,7 +12,7 @@ import { ENEMIES, isEnemy, type EnemyType } from '../enemies.js';
 import { knifeVictims, KNIFE_POINTS_FACTOR } from './knife.js';
 import { shieldBlocks, shieldContact } from './shield.js';
 import { SHIELD_HIT_MS } from '../entities/shield-soldier.js';
-import { inFightZone } from './view-cull.js';
+import { inFightZone, isWhollyOnScreen } from './view-cull.js';
 
 type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
 
@@ -126,7 +126,8 @@ function resolvePlayerGrenades(world: World, ctx: CollisionContext): void {
     for (const victim of world.entities) {
       if (!victim.alive || victim === grenade) continue;
       if (isEnemy(victim.type)) {
-        if (inSplashRadius(grenade, victim, GRENADE_SPLASH_RADIUS)) killEnemy(world, ctx, victim);
+        // a grenade works on everything the player can see, but never on an enemy out of view
+        if (inSplashRadius(grenade, victim, GRENADE_SPLASH_RADIUS) && isWhollyOnScreen(victim, world)) killEnemy(world, ctx, victim);
       } else if (victim.type === 'boss') {
         if (!inSplashRadius(grenade, victim, GRENADE_SPLASH_RADIUS)) continue;
         const boss = victim as Entity & { hp: number };

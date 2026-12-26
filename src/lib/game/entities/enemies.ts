@@ -17,6 +17,8 @@ export const SOLDIER_ADVANCE_RANGE = 26;
 export const SOLDIER_STOP_GAP = 6.5;
 /** Extra stop gap per slot in a spawned group; with the 0.8 hitbox this keeps about 1.6 units between a pair. */
 export const SOLDIER_STOP_STEP = 2.4;
+/** Least gap between two soldiers: one behind another waits instead of walking into him. */
+export const SOLDIER_SPACING = 1.6;
 /** He resumes advancing when the hero moves this much further than the stop gap. */
 export const SOLDIER_RESUME_GAP = 2;
 /** He never walks further than this from his spawn x, either way. */
@@ -119,7 +121,8 @@ export function createSoldier(
             const dir = heroRight ? 1 : -1;
             const step = Math.min(SOLDIER_ADVANCE_SPEED * secs, gap - this.stopGap);
             const oldX = this.x;
-            const wanted = Math.max(this.advanceMin, Math.min(this.advanceMax, oldX + dir * step));
+            const free = freeStep(self, world, dir, step);
+            const wanted = Math.max(this.advanceMin, Math.min(this.advanceMax, oldX + dir * free));
             this.x = clampSoldierX(self, wanted);
             movedX = this.x - oldX;
           }
@@ -150,6 +153,18 @@ export function createSoldier(
     },
   };
   return self;
+}
+
+/** The part of a step he can take without coming nearer than SOLDIER_SPACING to a soldier in front of him. */
+function freeStep(self: SoldierEntity, world: World, dir: number, step: number): number {
+  let free = step;
+  for (const o of world.entities) {
+    if (o === self || o.type !== 'enemy-soldier' || !o.alive || Math.abs(o.y - self.y) > 1) continue;
+    if ((o.x - self.x) * dir <= 0) continue; // behind him
+    const gap = dir > 0 ? o.x - (self.x + self.w) : self.x - (o.x + o.w);
+    free = Math.min(free, Math.max(0, gap - SOLDIER_SPACING));
+  }
+  return free;
 }
 
 /** Finds the terrain carrying the soldier at spawn/first update and clamps his x to it with a 0.3 margin. */
@@ -191,8 +206,8 @@ function patrolSoldier(self: SoldierEntity, secs: number): number {
     self.patrolInit = true;
     self.patrolOrigin = self.x;
   }
-  const lo = Math.max(self.home - SOLDIER_LEASH, self.groundMin, self.patrolOrigin - self.patrolRange);
-  const hi = Math.min(self.home + SOLDIER_LEASH, self.groundMax, self.patrolOrigin + self.patrolRange);
+  const lo = Math.max(self.home - SOLDIER_LEASH, self.groundMin, self.advanceMin, self.patrolOrigin - self.patrolRange);
+  const hi = Math.min(self.home + SOLDIER_LEASH, self.groundMax, self.advanceMax, self.patrolOrigin + self.patrolRange);
   if (hi <= lo + 1e-9) return 0;
   const oldX = self.x;
   const clamped = Math.max(lo, Math.min(hi, oldX));
