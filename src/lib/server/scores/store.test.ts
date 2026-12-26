@@ -16,49 +16,6 @@ function recorder(handler: (text: string, params: unknown[], callIndex: number) 
 
 const calls: Call[] = [];
 
-test('ensureSchema runs once and is memoised, including two concurrent calls', async () => {
-  calls.length = 0;
-  const query: Query = async (text, params) => {
-    calls.push({ text, params });
-    await Promise.resolve();
-    return [];
-  };
-  const store = createSqlStore(query);
-  await Promise.all([store.ensureSchema(), store.ensureSchema()]);
-  await store.ensureSchema();
-  expect(calls.length).toBe(3);
-  expect(calls[0].text).toContain('CREATE TABLE IF NOT EXISTS scores');
-  expect(calls[1].text).toContain('CREATE INDEX IF NOT EXISTS scores_rank_idx');
-  expect(calls[2].text).toContain('CREATE TABLE IF NOT EXISTS score_limits');
-});
-
-test('ensureSchema retries after a failure', async () => {
-  let attempts = 0;
-  const query: Query = async () => {
-    attempts++;
-    if (attempts === 1) throw Object.assign(new Error('down'), { code: '08006' });
-    return [];
-  };
-  const store = createSqlStore(query);
-  await expect(store.ensureSchema()).rejects.toThrow('down');
-  await store.ensureSchema();
-  expect(attempts).toBe(4);
-});
-
-test('ensureSchema treats concurrent create errors as success and keeps running', async () => {
-  for (const code of ['23505', '42P07', '42710']) {
-    const seen: string[] = [];
-    const query: Query = async (text) => {
-      seen.push(text);
-      if (seen.length === 1) throw Object.assign(new Error('duplicate'), { code });
-      return [];
-    };
-    const store = createSqlStore(query);
-    await expect(store.ensureSchema()).resolves.toBeUndefined();
-    expect(seen.length).toBe(3);
-  }
-});
-
 test('add passes values as separate parameters and returns the rank', async () => {
   const { query, calls: log } = recorder((text) => {
     if (text.startsWith('INSERT INTO scores')) return [];

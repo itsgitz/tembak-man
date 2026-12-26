@@ -7,7 +7,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "bun test"
+    "test": "bun test",
+    "db:generate": "drizzle-kit generate",
+    "db:check": "drizzle-kit check",
+    "db:migrate": "bun scripts/migrate.ts"
   },
   "devDependencies": {
     "@sveltejs/adapter-vercel": "^5.0.0",
@@ -16,6 +19,9 @@
     "@types/bun": "latest",
     "@types/three": "^0.170.0",
     "@vite-pwa/sveltekit": "^0.6.0",
+    "drizzle-kit": "^0.31",
+    "drizzle-orm": "^0.45",
+    "postgres": "^4.4.0",
     "svelte": "^5.0.0",
     "svelte-check": "^4.0.0",
     "typescript": "^5.0.0",

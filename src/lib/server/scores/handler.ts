@@ -47,7 +47,6 @@ export async function handleGet(deps: { store: ScoreStore | null }): Promise<Res
     return json({ error: 'unavailable' }, 503, NO_STORE);
   }
   try {
-    await deps.store.ensureSchema();
     const top = await deps.store.top();
     return json({ top }, 200, GET_CACHE);
   } catch (err) {
@@ -97,7 +96,6 @@ export async function handlePost(
   }
 
   try {
-    await deps.store.ensureSchema();
     // a retry after a lost answer: the run is stored already, so it costs no send
     const known = await deps.store.rankOf(parsed.value.runKey);
     if (known !== null) return json({ rank: known, top: await deps.store.top() }, 200, NO_STORE);

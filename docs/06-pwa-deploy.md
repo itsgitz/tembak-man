@@ -145,7 +145,24 @@ Configure in `vercel.json`:
 ## Online Scores Database (Neon Postgres)
 
 - Vercel environment variable: `DATABASE_URL` (Production and Preview). Do not commit it. The server reads it at runtime from `$env/dynamic/private`.
-- Tables create themselves on the first request: `ensureSchema()` creates `scores` and `score_limits` with `CREATE TABLE IF NOT EXISTS` and indexes. Concurrent cold starts that hit duplicate-create codes are treated as success.
+- The table definitions live in `src/lib/server/scores/schema.ts`. The SQL files in `drizzle/` are generated from this schema and committed to Git. The game server runs no statement that creates or changes tables.
+- `vercel.json` runs `bun run build && bun run db:migrate` for a build. The build runs first, so a failed build never touches the database. A failed migration fails the deploy, and the live version stays online.
+- Only a Production deploy applies migrations (`VERCEL_ENV === 'production'`). A Preview deploy and a local run skip them and exit 0. Use `MIGRATE=1 bun run db:migrate` for a deliberate manual run.
+- The migration script uses `DATABASE_URL_UNPOOLED`, or `DATABASE_URL` when it is absent. It holds one connection with a session advisory lock, so two deploys that start together do not fail or apply a file twice. Applied files are recorded in `drizzle.__drizzle_migrations`. It prints only a fixed message and a SQLSTATE code on failure; the connection string never appears in the output.
+
+### How to change a score table
+
+1. Edit `src/lib/server/scores/schema.ts`.
+2. Run `bun run db:generate`. Read the new SQL file in `drizzle/` before you commit it.
+3. Commit the SQL file, the snapshot and `drizzle/meta/_journal.json`. Push to `main`. The Production deploy applies the file before the new version goes live.
+
+Keep these rules:
+
+- Never edit a migration file that an environment has already applied. Add a new migration file instead.
+- Preview and Production use the same database, and a Preview deploy never applies a migration. A Preview that needs a new column fails until Production has applied the migration.
+- The new version and the version that is still live run together during a deploy. Each migration must also work with the version that is still live. Add a column or table first. Remove an old column or table in a later deploy.
+- The first migration uses `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS` and constraints inline in the table. It is safe on an empty database and on the database that already has the tables, and it keeps every row.
+- `bun run db:check` checks the migration files. `bun test` fails if `schema.ts` changes without a new migration.
 - To delete a bad entry, open the Neon SQL editor and run:
   ```sql
   DELETE FROM scores WHERE id = 123;

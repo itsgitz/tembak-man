@@ -16,13 +16,11 @@ const ENTRY: ScoreEntry = {
 
 function makeStore(overrides: Partial<ScoreStore> = {}) {
   const calls = {
-    ensureSchema: 0,
     top: 0,
     add: [] as SubmitBody[],
     allowSend: [] as string[],
   };
   const store: ScoreStore = {
-    async ensureSchema() { calls.ensureSchema++; },
     async top() { calls.top++; return [ENTRY]; },
     async add(entry) { calls.add.push(entry); return 1; },
     async rankOf(runKey) { return calls.add.some((e) => e.runKey === runKey) ? 1 : null; },
@@ -82,7 +80,6 @@ test('GET without a database or with a store failure returns 503 no-store and lo
   const ip = '203.0.113.7';
   const failing: ScoreStore = {
     async rankOf() { return null; },
-    async ensureSchema() {},
     async top() { throw Object.assign(new Error(`password ${secret} from ${ip}`), { code: 'XX000' }); },
     async add() { return 1; },
     async allowSend() { return true; },
@@ -131,7 +128,6 @@ test('POST body limit counts real bytes, not only the header', async () => {
   const res = await handlePost(req, { store, secret: 's', clientIp: '1.2.3.4' });
   expect(res.status).toBe(413);
   expect(res.headers.get('cache-control')).toBe('no-store');
-  expect(calls.ensureSchema).toBe(0);
 
   const bigHeader = await handlePost(postRequest(VALID, { 'content-type': 'application/json', 'content-length': '5000' }), {
     store, secret: 's', clientIp: '1.2.3.4',
@@ -160,7 +156,6 @@ test('POST rejects bad JSON, bad names and bad scores with no-store 400', async 
   expect(impossible.status).toBe(400);
   expect(await impossible.json()).toEqual({ error: 'bad-score' });
 
-  expect(calls.ensureSchema).toBe(0);
   expect(calls.add.length).toBe(0);
 });
 
@@ -228,8 +223,7 @@ test('POST returns 503 for a missing database or a store failure, with no secret
   expect(missing.logs.join(' ')).toBe('scores POST unavailable no-database');
 
   const failing: ScoreStore = {
-    async rankOf() { return null; },
-    async ensureSchema() { throw Object.assign(new Error(`url ${secret} ip ${ip}`), { code: '08006' }); },
+    async rankOf() { throw Object.assign(new Error(`url ${secret} ip ${ip}`), { code: '08006' }); },
     async top() { return []; },
     async add() { return 1; },
     async allowSend() { return true; },

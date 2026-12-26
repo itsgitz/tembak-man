@@ -4,38 +4,11 @@ import type { ScoreEntry, StageNumber, SubmitBody } from '../../scores/rules.js'
 export type Query = (text: string, params: unknown[]) => Promise<Record<string, unknown>[]>;
 
 export interface ScoreStore {
-  ensureSchema(): Promise<void>;
   top(): Promise<ScoreEntry[]>;
   add(entry: SubmitBody): Promise<number>;
   /** Rank of a stored run, or null when the run is not stored. */
   rankOf(runKey: string): Promise<number | null>;
   allowSend(client: string, now: number): Promise<boolean>;
-}
-
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS scores (
-    id bigint generated always as identity primary key,
-    run_key uuid not null unique,
-    name text not null check (name ~ '^[A-Z]{3,8}$'),
-    score integer not null check (score > 0),
-    hero text not null,
-    stage smallint not null,
-    won boolean not null,
-    created_at timestamptz not null default now()
-  )`,
-  `CREATE INDEX IF NOT EXISTS scores_rank_idx ON scores (score desc, created_at asc, id asc)`,
-  `CREATE TABLE IF NOT EXISTS score_limits (
-    bucket text primary key,
-    sends integer not null,
-    created_at timestamptz not null default now()
-  )`,
-];
-
-const CONCURRENT_CREATE_CODES = new Set(['23505', '42P07', '42710']);
-
-function errorCode(err: unknown): string {
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === 'string' ? code : '';
 }
 
 function toIso(value: unknown): string {
@@ -53,28 +26,6 @@ export const CLIENT_SENDS = 5;
 export const ALL_SENDS = 300;
 
 export function createSqlStore(query: Query): ScoreStore {
-  let schemaPromise: Promise<void> | null = null;
-
-  async function runSchema(): Promise<void> {
-    for (const statement of SCHEMA) {
-      try {
-        await query(statement, []);
-      } catch (err) {
-        if (!CONCURRENT_CREATE_CODES.has(errorCode(err))) throw err;
-      }
-    }
-  }
-
-  function ensureSchema(): Promise<void> {
-    if (!schemaPromise) {
-      schemaPromise = runSchema().catch((err) => {
-        schemaPromise = null;
-        throw err;
-      });
-    }
-    return schemaPromise;
-  }
-
   async function top(): Promise<ScoreEntry[]> {
     const rows = await query(
       `SELECT name, score, hero, stage, won, created_at
@@ -138,5 +89,5 @@ export function createSqlStore(query: Query): ScoreStore {
     return take(`all:${window}`, ALL_SENDS);
   }
 
-  return { ensureSchema, top, add, rankOf, allowSend };
+  return { top, add, rankOf, allowSend };
 }

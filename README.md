@@ -95,7 +95,10 @@ bun run dev       # dev server → http://localhost:5173
 bun test          # unit tests
 bun run build     # production build → .vercel/output
 bun run preview   # serve the production build → http://localhost:4173
+bun run db:migrate # apply pending score migrations (production only; MIGRATE=1 to run by hand)
 ```
+
+Score table changes: edit `src/lib/server/scores/schema.ts`, run `bun run db:generate`, read the new SQL in `drizzle/`, and commit it with the snapshot and journal. See [`docs/06-pwa-deploy.md`](docs/06-pwa-deploy.md).
 
 ---
 
