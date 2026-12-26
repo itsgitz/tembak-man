@@ -3,6 +3,7 @@
 
 import type { Entity, World } from '../types.js';
 import { nextEntityId } from './ids.js';
+import { isOnScreen } from '../systems/view-cull.js';
 import { THROW_FLIGHT_MS, ENEMY_GRENADE_GRAVITY, ENEMY_GRENADE_W, ENEMY_GRENADE_H } from './enemy-grenade.js';
 
 export const THROWER_W = 0.8;
@@ -98,9 +99,7 @@ export function createThrower(x: number, y: number): ThrowerEntity {
       const player = world.entities.find(e => e.type === 'player' && e.alive);
       const dx = player ? player.x + player.w / 2 - (self.x + self.w / 2) : 0;
       // he never starts a throw from outside the view: the player must be able to see the wind-up
-      const { x: viewX, halfView = Infinity } = world.camera;
-      const onScreen = Math.abs(self.x + self.w / 2 - viewX) <= halfView;
-      const inRange = !!player && onScreen && Math.abs(dx) <= THROW_RANGE;
+      const inRange = !!player && isOnScreen(self, world) && Math.abs(dx) <= THROW_RANGE;
       self.alert = inRange;
 
       if (self.winding) {

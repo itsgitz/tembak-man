@@ -64,14 +64,14 @@ The loop only runs the simulation when in the `playing` state. The state machine
             ▼
         [playing]  ──── player dies (lives=0) ───► [game-over] ──► [playing] or [select]
             │                                           ▲
-            │  boss defeated (stage 1)                  │
+            │  boss defeated (stage 1 or 2)             │
             ▼                                           │
       [stage-clear]                                     │
             │  auto-advance after 3s                    │
             ▼                                           │
         [playing]  ──── player dies (lives=0) ──────────┘
             │
-            │  boss defeated (stage 2)
+            │  boss defeated (stage 3, the last)
             ▼
         [victory]  ──► [playing] or [select]
 ```
@@ -86,11 +86,11 @@ On transition **into** `playing` from `select` (or a restart):
 
 On transition **into** `playing` from `stage-clear`:
 - Advance stage index
-- Load stage 2 config
+- Load the next stage's config
 - Carry score and lives forward
-- Reset entities (clear all except player; respawn player at stage 2 start)
+- Reset entities (clear all except player; respawn player at the stage start)
 
-Stage clear runs a countdown (`STAGE_CLEAR_MS`, 3.2 s) inside `gameLoop`. It drops by at most 250 ms per frame, and stage 2 starts when it reaches 0. No timer is used, so `stop()` or a pause stops the countdown.
+Stage clear runs a countdown (`STAGE_CLEAR_MS`, 3.2 s) inside `gameLoop`. It drops by at most 250 ms per frame, and the next stage starts when it reaches 0. No timer is used, so `stop()` or a pause stops the countdown.
 
 ## Pause
 

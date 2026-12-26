@@ -272,6 +272,11 @@ bun test           # run game-core unit tests
 - Stage 1 Celeng (charge, mortar), stage 2 Bajaj (charge, burst). Arena of 34 units, 2000 points, no stage clear. Regular spawns moved out of the arenas.
 - Boss points and stage clear are decided in one place in `game.ts`, whatever killed the boss. Fixed: a grenade kill of a regular enemy gave no points.
 
+### Ticket #14 — Stage 3, Snow Summit
+
+- Night snow base: own sky, scenery, terrain, falling snow and music. 280 units, two pits, every enemy type, a 360 hp Celeng, then a random final boss (600 hp) until the flying boss exists. Victory follows stage 3.
+- `stages/index.ts` holds the stage list. Regular enemies no longer attack from outside the view, and a hit no longer cuts a jump short.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

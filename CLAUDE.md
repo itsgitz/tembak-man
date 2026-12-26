@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (838 tests, all pass)
+- `bun test` — run unit tests (857 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -63,10 +63,10 @@ All core gameplay implemented and working. 853 tests pass (bun test).
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
 - `entities/ids.ts` — `nextEntityId()`: the one source of entity ids. The renderer keys meshes by id, so never add another counter
 - `entities/bullet.ts` — linear trajectory, off-screen cull (|x| > 500 or y out of band)
-- `systems/view-cull.ts` — `isBulletOutOfView` / `cullBulletsOutOfView`: player bullets culled past `cameraX ± (halfView+2)`, enemy bullets past `± (halfView+16)`; keeps the 40-mesh bullet pool from running dry
+- `systems/view-cull.ts` — `isOnScreen` (soldier, turret, drone and grenadier attack only from inside the view); `isBulletOutOfView` / `cullBulletsOutOfView`: player bullets culled past `cameraX ± (halfView+2)`, enemy bullets past `± (halfView+16)`; keeps the 40-mesh bullet pool from running dry
 - `entities/grenade.ts` — arc/bounce/fuse/splash; emits `explosion` with `kind:'grenade'`; `GRENADE_DAMAGE = 50` vs boss
 - `entities/terrain.ts` — `createGround(GroundSegment)` / `createPlatform(Platform)` → static `TerrainEntity` with `terrainKind`
-- `systems/collision.ts` — `overlaps`, `resolveTerrainLanding` (one-way platforms), `processCollisions`; player hits apply knockback (`KNOCKBACK_VX=8`, `KNOCKBACK_VY=5`) + i-frames (`INVINCIBILITY_DURATION=1500`), damage skipped while `invincible`; `enemy-death` events carry `kind`
+- `systems/collision.ts` — `overlaps`, `resolveTerrainLanding` (one-way platforms), `processCollisions`; player hits apply knockback (`KNOCKBACK_VX=8`, `KNOCKBACK_VY=5`; a faster climb is kept) + i-frames (`INVINCIBILITY_DURATION=1500`), damage skipped while `invincible`; `enemy-death` events carry `kind`
 - `systems/hitstop.ts` — `createHitStop()`: `freeze(n)` / `tick(): boolean`; wired in game.ts onUpdate (early return on frozen tick, render still runs); freeze(3) on `enemy-death` via bus self-subscription
 - `systems/input.ts` — `ActionMap`, `KeyboardAdapter`, `consumeEdges`
 - `systems/scoring.ts` — points, lives, hi-score localStorage; `SCORE_TABLE`: soldier 100, turret 200, drone 150, boss 5000

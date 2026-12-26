@@ -56,7 +56,7 @@ export function snowSky(): Pix {
     const u = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
     pal.push(mixColor(c0, c1, Math.max(0, Math.min(1, u))));
   }
-  const moonX = 588;
+  const moonX = 472; // clear of the HUD panels on every screen width
   const moonY = 50;
   const sky = paintSky(SNOW_W, SNOW_H, pal, (x, y) => {
     const t = y / (SNOW_H - 1);
@@ -562,6 +562,16 @@ export function snowNear(): Pix {
   const p = new Pix(TILE_W, TILE_H);
   const base = GROUND_ROW + 2;
   const r = rng(631);
+  // below the ground line the view shows only through a pit: it falls away into the dark, so a pit
+  // never looks like a lower floor
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  for (let y = GROUND_ROW + 1; y < TILE_H; y++) {
+    const depth = Math.min(1, (y - GROUND_ROW) / 26) * 5;
+    for (let x = 0; x < TILE_W; x++) {
+      const step = Math.min(5, Math.floor(depth + bayer[(y & 3) * 4 + (x & 3)] / 16));
+      p.px(x, y, 0x060a1c, 90 + step * 33);
+    }
+  }
   // snow drifts along the ground line
   const drifts = [18, 92, 144, 214, 286, 356, 428];
   for (let i = 0; i < drifts.length; i++) {

@@ -1,4 +1,4 @@
-import type { Entity } from '../types.js';
+import type { Entity, World } from '../types.js';
 
 /** Extra margin past the view edge before a player bullet is culled. */
 export const PLAYER_BULLET_CULL_MARGIN = 2;
@@ -17,4 +17,13 @@ export function cullBulletsOutOfView(entities: Entity[], cameraX: number, halfVi
   for (const e of entities) {
     if (e.alive && isBulletOutOfView(e.type, e.x, cameraX, halfView)) e.alive = false;
   }
+}
+
+/**
+ * True when the entity's centre is inside the view. Regular enemies attack only then, so nothing hits the
+ * hero from a place the player cannot see. A world without a known view width has no limit.
+ */
+export function isOnScreen(e: Entity, world: World): boolean {
+  const { x, halfView = Infinity } = world.camera;
+  return Math.abs(e.x + e.w / 2 - x) <= halfView;
 }

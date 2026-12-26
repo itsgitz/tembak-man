@@ -157,7 +157,7 @@ describe('snow theme art', () => {
     }
   });
 
-  test('snow tiles use blue-white tones, never pure white', () => {
+  test('snow tiles never use pure white, so white flashes stay readable', () => {
     const tf = terrainFrames('snow');
     for (const [name, p] of Object.entries(tf)) expect(hasPureWhite(p), `terrain ${name}`).toBe(false);
     const sc = bakeScenery('snow');

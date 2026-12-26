@@ -313,7 +313,7 @@ function industrialFg(): Pix {
 
 const cache = new Map<StageTheme, SceneryTheme>();
 
-/** Bake the full scenery set for a theme. Results are cached per theme. */
+/** One builder per theme: a theme without one is a type error. */
 const SCENERY_BUILDERS: Record<StageTheme, () => SceneryTheme> = {
   jungle: () => ({
     sky: jungleSky(),
@@ -367,6 +367,7 @@ const SCENERY_BUILDERS: Record<StageTheme, () => SceneryTheme> = {
   }),
 };
 
+/** Bake the full scenery set for a theme. Results are cached per theme. */
 export function bakeScenery(theme: StageTheme): SceneryTheme {
   const hit = cache.get(theme);
   if (hit) return hit;

@@ -1,9 +1,12 @@
 import type { Entity, World } from '../types.js';
 import { nextEntityId } from './ids.js';
+import { isOnScreen } from '../systems/view-cull.js';
 
 export const TELEGRAPH_MS = 400;
 /** Render hint only: ms of muzzle flash after a shot. No gameplay effect. */
 export const FLASH_MS = 120;
+/** Least time from coming into view to a shot, for a turret or drone: the warning shows in full first. */
+export const VIEW_DELAY_MS = 600;
 /** Soldier bullet height above the soldier's feet. Above the crouched hero's top (1.2), so a crouch dodges it. */
 export const SOLDIER_MUZZLE_Y = 1.5;
 
@@ -60,7 +63,7 @@ export function createSoldier(x: number, y: number, patrolRange = 5): SoldierEnt
       // alert detection
       const player = world.entities.find(e => e.type === 'player' && e.alive);
       const dist = player ? Math.abs(player.x - this.x) : Infinity;
-      this.alert = dist <= this.alertRange;
+      this.alert = dist <= this.alertRange && isOnScreen(this, world);
 
       if (this.alert) {
         this.shootTimer -= dt;
@@ -103,6 +106,7 @@ export function createTurret(x: number, y: number): TurretEntity {
       }
 
       this.shootTimer -= dt;
+      if (!isOnScreen(this, world)) this.shootTimer = Math.max(this.shootTimer, VIEW_DELAY_MS);
       this.telegraph = this.shootTimer > 0 && this.shootTimer <= TELEGRAPH_MS;
       if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
 
@@ -142,6 +146,7 @@ export function createDrone(x: number, y: number, altitude = 6): DroneEntity {
       this.x += this.vx * (dt / 1000);
 
       this.shootTimer -= dt;
+      if (!isOnScreen(this, world)) this.shootTimer = Math.max(this.shootTimer, VIEW_DELAY_MS);
       this.telegraph = this.shootTimer > 0 && this.shootTimer <= TELEGRAPH_MS;
       if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
 

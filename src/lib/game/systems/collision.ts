@@ -189,7 +189,8 @@ function playerBulletHitsBoss(world: World, ctx: CollisionContext, bullet: Entit
 function hurtPlayer(world: World, ctx: CollisionContext, player: Entity, kbDir: number): void {
   if (player.invincible) return;
   player.vx = kbDir * KNOCKBACK_VX;
-  player.vy = KNOCKBACK_VY;
+  // a hit never cuts a jump short: over a pit that would cost a second life
+  player.vy = Math.max(player.vy, KNOCKBACK_VY);
   player.invincible = true;
   (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
   onLifeLost(player as DamageablePlayer & WeaponHolder);
