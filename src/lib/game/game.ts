@@ -22,6 +22,7 @@ import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
 import { createArena, bossSpawnInArena, clampCameraCentre, clampX, MID_ARENA_HALF, type Arena } from './systems/arena.js';
+import { pitRespawnX, RESPAWN_INVINCIBILITY_MS } from './systems/respawn.js';
 import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, advanceStage, resetForStage, setPrisonersFreed, setPrisonersTotal } from './state.svelte.js';
 import { createPickup } from './entities/pickup.js';
 import { createPrisoner } from './entities/prisoner.js';
@@ -228,8 +229,14 @@ export function createGame(
           scoring.saveHiScore();
           bus.emit({ type: 'game-over' });
         } else {
-          // respawn at stage start
-          entities.push(createPlayer(arena ? arena.left + 1 : 5, 1, hero));
+          // respawn on the ground just before the pit (inside the arena during a boss fight)
+          const deathCx = player.x + player.w / 2;
+          const respawnX = arena ? arena.left + 1 : pitRespawnX(stage.ground, deathCx, player.w ?? 1);
+          const respawned = createPlayer(respawnX, 1, hero);
+          respawned.invincible = true;
+          respawned.invincibleTimer = RESPAWN_INVINCIBILITY_MS;
+          respawned.facingRight = true;
+          entities.push(respawned);
         }
       }
 
