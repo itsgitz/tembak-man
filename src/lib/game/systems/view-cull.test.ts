@@ -19,9 +19,9 @@ function makeWorld(cameraX: number, halfView?: number, arena: { left: number; ri
 }
 
 describe('fight zone rule', () => {
-  test('inset is max(3, halfView / 4) for both screen widths', () => {
-    expect(fightInset(13.3)).toBeCloseTo(3.325, 9);
-    expect(fightInset(16.2)).toBeCloseTo(4.05, 9);
+  test('inset is max(3, halfView / 3) for both screen widths', () => {
+    expect(fightInset(13.3)).toBeCloseTo(13.3 / 3, 9);
+    expect(fightInset(16.2)).toBeCloseTo(16.2 / 3, 9);
     expect(fightInset(8)).toBe(3);
   });
 

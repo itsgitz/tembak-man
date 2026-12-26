@@ -142,26 +142,28 @@ const COPPER = 0xc8742e;
 const COPPER_LIGHT = 0xe8905a;
 const SPARK = 0xfff0c0;
 
-/** Jumping person, 15x15 px: dark side silhouette with one knee up, one leg back, a raised arm and speed lines. */
+/** Jumping person, 15x15 px: dark figure with a raised arm, one knee up, one leg back, and speed lines below. */
 export function jumpIcon(): Pix {
   return new Pix(15, 15).bitmap(0, 0, [
-    '....##......##.',
-    '......####..#..',
-    '.......###..#..',
-    '.......###.#...',
-    '........#.#....',
-    '.......####.#..',
-    '......###.###..',
-    '......#####.#..',
-    '....##......##.',
-    '..##.......###.',
-    '.###...........',
-    '...............',
-    '...............',
-    '..###.....###..',
-    '......###......',
+    '.......###.....',
+    '.......###..##.',
+    '.......###.##..',
+    '.....##...##...',
+    '....#######....',
+    '...######......',
+    '..##.####......',
+    '..##.#####.....',
+    '.....#######...',
+    '....###..###...',
+    '...###...##....',
+    '.###.....##....',
+    '.##............',
+    '.......##......',
+    '...##......##..',
   ], { '#': DARK });
-}/** Bullet facing right, 19x8 px, with two speed lines behind it. Brass case, copper pointed tip. */
+}
+
+/** Bullet facing right, 19x8 px, with two speed lines behind it. Brass case, copper pointed tip. */
 export function bulletIcon(): Pix {
   const p = new Pix(19, 8);
   // speed lines

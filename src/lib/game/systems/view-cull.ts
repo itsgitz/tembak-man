@@ -5,7 +5,7 @@ export const ENEMY_BULLET_CULL_MARGIN = 16;
 /** Least inset of the right fight edge from the screen edge, in world units. */
 export const FIGHT_INSET_MIN = 3;
 /** Fraction of halfView used as the right fight inset. */
-export const FIGHT_INSET_FRACTION = 0.25;
+export const FIGHT_INSET_FRACTION = 1 / 3;
 /** Distance before the culling edge where a player bullet shrinks to nothing. */
 export const BULLET_FADE_UNITS = 1.5;
 
