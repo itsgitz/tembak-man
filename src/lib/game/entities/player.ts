@@ -2,6 +2,7 @@ import type { Entity, World } from '../types.js';
 import { DEFAULT_HERO, type HeroId } from '../heroes.js';
 import { WEAPONS, DEFAULT_WEAPON, resetWeapon, spendAmmo, type WeaponId } from '../weapons.js';
 import { nextEntityId } from './ids.js';
+import { KNIFE_COOLDOWN_MS, KNIFE_MS, knifeVictims } from '../systems/knife.js';
 
 const GRAVITY = 30;
 const MOVE_SPEED = 8;
@@ -38,11 +39,19 @@ export interface PlayerEntity extends Entity {
   aimUp: boolean;
   /** Held down on the ground: low hitbox, no run, low muzzle. Set every update. */
   crouching: boolean;
+  /** vy at the end of the last update, before landing. Tells a landing from the top of a fling. */
+  endVy: number;
   grenades: number;
   /** Weapon in hand. The pistol unless a crate gave another one. */
   weapon: WeaponId;
   /** Rounds left (Infinity for the pistol). */
   ammo: number;
+  /** Ms left before the next knife swing can start. */
+  knifeCooldown: number;
+  /** Ms left in the current swing (0 when no swing). */
+  knifeMs: number;
+  /** True in the tick a swing starts. processCollisions resolves the strike and clears it. */
+  knifeStrike: boolean;
 }
 
 export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO): PlayerEntity {
@@ -64,16 +73,22 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
     facingRight: true,
     aimUp: false,
     crouching: false,
+    endVy: -1,
     grenades: MAX_GRENADES,
     weapon: DEFAULT_WEAPON,
     ammo: WEAPONS[DEFAULT_WEAPON].startAmmo,
+    knifeCooldown: 0,
+    knifeMs: 0,
+    knifeStrike: false,
 
     update(dt: number, world: World): void {
       const { actions } = world;
 
-      // crouch: held down, on the ground, and not moving vertically. Landing sets vy to 0 on every
-      // ground tick. After a walk off a ledge onGround is stale, but vy is not 0, so the hero is in the air.
-      this.crouching = !!actions.down && this.onGround && this.vy === 0;
+      // crouch: held down and really on the ground. onGround is stale after a walk off a ledge or a
+      // knockback, so look at vy: every ground tick ends with gravity in vy, then landing sets it to 0.
+      // At the top of a fling vy can also be 0, but then the last tick already ended at 0.
+      const landed = this.vy === 0 && this.endVy !== 0;
+      this.crouching = !!actions.down && this.onGround && landed;
 
       // aim: held, so it reads the current frame's state. Down wins over up while crouched.
       this.aimUp = !!actions.up && !this.crouching;
@@ -112,9 +127,24 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
       // cooldowns
       if (this.bulletCooldown > 0) this.bulletCooldown -= dt;
       if (this.grenadeCooldown > 0) this.grenadeCooldown -= dt;
+      if (this.knifeCooldown > 0) this.knifeCooldown -= dt;
+      if (this.knifeMs > 0) this.knifeMs -= dt;
+      if (this.aimUp) this.knifeMs = 0; // aim up ends the swing, so the raised gun shows and fires
 
-      // shoot: the weapon's data sets the rate, damage, speed, spread and flash
-      if (actions.shoot && this.bulletCooldown <= 0) {
+      // shoot: a ground enemy in knife reach gets the knife (no bullet, no ammo); otherwise the gun fires.
+      // Aim up always uses the gun. While a swing plays, the gun waits.
+      const knifeTarget = actions.shoot && !this.aimUp && knifeVictims(this, world.entities).length > 0;
+      if (knifeTarget) {
+        if (this.knifeCooldown <= 0) {
+          this.knifeMs = KNIFE_MS;
+          this.knifeCooldown = KNIFE_COOLDOWN_MS;
+          this.knifeStrike = true;
+          world.emit({ type: 'knife', x: this.facingRight ? this.x + this.w : this.x, y: this.y + 1 });
+        }
+      }
+      const gunWaits = this.knifeMs > 0;
+      // the weapon's data sets the rate, damage, speed, spread and flash
+      if (actions.shoot && !knifeTarget && !gunWaits && this.bulletCooldown <= 0) {
         const def = WEAPONS[this.weapon];
         this.bulletCooldown = def.cooldownMs;
         this.muzzleFlash = def.flashMs;
@@ -165,6 +195,8 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
 
       // muzzle flash countdown
       if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
+
+      this.endVy = this.vy;
     },
   };
 }

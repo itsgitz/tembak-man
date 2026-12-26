@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import type { AnimatedParts, AnimState, AnimLocal, AnimateFn } from './types.js';
 import { bakeSheet, createSprite, type SpriteMesh } from '../pixel/sprite.js';
 import { DEFAULT_HERO, type HeroId } from '../../heroes.js';
+import { KNIFE_MS } from '../../systems/knife.js';
 import type { WeaponId } from '../../weapons.js';
+import { KNIFE_FRAMES } from './player-knife.js';
 import {
   buildPlayerLegsFrames,
   buildPlayerTorsoFrames,
@@ -111,7 +113,9 @@ function animatePlayer(
   }
   if (!state.grounded && aim) torsoIdx = 0;
 
-  const shooting = state.muzzleFlash > 0;
+  // the knife swing has priority over shoot, aim, run and idle; no muzzle flash while it plays
+  const knifing = (state.knifeMs ?? 0) > 0;
+  const shooting = !knifing && state.muzzleFlash > 0;
   let kick = 0;
   let kickDown = 0;
   if (shooting) {
@@ -142,8 +146,15 @@ function animatePlayer(
     }
   }
 
-  // shoot frames have no baked bob: shift torso and flash by the run bob so they track the legs
-  const runBob = shooting && moving ? RUN_BOB[legIdx % RUN_BOB.length] / PX : 0;
+  if (knifing) {
+    // frame 0 is the wind-up, the last frame is the recover
+    const swing = 1 - (state.knifeMs ?? 0) / KNIFE_MS;
+    torsoAnim = crouch ? 'crouchKnife' : 'knife';
+    torsoIdx = Math.max(0, Math.min(KNIFE_FRAMES - 1, Math.floor(swing * KNIFE_FRAMES)));
+  }
+
+  // shoot and knife frames have no baked bob: shift torso and flash by the run bob so they track the legs
+  const runBob = (shooting || knifing) && moving ? RUN_BOB[legIdx % RUN_BOB.length] / PX : 0;
   torso.position.y = runBob;
   const crouchDrop = crouch ? CROUCH_GUN_DROP / PX : 0;
   flash.position.y = TIP_Y - crouchDrop + runBob;

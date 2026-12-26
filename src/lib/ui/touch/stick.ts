@@ -21,8 +21,13 @@ export const DEAD_ZONE = 0.22;
 export const X_ON = 0.3;
 /** Up turns on past this y. */
 export const UP_ON = 0.5;
-/** Down turns on past this -y (same distance from centre as UP_ON). */
+/** Down turns on past this -y (same distance from centre as UP_ON)... */
 export const DOWN_ON = 0.5;
+/**
+ * ...and only when the push is more down than sideways: crouch stops the run, and a running thumb
+ * often sits a little low. A held down lets go when |y| falls under this share of |x|.
+ */
+export const DOWN_HOLD_RATIO = 0.8;
 /** A held direction stays on until it drops this far below its threshold. */
 export const HYST = 0.08;
 
@@ -36,7 +41,8 @@ export function digitize(x: number, y: number, prev: StickOut): StickOut {
   const left = prev.left ? x < -(X_ON - HYST) : x < -X_ON;
   const up = prev.up ? y > UP_ON - HYST : y > UP_ON;
   // one y value cannot pass both thresholds, so up and down are never both on
-  const down = prev.down ? y < -(DOWN_ON - HYST) : y < -DOWN_ON;
+  const ax = Math.abs(x);
+  const down = prev.down ? y < -(DOWN_ON - HYST) && -y > ax * DOWN_HOLD_RATIO : y < -DOWN_ON && -y > ax;
   return { left: left && !right, right: right && !left, up, down };
 }
 

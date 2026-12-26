@@ -52,15 +52,17 @@ describe('digitize', () => {
     expect(out).toEqual({ left: true, right: false, up: false, down: false });
   });
 
-  test('down threshold 0.50 without history, mirrored from up', () => {
+  test('down threshold 0.50 without history, and only when the push is more down than sideways', () => {
     expect(digitize(0, -0.49, off).down).toBe(false);
     expect(digitize(0, -0.51, off).down).toBe(true);
+    // full push, 40 degrees below horizontal: still a run
+    expect(digitize(0.77, -0.64, off)).toEqual({ left: false, right: true, up: false, down: false });
     expect(digitize(0, -0.9, off)).toEqual({ left: false, right: false, up: false, down: true });
   });
 
   test('down diagonal turns on right and down together', () => {
-    expect(digitize(0.7, -0.7, off)).toEqual({ left: false, right: true, up: false, down: true });
-    expect(digitize(-0.7, -0.7, off)).toEqual({ left: true, right: false, up: false, down: true });
+    expect(digitize(0.68, -0.73, off)).toEqual({ left: false, right: true, up: false, down: true });
+    expect(digitize(-0.68, -0.73, off)).toEqual({ left: true, right: false, up: false, down: true });
   });
 
   test('down hysteresis: a held down stays on down to 0.42, and releases below it', () => {
@@ -68,6 +70,9 @@ describe('digitize', () => {
     expect(digitize(0.0, -0.45, held).down).toBe(true);
     expect(digitize(0.0, -0.45, off).down).toBe(false);
     expect(digitize(0.0, -0.40, held).down).toBe(false);
+    // held down survives a small drift past the diagonal, then lets go
+    expect(digitize(0.72, -0.64, held).down).toBe(true);
+    expect(digitize(0.85, -0.52, held).down).toBe(false);
   });
 
   test('up and down are never both on, even with history', () => {

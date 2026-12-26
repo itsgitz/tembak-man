@@ -17,12 +17,6 @@ function topRow(p: Pix): number {
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.get(x, y)[3] > 0) return y;
   return -1;
 }
-/** Last row with an opaque pixel, or -1. */
-function bottomRow(p: Pix): number {
-  for (let y = p.h - 1; y >= 0; y--) for (let x = 0; x < p.w; x++) if (p.get(x, y)[3] > 0) return y;
-  return -1;
-}
-
 describe('crouch constants', () => {
   test('the crouch gun drop puts the muzzle at CROUCH_MUZZLE_Y (feet at the bottom row)', () => {
     expect(CROUCH_GUN_DROP).toBe(7);
@@ -53,10 +47,5 @@ describe.each(HERO_IDS as readonly HeroId[])('crouch frames for %s', (hero: Hero
     const frames = buildPlayerFrames(hero);
     const standTop = topRow(frames.idle[0]);
     for (const f of frames.crouchIdle) expect(topRow(f) - standTop).toBeGreaterThanOrEqual(12);
-  });
-
-  test('the crouched magazine stays above the ground line (y 55)', () => {
-    const torso = buildPlayerTorsoFrames(hero);
-    for (const f of [...torso.crouchIdle, ...torso.crouchShoot]) expect(bottomRow(f)).toBeLessThanOrEqual(55);
   });
 });

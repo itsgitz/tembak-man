@@ -23,6 +23,8 @@ export interface AnimState {
   aimUp?: boolean;
   /** Player is crouched on the ground (player only). */
   crouching?: boolean;
+  /** Milliseconds left in the knife swing (player only). Above 0 the torso plays the knife anim. */
+  knifeMs?: number;
   telegraph?: boolean;
   alert?: boolean;
   /** Current hit points (actors with hp only). */

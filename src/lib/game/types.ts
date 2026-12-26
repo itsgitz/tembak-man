@@ -70,6 +70,10 @@ export interface Entity {
   reward?: Reward;
   /** Milliseconds left before a dropped item can be taken. Missing or 0 means it can be taken. */
   armMs?: number;
+  /** Milliseconds left in the knife swing (player only). Missing or 0 means no swing. */
+  knifeMs?: number;
+  /** True in the tick a knife swing lands (player only). processCollisions clears it. */
+  knifeStrike?: boolean;
 }
 
 export interface ActionMap {

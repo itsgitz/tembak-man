@@ -10,6 +10,7 @@ import type { WeaponId } from '../../weapons.js';
 import { DEFAULT_HERO, type HeroId } from '../../heroes.js';
 import { HERO_SKINS } from './heroes/index.js';
 import { OUT, type HeroSkin, type TorsoPose } from './heroes/skin.js';
+import { KNIFE_FRAMES, drawKnifeArm, drawKnifeSmear } from './player-knife.js';
 
 export const FRAME_W = 64;
 export const FRAME_H = 56;
@@ -232,6 +233,23 @@ export function buildPlayerAimTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<s
   return { aimIdle: idle, aimRun: run, aimShoot: shoot, aimJump: jump };
 }
 
+/**
+ * Knife swing torso: body and head, then the near arm and blade, outlined together. The slash smear is
+ * drawn after the outline so it has no dark rim.
+ */
+function drawTorsoKnife(skin: HeroSkin, frame: number): Pix {
+  const body = new Pix(FRAME_W, FRAME_H);
+  drawBody(body, skin, { bob: 0, kick: 0, flutter: 1 });
+  const arm = new Pix(FRAME_W, FRAME_H);
+  drawKnifeArm(arm, skin, frame);
+  const out = new Pix(FRAME_W, FRAME_H);
+  out.blit(body, 0, 0);
+  out.blit(arm, 0, 0);
+  out.outline();
+  drawKnifeSmear(out, frame);
+  return out;
+}
+
 export function buildPlayerTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<string, Pix[]> {
   const skin = HERO_SKINS[hero];
   const idle: Pix[] = [
@@ -255,13 +273,28 @@ export function buildPlayerTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<stri
     drawCrouchTorso(skin, { bob: 1, kick: 0, flutter: 1 }),
   ];
   const crouchShoot = SHOOT_KICK.map((kick, i) => drawCrouchTorso(skin, { bob: 0, kick, flutter: 2 - i }));
+  const knife: Pix[] = [];
+  const crouchKnife: Pix[] = [];
+  for (let i = 0; i < KNIFE_FRAMES; i++) {
+    knife.push(drawTorsoKnife(skin, i));
+    crouchKnife.push(drawCrouchKnife(skin, i));
+  }
   // aim-up anims share this sheet (same 64x56 frame), so one torso sprite covers both aims
-  return { idle, run, shoot, jump, ...buildPlayerAimTorsoFrames(hero), crouchIdle, crouchShoot };
+  return { idle, run, shoot, jump, knife, ...buildPlayerAimTorsoFrames(hero), crouchIdle, crouchShoot, crouchKnife };
 }
 
 /** Crouched torso with the standing gun: the short magazine keeps it above the ground line. */
 function drawCrouchTorso(skin: HeroSkin, pose: TorsoPose): Pix {
   return drawTorsoCrouch(skin, pose, (p) => drawGunAssembly(p, skin, true));
+}
+
+/** Crouched knife swing: the crouched body with the knife arm, then the smear on top (no dark rim). */
+function drawCrouchKnife(skin: HeroSkin, frame: number): Pix {
+  const out = drawTorsoCrouch(skin, { bob: 0, kick: 0, flutter: 1 }, (p) => drawKnifeArm(p, skin, frame));
+  const smear = new Pix(FRAME_W, FRAME_H);
+  drawKnifeSmear(smear, frame);
+  out.blit(smear, 0, CROUCH_GUN_DROP);
+  return out;
 }
 
 // ---------- muzzle flash (shared by every hero) ----------
@@ -440,6 +473,8 @@ export function buildPlayerFrames(hero: HeroId = DEFAULT_HERO): Record<string, P
     aimJump: [composite(legs.jumpUp[0], aim.aimJump[0])],
     crouchIdle: torso.crouchIdle.map((t) => composite(legs.crouch[0], t)),
     crouchShoot: torso.crouchShoot.map((t, i) => composite(legs.crouch[0], t, horizontalFlash(flash[i], SHOOT_KICK[i], CROUCH_GUN_DROP))),
+    knife: torso.knife.map((t) => composite(legs.idle[0], t)),
+    crouchKnife: torso.crouchKnife.map((t) => composite(legs.crouch[0], t)),
   };
 }
 

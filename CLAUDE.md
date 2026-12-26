@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (611 tests, all pass)
+- `bun test` — run unit tests (691 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,13 +24,14 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 611 tests pass (bun test).
+All core gameplay implemented and working. 691 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
 - Player: `weapon`, `ammo`; `onLifeLost(player)` refills grenades and resets the weapon (used by both player-hit branches of `collision.ts`). A pit death respawns a new player, so it is pistol too.
 - Crate: `entities/pickup.ts` (`type 'pickup'`, static, 1.4 x 1.2). Touching it gives the weapon, kills the crate and emits `pickup`. Works while invincible. `StageConfig.pickups` (stage 1: x 38, 104, 134 ground/platform, rocket x 146 on the platform; stage 2: five, see docs/05); `validate.ts` checks the crate lies in the stage, before the boss, on a ground or platform top.
 - Weapons: `shotgun` (5 pellets, `range` 9) and `rocket` (`blast` radius 3, damage 60, contact explosion; `systems/blast.ts`). `WeaponDef.bulletSize` sets the hitbox along the flight.
+- Knife (`systems/knife.ts`): Shoot swings it at ground soldiers and turrets in reach, no ammo, 2x points. `processCollisions` resolves the strike first (`resolveKnifeStrike`). Art: `render/factories/player-knife.ts`, torso anims `knife` and `crouchKnife`.
 - Bullets carry `damage`, `weapon`, `range`, `blast`. The boss takes `bullet.damage ?? BULLET_DAMAGE`. Each weapon has its own bullet look and pool in `BULLET_LOOK` (`fx-mesh.ts`), its own muzzle flash in `FLASH_LOOK` (`player-frames.ts`), its own crate in `buildCrateFrames(weapon)`, and its own icon and shoot sound.
 - `gameState.weapon` / `ammo` (`setWeapon`) feed the HUD. Render: `render/factories/crate-mesh.ts` + `crate-frames.ts`.
 - Prisoners: `entities/prisoner.ts` (tied → freed → running, pure), `entities/reward-item.ts` (drops that hop and arm for 400 ms), `rewards.ts` (`Reward`, `GRENADE_CAP`). Touch frees a tied prisoner once: 300 points, `prisoner-freed`, a reward drop. `StageConfig.prisoners` (each stage has at least three); `validate.ts` checks them. `gameState.prisonersFreed` / `prisonersTotal` feed the stage clear and victory overlays. Render: `factories/prisoner-frames.ts` + `prisoner-mesh.ts`, `reward-frames.ts` + `reward-mesh.ts`; band `RENDER_BAND.prisoner`.
@@ -53,7 +54,7 @@ All core gameplay implemented and working. 611 tests pass (bun test).
 - `events.ts` — pure `GameEvent` union + `createEventBus()`; `explosion`/`enemy-death` carry optional `kind?: ExplosionKind` (`soldier|turret|drone|boss|grenade`)
 - `loop.ts` — fixed-timestep 60 Hz game loop with state machine (NEVER add freeze logic here — hit-stop lives in orchestrator)
 - `state.svelte.ts` — thin Svelte 5 runes bridge for HUD values (score, lives, bossHp, screen, stageIndex, paused). `paused` is a flag, not a Screen: the screen stays `playing` so the page effects do not reset the run
-- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, start and refill `MAX_GRENADES = 10`, rewards raise it to `GRENADE_CAP = 20`; at 0 no throw), jump (emits `jump`), crouch (`actions.down` held on the ground with `vy === 0`: hitbox `CROUCH_H` 1.2, no run, muzzle `CROUCH_MUZZLE_Y`, down wins over up), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`, `STAND_H`, `CROUCH_H`, `CROUCH_MUZZLE_Y`
+- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, start and refill `MAX_GRENADES = 10`, rewards raise it to `GRENADE_CAP = 20`; at 0 no throw), jump (emits `jump`), crouch (`actions.down` held, really on the ground (see `endVy`): hitbox `CROUCH_H` 1.2, no run, muzzle `CROUCH_MUZZLE_Y`, down wins over up), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`, `STAND_H`, `CROUCH_H`, `CROUCH_MUZZLE_Y`
 - `entities/enemies.ts` — soldier (patrol + `alert` state: holds fire until player within `alertRange` 12u), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
 - `entities/ids.ts` — `nextEntityId()`: the one source of entity ids. The renderer keys meshes by id, so never add another counter
@@ -126,7 +127,7 @@ When adding `makeWorld` in tests, include the `emit` field:
 function makeWorld(entities: Entity[]): World {
   return {
     entities,
-    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false },
+    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false, down: false },
     spawn: () => {},
     kill: (e) => { e.alive = false; },
     emit: () => {},
@@ -172,7 +173,7 @@ Facing flip: `group.scale.x = facingRight ? 1 : -1` — mirrors the whole group.
 - Safe-area insets: `--sa-t/-r/-b/-l` on `.root`. In the rotated state they map: content left = physical top, content right = physical bottom, content top = physical right, content bottom = physical left.
 - The canvas is sized from `.canvas-container` `clientWidth`/`clientHeight` by a `ResizeObserver`, which also updates `halfView`.
 - Touch input: pointer events on the touch layer, one owner per `pointerId`, one hold count per action (`press`/`release`). Touch holds reset on any screen change, on orientation change, and when the tab is hidden. `jump` and `grenade` are edges and are never cleared on release.
-- Left thumb: floating stick (`src/lib/ui/touch/FloatingStick.svelte`; pure maths and tests in `stick.ts` / `stick.test.ts`). The ring appears under the thumb and trails it past its radius. Digital output: left, right, up, down (dead zone 0.22, x 0.30, up and down 0.50, hysteresis 0.08; up and down never both on). Its zone is the left 45 %, below the HUD, and sits outside the button layer. Output goes through the same hold counts. `resetTouch()` cancels it; the same finger does not resume until it lifts and touches again.
+- Left thumb: floating stick (`src/lib/ui/touch/FloatingStick.svelte`; pure maths and tests in `stick.ts` / `stick.test.ts`). The ring appears under the thumb and trails it past its radius. Digital output: left, right, up, down (dead zone 0.22, x 0.30, up and down 0.50, hysteresis 0.08, down only when |y| > |x|; up and down never both on). Its zone is the left 45 %, below the HUD, and sits outside the button layer. Output goes through the same hold counts. `resetTouch()` cancels it; the same finger does not resume until it lifts and touches again.
 - Right thumb: round SHOOT (largest, corner), JUMP and GRENADE (45-degree arc) with `data-action`, using the delegated pointer code (slide between buttons). Controls are hidden for `pointer: fine`.
 - HUD: lives shows the hero face icon; the grenade counter (`X{n}`) sits under it and turns red at 0. The boss bar shrinks, and takes its own row under `@container game (max-width: 480px)`.
 - Boss arena: the arena is `±ARENA_HALF` (22) around the boss spawn. The hero keeps `ARENA_WALL_MARGIN` (3) from each wall, so the view never cuts the hero. The end gate opens only when the boss is dead.

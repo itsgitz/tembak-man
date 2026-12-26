@@ -166,6 +166,14 @@ Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, set
 - `range` ends a bullet after that many units (`travelled`). `blast` makes a bullet explode on contact (`systems/blast.ts`, `collision.ts` `detonate`): the rocket dies, every live soldier, turret, drone and boss whose hitbox is within the radius is hurt once, and the hero is not hurt. A blast boss kill runs the same steps as a bullet kill.
 - Ammo is low at 20 % of the start ammo or less (`isLowAmmo`): the HUD count turns red.
 
+### Knife at close range
+
+- `systems/knife.ts` (pure): `KNIFE_RANGE` 1.8 (gap from the hero's front edge to the enemy's near edge), `KNIFE_MS` 210 (swing), `KNIFE_COOLDOWN_MS` 300, `KNIFE_POINTS_FACTOR` 2. `knifeVictims(player, entities)` returns the live `enemy-soldier` and `enemy-turret` whose height overlaps the hero's, on the facing side, within range. An enemy that overlaps the hero's body counts as in front; one fully behind does not. Drones, the boss and prisoners are never victims.
+- `entities/player.ts`: with `actions.shoot` held, not aiming up, and a victim in reach, the hero starts a swing when `knifeCooldown` is 0. It sets `knifeMs`, `knifeCooldown` and `knifeStrike`, and emits `knife` at the front edge. No bullet, no ammo. While `knifeMs` runs the gun waits; when it ends and no victim is in reach, the held button fires the gun again. The rocket's cooldown does not block the knife.
+- `systems/collision.ts` `resolveKnifeStrike` runs first in `processCollisions`: for a player with `knifeStrike`, the flag is cleared and every victim dies through `killEnemy` with points times the factor. Because the victims die before any pair is tested, the hero is not hurt by them in that tick. One swing, one strike.
+- Art: `render/factories/player-knife.ts`, torso anim `knife` (4 frames: wind-up, slash, hit, recover). The smear is drawn after the outline pass. The renderer shows the knife while `knifeMs > 0`, with priority over shoot, aim, run and idle; the gun is hidden during the swing.
+- Sound: `audio/sfx.ts` `playKnife`, a band-passed noise sweep (1500 to 5000 Hz, 0.12 s). It does not trigger muzzle smoke.
+
 ### Prisoners and rewards
 
 - `entities/prisoner.ts` (`type 'prisoner'`, 1 x 2): `tied` until touched, then `freed` (700 ms, cheering), then `running` left at 9 u/s. A running prisoner falls off ledges, is removed after 4 s or below the pit line.

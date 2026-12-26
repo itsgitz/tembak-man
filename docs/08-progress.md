@@ -245,6 +245,14 @@ bun test           # run game-core unit tests
 - Stage clear and victory show the number of prisoners freed.
 - Fixed: the saved high score counted every kill as 100 points. It now equals the score on screen.
 
+### Ticket #9 — Crouch
+
+- Hold down (stick, arrow or S) on the ground: hitbox 1.2 high, no run, muzzle at 0.5. Soldiers now shoot at 1.5, over a crouched hero. The last boss phase shoots low, so the hero must jump.
+
+### Ticket #10 — Knife
+
+- Shoot uses the knife on a soldier or turret within 1.8 units in front: no ammo, double points. It also works while crouched (`crouchKnife`).
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

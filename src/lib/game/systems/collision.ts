@@ -4,6 +4,7 @@ import { giveWeapon, type WeaponHolder } from '../weapons.js';
 import { blastVictims } from './blast.js';
 import { GRENADE_CAP, type Reward } from '../rewards.js';
 import { freePrisoner, PRISONER_POINTS } from '../entities/prisoner.js';
+import { knifeVictims, KNIFE_POINTS_FACTOR } from './knife.js';
 
 type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
 
@@ -74,12 +75,26 @@ function deathKind(type: Entity['type']): 'soldier' | 'turret' | 'drone' | 'boss
   return type.replace('enemy-', '') as 'soldier' | 'turret' | 'drone';
 }
 
-/** Kill a regular enemy and award its points. */
-function killEnemy(world: World, ctx: CollisionContext, enemy: Entity): void {
+/** Kill a regular enemy and award its points (times factor: a knife kill is worth more). */
+function killEnemy(world: World, ctx: CollisionContext, enemy: Entity, factor = 1): void {
   world.kill(enemy);
   world.emit({ type: 'enemy-death', x: enemy.x + enemy.w / 2, y: enemy.y + enemy.h / 2, kind: deathKind(enemy.type) });
   const pts = SCORE_TABLE[enemy.type];
-  if (pts) ctx.onScoreChange(pts);
+  if (pts) ctx.onScoreChange(pts * factor);
+}
+
+/**
+ * A knife swing lands: every ground enemy in reach dies at once. Runs before any pair is tested,
+ * so a knifed enemy cannot hurt the hero in the same tick. The flag is cleared, so it lands once.
+ */
+function resolveKnifeStrike(world: World, ctx: CollisionContext): void {
+  for (const player of world.entities) {
+    if (!player.alive || player.type !== 'player' || !player.knifeStrike) continue;
+    player.knifeStrike = false;
+    for (const victim of knifeVictims(player, world.entities)) {
+      killEnemy(world, ctx, victim, KNIFE_POINTS_FACTOR);
+    }
+  }
 }
 
 /** Kill the boss: the same steps whether a bullet or a blast killed it. */
@@ -128,6 +143,7 @@ function playerBulletHitsBoss(world: World, ctx: CollisionContext, bullet: Entit
 }
 
 export function processCollisions(world: World, ctx: CollisionContext): void {
+  resolveKnifeStrike(world, ctx);
   const { entities } = world;
 
   for (let i = 0; i < entities.length; i++) {

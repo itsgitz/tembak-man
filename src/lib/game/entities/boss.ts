@@ -5,6 +5,8 @@ import { nextEntityId } from './ids.js';
 
 const TELEGRAPH_MS = 400;
 const MUZZLE_FLASH_MS = 80;
+/** Height of the last phase's side shots above the ground: low enough to hit a crouched hero, so he must jump. */
+export const BOSS_RUSH_SHOT_Y = 0.5;
 
 export interface BossEntity extends Entity {
   type: 'boss';
@@ -75,8 +77,8 @@ export function createBoss(x: number, y: number, hp: number, onStageClear: () =>
           }
           break;
         case 'rush':
-          world.spawn({ type: 'bullet-enemy', x: cx, y: cy, vx: -14, vy: 0, w: 0.5, h: 0.5 });
-          world.spawn({ type: 'bullet-enemy', x: cx, y: cy, vx: 14,  vy: 0, w: 0.5, h: 0.5 });
+          world.spawn({ type: 'bullet-enemy', x: cx, y: this.y + BOSS_RUSH_SHOT_Y, vx: -14, vy: 0, w: 0.5, h: 0.5 });
+          world.spawn({ type: 'bullet-enemy', x: cx, y: this.y + BOSS_RUSH_SHOT_Y, vx: 14,  vy: 0, w: 0.5, h: 0.5 });
           world.spawn({ type: 'bullet-enemy', x: cx, y: cy, vx: 0,   vy: -14, w: 0.5, h: 0.5 });
           break;
       }

@@ -167,8 +167,9 @@ describe('soldier bullets against the crouch', () => {
 
 describe('crouched shots still hit ground enemies', () => {
   test('a crouched bullet kills a soldier and a turret on the same ground', () => {
-    const soldier = createSoldier(2, 0);
-    const turret = createTurret(4, 0);
+    // outside knife range, so the gun fires
+    const soldier = createSoldier(6, 0);
+    const turret = createTurret(8, 0);
     const hero = createPlayer(0, 0);
     const { world, events } = makeWorld([hero, soldier, turret]);
     groundTick(hero, world, { down: true, shoot: true });
@@ -177,11 +178,17 @@ describe('crouched shots still hit ground enemies', () => {
     bullet.x = soldier.x + 0.2; // travelled onto the soldier
     processCollisions(world, ctx);
     expect(soldier.alive).toBe(false);
-    expect(events.filter((e) => e.type === 'enemy-death').length).toBeGreaterThan(0);
+    hero.bulletCooldown = 0;
+    groundTick(hero, world, { down: true, shoot: true });
+    const second = world.entities.find((e) => e.type === 'bullet-player' && e.alive)!;
+    second.x = turret.x + 0.2;
+    processCollisions(world, ctx);
+    expect(turret.alive).toBe(false);
+    expect(events.filter((e) => e.type === 'enemy-death').length).toBe(2);
   });
 
   test('the crouched bullet overlaps the soldier hitbox once it has travelled', () => {
-    const soldier = createSoldier(2, 0);
+    const soldier = createSoldier(6, 0);
     const hero = createPlayer(0, 0);
     const { world } = makeWorld([hero, soldier]);
     groundTick(hero, world, { down: true, shoot: true });
