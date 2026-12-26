@@ -110,6 +110,8 @@ export interface Entity {
   vehicle?: VehicleEntity | null;
   /** Vehicle: true while a hero drives it. */
   occupied?: boolean;
+  /** Player bullet render hint: scale 1 to 0 over the last 1.5 units before its cull edge. */
+  fade?: number;
 }
 
 export interface ActionMap {

@@ -12,6 +12,7 @@ import { ENEMIES, isEnemy, type EnemyType } from '../enemies.js';
 import { knifeVictims, KNIFE_POINTS_FACTOR } from './knife.js';
 import { shieldBlocks, shieldContact } from './shield.js';
 import { SHIELD_HIT_MS } from '../entities/shield-soldier.js';
+import { inFightZone } from './view-cull.js';
 
 type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
 
@@ -158,6 +159,7 @@ function detonate(world: World, ctx: CollisionContext, rocket: Entity): void {
       boss.hp -= blast.damage;
       if (boss.hp <= 0) killBoss(world, boss);
     } else {
+      if (!inFightZone(victim, world)) continue;
       killEnemy(world, ctx, victim);
     }
   }
@@ -165,6 +167,7 @@ function detonate(world: World, ctx: CollisionContext, rocket: Entity): void {
 
 /** A player bullet meets a regular enemy: a plain bullet kills it, a rocket detonates. */
 function playerBulletHitsEnemy(world: World, ctx: CollisionContext, bullet: Entity, enemy: Entity): void {
+  if (!inFightZone(enemy, world)) return; // beyond the zone: the bullet stops at the edge instead
   if (bullet.blast) { detonate(world, ctx, bullet); return; }
   if (shieldBlocks(enemy, bullet)) {
     // the shield stops the shot: no points, no damage, no flinch

@@ -123,7 +123,7 @@ export function createGame(
       }
 
       // bullets that left the view are removed, so the mesh pool never runs dry
-      cullBulletsOutOfView(entities, cameraX, halfView);
+      cullBulletsOutOfView(entities, cameraX, halfView, !!arena);
 
       // keep the boss inside the arena; stop its velocity at the edge
       const stage = STAGES[stageIndex];

@@ -352,12 +352,14 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
       const mesh = pool.find((m) => !m.visible);
       if (!mesh) return null; // never share a mesh that a live bullet still uses
       mesh.visible = true;
+      mesh.scale.set(1, 1, 1);
       if (kind === 'enemy') mesh.setFrame('orb', Math.random() < 0.5 ? 0 : 1);
       return mesh;
     },
     release(mesh: THREE.Mesh): void {
       mesh.visible = false;
       mesh.rotation.z = 0;
+      mesh.scale.set(1, 1, 1);
     },
     dispose(): void {
       for (const m of [...playerPools.flat(), ...enemyPool]) {

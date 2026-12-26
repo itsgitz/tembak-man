@@ -574,7 +574,7 @@ describe('vehicle: interactions', () => {
     const game = setup();
     frame();
     const p = hero(game);
-    const tank = addTank(game, 20, 1);
+    const tank = addTank(game, 12, 1);
     p.x = 0;
     const bullet = { id: 90001, type: 'bullet-player', x: tank.x + 0.5, y: tank.y + 1, vx: 20, vy: 0, w: 0.4, h: 0.15, alive: true, mesh: null, update() {} } as Entity;
     const ebullet = { id: 90002, type: 'bullet-enemy', x: tank.x + 0.5, y: tank.y + 1, vx: -10, vy: 0, w: 0.4, h: 0.15, alive: true, mesh: null, update() {} } as Entity;

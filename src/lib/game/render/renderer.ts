@@ -298,9 +298,11 @@ export function createRenderer(ctx: SceneContext): Renderer {
           if (drivingPlayer) driveClip.constant = -(iy + VEHICLE_DRIVE_RAISE + 1.9);
         }
 
-        // bullet rotation to travel direction
-        if (BULLETS.has(ent.type) && (ent.vx !== 0 || ent.vy !== 0)) {
-          entry.mesh.rotation.z = Math.atan2(ent.vy, ent.vx);
+        // bullet rotation to travel direction; player bullets shrink near the fight zone edge
+        if (BULLETS.has(ent.type)) {
+          if (ent.vx !== 0 || ent.vy !== 0) entry.mesh.rotation.z = Math.atan2(ent.vy, ent.vx);
+          const s = ent.fade ?? 1;
+          entry.mesh.scale.set(s, s, 1);
         }
 
         // player bullets: a flickering sprite (rocket exhaust) and a smoke trail (rocket)
