@@ -376,6 +376,7 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
           case 'pickup': playPickup(event.reward === 'points'); break;
           case 'prisoner-freed': playPrisonerFreed(); break;
           case 'grenade-throw': playGrenadeThrow(event.x); break;
+          case 'enemy-throw': playGrenadeThrow(event.x); break;
           case 'explosion': playExplosion(event.x, event.kind); break;
           case 'jump': playJump(); break;
           case 'knife': playKnife(event.x); break;

@@ -143,12 +143,14 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 |---------|------|-------|-------|
 | 40 | soldier | 2 | |
 | 55 | turret | 1 | elevated platform |
+| 82 | shield soldier | 1 | riot shield, walk range 72–93 |
 | 90 | drone | 1 | altitude=8 |
 | 100 | turret | 1 | on pit-spanning platform |
 | 110 | soldier | 2 | spread |
 | 140 | drone | 2 | staggered |
 | 150 | turret | 1 | |
 | 160 | soldier | 1 | |
+| 187 | shield soldier | 1 | riot shield, walk range 177–198 |
 | 190 | soldier | 2 | |
 
 - `bossTrigger.x = 210` — locks camera, spawns boss at x=220
@@ -184,3 +186,8 @@ These are enforced via `bun test` schema checks in `stages/validate.test.ts`.
 - Spawn trigger: spawn at x=50 fires when `camera.x` crosses 50, not before
 - Spawn trigger: already-fired spawn does not re-fire on stage reload
 - Malformed config (missing endGate, spawn after boss trigger) fails validation with descriptive error
+
+### Grenadiers (`enemy-thrower`)
+- Stage 1: x 90 on the platform 85..95 (top 6), and x 141 on the platform 130..150 (top 4).
+- Stage 2: x 152 on the platform 145..160 (top 7), and x 176 on the platform 170..178 (top 5). Moved from 175 so it stays 2 units from the crate at x 172.
+- A spawn with `y` must stand on a ground or platform top at that y for its full 0.8 width (`validate.ts`).

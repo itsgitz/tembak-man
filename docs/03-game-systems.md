@@ -25,6 +25,8 @@ type EntityType =
   | 'enemy-shield'
   | 'enemy-turret'
   | 'enemy-drone'
+  | 'enemy-thrower'
+  | 'grenade-enemy'
   | 'bullet-player'
   | 'bullet-enemy'
   | 'grenade'
@@ -138,9 +140,12 @@ While `down` is held on the ground, the hero crouches.
 - Horizontal shots leave from `CROUCH_MUZZLE_Y` (0.5 up from the feet). Grenades are thrown from `y + 0.6`.
 - In the air, down does nothing: no `vx` change and no hitbox change.
 - A jump stands the hero up in the same tick, and the jump runs before the movement step.
-- Shield soldier (`entities/shield-soldier.ts`, `systems/shield.ts`): a riot shield stops plain bullets that fly toward his front (judged by direction, not position). Bullets from above, below or behind, and rockets, pass. States: idle (wakes within 14), walk (1.8/s, leash 10 from spawn), windup (600 ms, telegraphed, stands still), bash (240 ms at 10/s, body contact hurts), recover (900 ms, shield down). He turns only after the hero stays behind him 700 ms. A blocked bullet emits `shield-hit` (spark, clang, no points). Knife, grenade and blast kill him.
 - Soldier bullets spawn at `SOLDIER_MUZZLE_Y` (1.5 up), above the crouched top (1.2), so a crouch dodges them.
 - Art: `buildPlayerFrames` composites `crouchIdle` and `crouchShoot`, with the `crouch` legs. `drawTorsoCrouch` lowers the body by 9 px, the head by 15 px (3 px forward), and the gun by `CROUCH_GUN_DROP` (7 px).
+
+### Shield soldier
+
+- Shield soldier (`entities/shield-soldier.ts`, `systems/shield.ts`): a riot shield stops plain bullets that fly toward his front (judged by direction, not position). Bullets from above, below or behind, and rockets, pass. States: idle (wakes within 14), walk (1.8/s, leash 10 from spawn), windup (600 ms, telegraphed, stands still), bash (240 ms at 10/s, body contact hurts), recover (900 ms, shield down). He turns only after the hero stays behind him 700 ms. A blocked bullet emits `shield-hit` (spark, clang, no points). Knife, grenade and blast kill him.
 
 ### Aim up
 
@@ -307,3 +312,11 @@ Hi-score is loaded at page mount and saved on game-over and victory. Never block
 - Boss death triggers stage-clear hook
 - `loadHiScore` returns 0 when storage empty; returns saved value after `saveHiScore`
 - `saveHiScore` does not throw when localStorage unavailable (mocked to throw)
+
+### Grenadier (enemy thrower)
+- `entities/thrower.ts` (pure): `createThrower(x, y)`, 0.8 x 1.8, hp 1, stands still, faces the hero (frozen during the wind-up). Alert when the hero is within `THROW_RANGE` 15 (horizontal). The first wind-up starts at least `FIRST_THROW_MS` 900 after the hero comes in range; throws follow every `CYCLE_MS` 2600 (throw to throw, no drift). Each wind-up lasts `WINDUP_MS` 600 with `telegraph` true. A wind-up waits while the hero is out of range or dead. `throwVelocity(from, to)` gives the launch velocity for `THROW_FLIGHT_MS` 1100 under `ENEMY_GRENADE_GRAVITY` 20.
+- Target: the centre of the hero's feet at the moment of the throw. It is not updated afterwards.
+- `entities/enemy-grenade.ts` (`grenade-enemy`): 0.4 square, flies through platforms, uses a trapezoid step (exact for constant gravity). It detonates when it falls to `landY` (the target height) or after 1.2 s, whichever is first. It emits `explosion` (kind `grenade`) and sets `detonate` for one tick.
+- `systems/collision.ts` `resolveEnemyBlasts` runs after the knife strike: the grenade dies, and the hero loses a life when `distanceToHitbox` from the blast centre is within `ENEMY_BLAST_RADIUS` 1.6. Enemies, the boss, prisoners and crates are never hurt. Player bullets do not touch the grenade.
+- Points: 200 (see `enemies.ts`). Ground enemy: the knife reaches it. Event `enemy-throw` plays the grenade-throw sound.
+- Art: `render/factories/thrower-frames.ts` (idle, windup, throw, die, hit; 80 x 52, beret, satchel, no rifle), `thrower-mesh.ts`; `enemy-grenade-mesh.ts` (12 px, dark red, blinking light).

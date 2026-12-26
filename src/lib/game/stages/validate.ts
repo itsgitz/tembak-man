@@ -3,6 +3,9 @@ import { PICKUP_W, PICKUP_H } from '../entities/pickup.js';
 import { PRISONER_W } from '../entities/prisoner.js';
 import { SHIELD_LEASH } from '../entities/shield-soldier.js';
 
+/** Width of a ground enemy's feet. A spawn with a y must stand on a surface for its full width. */
+const SPAWN_FOOT_W = 0.8;
+
 /** Least gap, edge to edge, between a prisoner and a crate or another prisoner: one tile. */
 const PRISONER_MIN_GAP = 2;
 
@@ -29,6 +32,14 @@ export function validateStage(config: StageConfig): void {
       const room = ground.some((g) => g.y + g.height === top && from >= g.x && to <= g.x + g.width);
       if (!room) {
         throw new Error(`shield soldier at x=${spawn.x} needs ground for its walk range [${from}, ${to}] on one ground segment`);
+      }
+    }
+    // a spawn with a y stands on a ground or platform top at that height, for its full foot width
+    if (spawn.y !== undefined) {
+      const surfaces = [...ground, ...platforms];
+      const standsOn = surfaces.some((s) => spawn.y === s.y + s.height && spawn.x >= s.x && spawn.x + SPAWN_FOOT_W <= s.x + s.width);
+      if (!standsOn) {
+        throw new Error(`spawn ${spawn.type} at x=${spawn.x}, y=${spawn.y} does not stand on a ground or platform top`);
       }
     }
   }

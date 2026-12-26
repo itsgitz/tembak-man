@@ -15,6 +15,8 @@ import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.j
 import { createShadowPool } from './factories/shadow-mesh.js';
 import { ENEMIES, ENEMY_TYPES, type EnemyType } from '../enemies.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
+import { createThrowerMesh } from './factories/thrower-mesh.js';
+import { createEnemyGrenadeMesh } from './factories/enemy-grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
 import { createPrisonerMesh } from './factories/prisoner-mesh.js';
@@ -24,7 +26,7 @@ const EXPLODABLE = new Set<string>([...ENEMY_TYPES, 'boss']);
 const SHADOWED = new Set<string>(['player', ...ENEMY_TYPES, 'boss', 'prisoner']);
 const BULLETS = new Set(['bullet-player', 'bullet-enemy']);
 // these origins sit at the hitbox CENTRE (x + w/2, y + h/2); actors sit at bottom-centre (x + w/2, y)
-const CENTRED_Y = new Set(['bullet-player', 'bullet-enemy', 'grenade']);
+const CENTRED_Y = new Set(['bullet-player', 'bullet-enemy', 'grenade', 'grenade-enemy']);
 
 /**
  * Highest terrain top under world x (inclusive span) that is at or below the feet.
@@ -140,10 +142,12 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'enemy-shield': return createShieldSoldierMesh();
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
+      case 'enemy-thrower': return createThrowerMesh();
       case 'boss': return createBossMesh(entity.bossKind);
       case 'bullet-player': return bulletPool.acquire(entity.weapon ?? 'pistol');
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();
+      case 'grenade-enemy': return createEnemyGrenadeMesh();
       case 'end-gate': return createEndGateMesh();
       case 'pickup':
         if (entity.reward && entity.reward.kind !== 'weapon') return createRewardMesh(entity.reward.kind);
@@ -303,6 +307,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
             crouching: ent.crouching,
             knifeMs: ent.knifeMs,
             telegraph: ent.telegraph,
+            windupMs: ent.windupMs,
+            throwMs: ent.throwMs,
             alert: ent.alert,
             shieldUp: ent.shieldUp,
             shieldState: ent.shieldState,

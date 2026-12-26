@@ -8,6 +8,7 @@ export type GameEvent =
   | { type: 'pickup'; x: number; y: number; weapon?: WeaponId; reward?: Reward['kind'] }
   | { type: 'prisoner-freed'; x: number; y: number }
   | { type: 'grenade-throw'; x: number; y: number }
+  | { type: 'enemy-throw'; x: number; y: number }
   | { type: 'explosion'; x: number; y: number; kind?: ExplosionKind }
   | { type: 'jump' }
   | { type: 'knife'; x: number; y: number }

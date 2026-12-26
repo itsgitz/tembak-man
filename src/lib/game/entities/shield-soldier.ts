@@ -171,7 +171,9 @@ function idleOrWalk(self: ShieldSoldierEntity, dt: number, hero: Entity | undefi
 
   // walk toward the hero, never past the leash
   const dir = heroRight ? 1 : -1;
-  self.x = clampLeash(self.x + dir * SHIELD_WALK_SPEED * secs, self.home);
+  const next = clampLeash(self.x + dir * SHIELD_WALK_SPEED * secs, self.home);
+  if (next === self.x) { self.shieldState = 'idle'; return; } // at the leash edge: stand, do not walk on the spot
+  self.x = next;
   self.vx = dir * SHIELD_WALK_SPEED;
 }
 

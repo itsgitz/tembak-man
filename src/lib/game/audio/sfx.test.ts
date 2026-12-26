@@ -230,6 +230,16 @@ describe('weapon and pickup sounds', () => {
     expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
   });
 
+  test('an enemy grenade throw plays the same sound as the hero throw', () => {
+    const hero = makeMockContext();
+    createAudioEngine(() => hero.ctx).play({ type: 'grenade-throw', x: 0, y: 0 });
+    const enemy = makeMockContext();
+    createAudioEngine(() => enemy.ctx).play({ type: 'enemy-throw', x: 0, y: 0 });
+    const count = (nodes: any[]) => nodes.map(n => `${n.type}:${n.frequency?.value ?? ''}`).join(',');
+    expect(enemy.nodes.length).toBeGreaterThan(0);
+    expect(count(enemy.nodes)).toBe(count(hero.nodes));
+  });
+
   test('a freed prisoner plays a two-note rise (two oscillators)', () => {
     const { ctx, nodes } = makeMockContext();
     createAudioEngine(() => ctx).play({ type: 'prisoner-freed', x: 0, y: 0 });

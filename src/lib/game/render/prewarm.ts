@@ -6,6 +6,8 @@ import type { HeroId } from '../heroes.js';
 import { HERO_IDS } from '../heroes.js';
 import type { BossKind } from '../bosses.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
+import { createThrowerMesh } from './factories/thrower-mesh.js';
+import { createEnemyGrenadeMesh } from './factories/enemy-grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
 import { CRATE_WEAPONS } from './factories/crate-frames.js';
@@ -66,6 +68,9 @@ function stageOneTasks(hero: HeroId): (() => void)[] {
     () => { createTurretMesh(); },
     () => { createDroneMesh(); },
     () => { createShieldSoldierMesh(); },
+    // needed within seconds: the grenadier on the first platform (x 90), and its grenade
+    () => { createThrowerMesh(); },
+    () => { createEnemyGrenadeMesh(); },
     () => { terrainFrames(JUNGLE); },
     () => { bakeScenery(JUNGLE); },
     // needed later: boss arena and the end gate (both stage-1 bosses)

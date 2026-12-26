@@ -41,7 +41,11 @@ A wooden ammo crate with a teal band holds a machine gun: it fires faster, uses 
 
 A red-banded crate holds a shotgun: five pellets per shell, deadly at close range, with a short reach. A yellow and black crate holds a rocket launcher: its slow rocket explodes on contact and hurts everything near the blast.
 
-Close range: when a soldier or turret stands right in front of you on the ground, Shoot swings a knife instead of firing. The knife uses no ammo, kills every such enemy in reach at once, and gives double points. It does not hit flying enemies or the boss, and aim up always uses the gun.
+Close range: when a soldier, a turret or any other ground enemy stands right in front of you on the ground, Shoot swings a knife instead of firing. The knife uses no ammo, kills every such enemy in reach at once, and gives double points. It does not hit flying enemies or the boss, and aim up always uses the gun.
+
+Shield soldier: his riot shield stops bullets from the front. When you are close he warns you for 0.6 s, then rushes. After the rush his shield is down for 0.9 s, so shoot him then. The knife, grenades, rockets and shots from behind always work.
+
+Grenadier: a grenadier on a platform (or the ground) waits for the hero to come within 15 units, never throws from off screen, shows a 0.6 s wind-up with a red and yellow blink, then lobs a dark red grenade in an arc to where the hero's feet were. It bursts there after 1.1 s. A hero who stands still is hit; a hero who runs away is not. The blast never hurts enemies, prisoners or crates.
 
 Tied prisoners wait in each stage. Touch one to free it: it gives 300 points and drops a reward (a weapon, 5 grenades, or bonus points), then runs away. You can carry up to 20 grenades.
 

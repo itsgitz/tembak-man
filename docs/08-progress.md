@@ -253,6 +253,16 @@ bun test           # run game-core unit tests
 
 - Shoot uses the knife on a soldier or turret within 1.8 units in front: no ammo, double points. It also works while crouched (`crouchKnife`).
 
+### Ticket #11 — Shield soldier
+
+- Walks to the hero behind a riot shield that stops plain bullets from the front. Warns 0.6 s, bashes, then the shield is down for 0.9 s. Knife, grenade, rocket and shots from behind kill him at any time. 300 points.
+- `enemies.ts` is now the one list of regular enemies, and `hurtPlayer` the one place where a hit costs a life.
+
+### Ticket #12 — Grenadier
+
+- Stands on a platform, winds up for 0.6 s and lobs a red grenade at the place where the hero stands. The blast hurts only the hero. 200 points.
+- `validate.ts` checks that a spawn with a height stands on a surface, and that a shield soldier's walk range is on one ground segment.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

@@ -17,6 +17,7 @@ export type EntityType =
   | 'bullet-player'
   | 'bullet-enemy'
   | 'grenade'
+  | 'grenade-enemy'
   | 'boss'
   | 'terrain'
   | 'end-gate'
@@ -85,6 +86,14 @@ export interface Entity {
   shieldState?: ShieldState;
   /** Shield soldier: ms left in the bright flash after a bullet hits the shield. */
   shieldHitMs?: number;
+  /** Thrower: ms into the current wind-up (render hint). 0 when not winding up. */
+  windupMs?: number;
+  /** Thrower: ms left in the follow-through after a throw (render hint). */
+  throwMs?: number;
+  /** Enemy grenade: top of its target (the hero's feet) at the throw. It explodes when it falls to this height. */
+  landY?: number;
+  /** Enemy grenade: true in the tick it explodes. processCollisions resolves the blast and clears it. */
+  detonate?: boolean;
 }
 
 export interface ActionMap {
@@ -105,7 +114,8 @@ export interface World {
   spawn(template: Partial<Entity> & { type: EntityType }): void;
   kill(entity: Entity): void;
   emit(event: GameEvent): void;
-  camera: { x: number };
+  /** View centre, and half the view width when it is known (absent in most tests: no view limit). */
+  camera: { x: number; halfView?: number };
 }
 
 /** 'select' is the hero choice screen, opened from the title. */

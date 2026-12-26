@@ -1,6 +1,7 @@
 import { test, expect, describe } from 'bun:test';
 import { createShieldSoldier, SHIELD_LEASH, SHIELD_WINDUP_MS, SHIELD_BASH_MS, SHIELD_RECOVER_MS, SHIELD_TURN_MS } from './shield-soldier.js';
-import { shieldBlocks, shieldContact } from '../systems/shield.js';
+import { shieldBlocks } from '../systems/shield.js';
+import { overlaps } from '../systems/collision.js';
 import type { Entity, World } from '../types.js';
 
 /** A shield soldier that already looks right (in the game the first tick turns him to the hero). */
@@ -36,14 +37,12 @@ function run(e: ReturnType<typeof createShieldSoldier>, w: World, ms: number): v
 }
 
 describe('shield soldier: blocking rule', () => {
-  test('front bullets are blocked, facing right and left, with the entity in either list order', () => {
+  test('front bullets are blocked, facing right and left', () => {
     const right = lookingRight(50, 1);
     expect(shieldBlocks(right, bullet(-8))).toBe(true);
     const left = lookingRight(50, 1);
     left.facingRight = false;
     expect(shieldBlocks(left, bullet(8))).toBe(true);
-    // the rule takes the entity, not its list order: the same call works either way round
-    expect(shieldBlocks(right, bullet(-8))).toBe(shieldBlocks(right, bullet(-8)));
   });
 
   test('shotgun pellets at +-12 degrees and the machine gun are blocked from the front', () => {
@@ -54,21 +53,6 @@ describe('shield soldier: blocking rule', () => {
       expect(shieldBlocks(s, bullet(-speed * Math.cos(a), speed * Math.sin(a)))).toBe(true);
     }
     expect(shieldBlocks(s, bullet(-16))).toBe(true);
-  });
-
-  test('a blocked bullet dies, gives one shield-hit at the front face and no points', () => {
-    const s = lookingRight(50, 1);
-    const events: unknown[] = [];
-    const b = bullet(-8);
-    const w = { ...world(s, b), emit: (ev: unknown) => { events.push(ev); } } as World;
-    // mirrors playerBulletHitsEnemy's shield branch: kill bullet, set flash, emit at contact
-    expect(shieldBlocks(s, b)).toBe(true);
-    b.alive = false;
-    s.shieldHitMs = 120;
-    w.emit({ type: 'shield-hit', ...shieldContact(s, b) } as never);
-    expect(events).toHaveLength(1);
-    expect(s.shieldHitMs).toBe(120);
-    expect((events[0] as { x: number }).x).toBeCloseTo(s.x + s.w);
   });
 
   test('back bullets, vertical bullets, rockets and the shield down are not blocked', () => {
@@ -123,37 +107,41 @@ describe('shield soldier: states and timings', () => {
 
   test('every bash is preceded by a full telegraphed windup', () => {
     const s = lookingRight(50, 1);
-    s.shieldState = 'walk';
-    const w = world(s, hero(s.x + s.w + 1.0));
-    let sawBash = 0;
-    let telegraphedBeforeBash = true;
-    for (let t = 0; t < 4000; t += 10) {
+    const h = hero(s.x + s.w + 1.0);
+    const w = world(s, h);
+    let warned = 0;
+    let bashes = 0;
+    for (let t = 0; t < 8000; t += 10) {
       const before: string = s.shieldState;
       s.update(10, w);
-      if ((s.shieldState as string) === 'bash' && before !== 'bash') {
-        sawBash++;
-        if (!telegraphedBeforeBash) break;
+      h.x = s.x + s.w + 1.0; // stays in front of him
+      const now: string = s.shieldState;
+      if (now === 'bash' && before !== 'bash') {
+        bashes++;
+        expect(warned).toBeGreaterThanOrEqual(SHIELD_WINDUP_MS - 10);
+        warned = 0;
       }
-      if (before === 'windup' && (s.shieldState as string) === 'bash') telegraphedBeforeBash = true;
+      if (s.telegraph) warned += 10;
     }
-    expect(sawBash).toBeGreaterThan(0);
+    expect(bashes).toBeGreaterThan(2);
   });
 
-  test('bash hits a hero who stands still in front of him and misses one who walks away', () => {
-    const s = lookingRight(50, 1);
-    s.shieldState = 'bash';
-    s.stateMs = 0;
-    const stay = hero(s.x + s.w + 0.4);
-    s.update(10, world(s, stay));
-    expect(s.x).toBeGreaterThan(50); // dashed forward toward the hero
-
-    const away = lookingRight(50, 1);
-    away.shieldState = 'bash';
-    const h2 = hero(away.x + away.w + 0.4);
-    // the hero walks away: the bash moves the soldier only a short way, the hero is out of reach
-    h2.x = away.x + 20;
-    away.update(10, world(away, h2));
-    expect(away.x - 50).toBeLessThan(3);
+  test('the bash reaches a hero who stands still and misses one who backs away', () => {
+    const touched = (heroSpeed: number): boolean => {
+      const s = lookingRight(50, 1);
+      const h = hero(s.x + s.w + 2.0);
+      const w = world(s, h);
+      let hit = false;
+      for (let t = 0; t < SHIELD_WINDUP_MS + SHIELD_BASH_MS + 50; t += 10) {
+        if (s.shieldState === 'bash') h.x += heroSpeed * 0.01;
+        s.update(10, w);
+        if (overlaps(s, h)) hit = true;
+      }
+      expect(s.shieldState).toBe('recover');
+      return hit;
+    };
+    expect(touched(0)).toBe(true);
+    expect(touched(8)).toBe(false); // the hero's run speed
   });
 
   test('turn delay: the hero behind him must stay for 700 ms before he turns', () => {
@@ -185,6 +173,8 @@ describe('shield soldier: states and timings', () => {
     run(s, w, 20000);
     expect(s.x).toBeLessThanOrEqual(50 + SHIELD_LEASH + 1e-9);
     expect(s.x).toBeGreaterThan(50 + SHIELD_LEASH - 0.1);
+    expect(s.shieldState).toBe('idle'); // he stands there, he does not walk on the spot
+    expect(s.vx).toBe(0);
   });
 
   test('bash is clamped to the leash', () => {
