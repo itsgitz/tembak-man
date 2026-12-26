@@ -38,6 +38,8 @@ You have 3 lives, and 10 grenades for each life.
 
 A wooden ammo crate with a teal band holds a machine gun: it fires faster, uses one round per shot, and holds up to 200 rounds. When the rounds run out, or you lose a life, you go back to the normal gun.
 
+Tied prisoners wait in each stage. Touch one to free it: it gives 300 points and drops a reward (a weapon, up to 20 grenades, or bonus points), then runs away.
+
 ---
 
 ## Tech Stack

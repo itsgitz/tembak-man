@@ -1,6 +1,8 @@
 import type { Entity, World } from '../types.js';
 import { onLifeLost } from '../entities/player.js';
 import { giveWeapon, type WeaponHolder } from '../weapons.js';
+import { GRENADE_CAP, type Reward } from '../rewards.js';
+import { freePrisoner, PRISONER_POINTS } from '../entities/prisoner.js';
 
 type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
 
@@ -38,6 +40,15 @@ export interface CollisionContext {
   onLivesChange(lives: number): void;
   onGameOver(): void;
   onStageClear?(): void;
+}
+
+/** Gives a reward item's content to the player. Grenades stop at GRENADE_CAP. */
+function applyReward(player: Entity & { grenades?: number }, reward: Reward, ctx: CollisionContext): void {
+  if (reward.kind === 'grenades') {
+    player.grenades = Math.min(GRENADE_CAP, (player.grenades ?? 0) + reward.count);
+  } else if (reward.kind === 'points') {
+    ctx.onScoreChange(reward.points);
+  }
 }
 
 export const BULLET_DAMAGE = 10;
@@ -183,15 +194,39 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
         }
 
         // weapon crate: the player takes the weapon (works while invincible); the crate is used up
+        // reward items (grenades, points) are taken the same way, but only after their arming delay
         case 'player|pickup':
         case 'pickup|player': {
           const player = a.type === 'player' ? a : b;
           const crate = a.type === 'pickup' ? a : b;
+          if ((crate.armMs ?? 0) > 0) break;
+          if (crate.reward && crate.reward.kind !== 'weapon') {
+            applyReward(player as Entity & { grenades?: number }, crate.reward, ctx);
+            world.kill(crate);
+            world.emit({ type: 'pickup', x: crate.x, y: crate.y, reward: crate.reward.kind });
+            break;
+          }
           const weapon = crate.weapon;
           if (!weapon) break;
           giveWeapon(player as Entity & WeaponHolder, weapon);
           world.kill(crate);
           world.emit({ type: 'pickup', x: crate.x, y: crate.y, weapon });
+          break;
+        }
+
+        // tied prisoner: the hero frees it once (works while invincible); it cheers, drops its reward and runs
+        case 'player|prisoner':
+        case 'prisoner|player': {
+          const player = a.type === 'player' ? a : b;
+          const prisoner = a.type === 'prisoner' ? a : b;
+          if (prisoner.prisonerState !== 'tied') break;
+          freePrisoner(prisoner);
+          ctx.onScoreChange(PRISONER_POINTS);
+          world.emit({ type: 'prisoner-freed', x: prisoner.x, y: prisoner.y });
+          world.spawn({
+            type: 'pickup', x: prisoner.x, y: prisoner.y, reward: prisoner.reward,
+            facingRight: player.facingRight ?? true,
+          });
           break;
         }
 

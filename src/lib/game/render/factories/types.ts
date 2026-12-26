@@ -28,6 +28,10 @@ export interface AnimState {
   w: number;
   /** Hitbox height in world units. */
   h: number;
+  /** Prisoner rescue state (prisoners only). */
+  prisonerState?: 'tied' | 'freed' | 'running';
+  /** Milliseconds in the current prisoner state. */
+  stateMs?: number;
   /** Milliseconds of white hit-flash left (starts at 80 after an hp drop). Absent when not flashing. */
   hitFlash?: number;
 }

@@ -541,6 +541,7 @@
     <div class="overlay overlay--clear overlay--delayed" class:frozen={gameState.paused}>
       <PixelText text="STAGE CLEAR!" color={0xb8ff8a} scale={3} />
       <PixelText text="SCORE {pad7(gameState.score)}" color={0xffffff} scale={2} />
+      <PixelText text="PRISONERS {gameState.prisonersFreed}/{gameState.prisonersTotal}" color={0xffffff} scale={2} />
       <p class="lives-line">Lives remaining: {gameState.lives}</p>
     </div>
   {/if}
@@ -560,6 +561,7 @@
     <div class="overlay overlay--victory overlay--delayed">
       <PixelText text="MISSION COMPLETE!" color={0xffe060} scale={3} />
       <PixelText text="SCORE {pad7(gameState.score)}" color={0xffffff} scale={2} />
+      <PixelText text="PRISONERS {gameState.prisonersFreed}/{gameState.prisonersTotal}" color={0xffffff} scale={2} />
       <PixelText text="HI-SCORE {pad7(gameState.hiScore)}" color={0xffb050} scale={2} />
       <button class="start-btn" onclick={handleRestart}>PLAY AGAIN</button>
       <button class="start-btn start-btn--alt" onclick={changeHero}>CHANGE HERO</button>

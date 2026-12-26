@@ -1,6 +1,7 @@
 import type { EntityType } from '../types.js';
 import type { BossKind } from '../bosses.js';
 import type { WeaponId } from '../weapons.js';
+import type { Reward } from '../rewards.js';
 
 export interface GroundSegment {
   x: number;
@@ -52,6 +53,13 @@ export interface PickupSpawn {
   weapon: WeaponId;
 }
 
+/** A tied prisoner. x is its left edge, y the top of the ground or platform it stands on. */
+export interface PrisonerSpawn {
+  x: number;
+  y: number;
+  reward: Reward;
+}
+
 export type StageTheme = 'jungle' | 'industrial';
 
 export interface StageConfig {
@@ -69,6 +77,8 @@ export interface StageConfig {
   spawns: SpawnEntry[];
   /** Weapon crates in the level. May be empty. */
   pickups: PickupSpawn[];
+  /** Tied prisoners to rescue. Each stage has at least three. */
+  prisoners: PrisonerSpawn[];
   bossTrigger: BossTrigger;
   endGate: EndGate;
   bossHp: number;

@@ -32,6 +32,7 @@ All core gameplay implemented and working. 525 tests pass (bun test).
 - Crate: `entities/pickup.ts` (`type 'pickup'`, static, 1.4 x 1.2). Touching it gives the weapon, kills the crate and emits `pickup`. Works while invincible. `StageConfig.pickups` (stage 1: x 38 on the ground, x 140 on the platform); `validate.ts` checks the crate lies in the stage, before the boss, on a ground or platform top.
 - Bullets carry `damage` and `weapon`. The boss takes `bullet.damage ?? BULLET_DAMAGE`. Machine gun tracers have their own bullet mesh pool (40).
 - `gameState.weapon` / `ammo` (`setWeapon`) feed the HUD. Render: `render/factories/crate-mesh.ts` + `crate-frames.ts`.
+- Prisoners: `entities/prisoner.ts` (tied → freed → running, pure), `entities/reward-item.ts` (drops that hop and arm for 400 ms), `rewards.ts` (`Reward`, `GRENADE_CAP`). Touch frees a tied prisoner once: 300 points, `prisoner-freed`, a reward drop. `StageConfig.prisoners` (each stage has at least three); `validate.ts` checks them. `gameState.prisonersFreed` / `prisonersTotal` feed the stage clear and victory overlays. Render: `factories/prisoner-frames.ts` + `prisoner-mesh.ts`, `reward-frames.ts` + `reward-mesh.ts`; band `RENDER_BAND.prisoner`.
 
 ### Heroes, bosses, selection
 

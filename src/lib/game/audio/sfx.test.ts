@@ -211,4 +211,22 @@ describe('weapon and pickup sounds', () => {
     createAudioEngine(() => ctx).play({ type: 'pickup', x: 0, y: 0, weapon: 'machinegun' });
     expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
   });
+
+  test('a points pickup chimes three notes (higher than the crate chime)', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'pickup', x: 0, y: 0, reward: 'points' });
+    expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
+  });
+
+  test('a grenade bundle pickup uses the crate chime (three oscillators)', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'pickup', x: 0, y: 0, reward: 'grenades' });
+    expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
+  });
+
+  test('a freed prisoner plays a two-note rise (two oscillators)', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'prisoner-freed', x: 0, y: 0 });
+    expect(nodes.filter(n => n.type === 'oscillator').length).toBe(2);
+  });
 });

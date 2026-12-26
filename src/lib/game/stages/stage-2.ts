@@ -23,6 +23,12 @@ export const stage2: StageConfig = {
     { zDepth: 5, parallaxFactor: 0.5, color: 0x1a1a2e },
   ],
   pickups: [],
+  prisoners: [
+    { x: 69, y: 5, reward: { kind: 'weapon', weapon: 'machinegun' } },
+    { x: 90, y: 1, reward: { kind: 'grenades', count: 5 } },
+    { x: 130, y: 1, reward: { kind: 'points', points: 1000 } },
+    { x: 182, y: 1, reward: { kind: 'grenades', count: 5 } },
+  ],
   spawns: [
     { x: 55,  type: 'enemy-soldier', count: 2, formation: 'line' },
     { x: 75,  type: 'enemy-turret',  count: 1, formation: 'line' },

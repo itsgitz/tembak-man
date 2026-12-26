@@ -5,6 +5,8 @@ import { createPlayerMesh } from './player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './enemy-meshes.js';
 import { createBossMesh } from './boss-mesh.js';
 import { createGrenadeMesh } from './grenade-mesh.js';
+import { createPrisonerMesh } from './prisoner-mesh.js';
+import { createRewardMesh } from './reward-mesh.js';
 import { createEndGateMesh } from './gate-mesh.js';
 import { createGroundMesh, createPlatformMesh } from './terrain-mesh.js';
 import { createShadowPool } from './shadow-mesh.js';
@@ -36,7 +38,7 @@ describe('render bands', () => {
   });
 
   test('band order is the documented chain: background < terrain < gate < pickup < boss < turret < soldier < drone < player < grenade < bullet < fx < foreground', () => {
-    const chain = ['background', 'terrain', 'gate', 'pickup', 'boss', 'turret', 'soldier', 'drone', 'player', 'grenade', 'bullet', 'fx', 'foreground'] as const;
+    const chain = ['background', 'terrain', 'gate', 'pickup', 'prisoner', 'boss', 'turret', 'soldier', 'drone', 'player', 'grenade', 'bullet', 'fx', 'foreground'] as const;
     for (let i = 1; i < chain.length; i++) {
       expect(RENDER_BAND[chain[i - 1]] < RENDER_BAND[chain[i]]).toBe(true);
     }
@@ -58,6 +60,9 @@ describe('render bands', () => {
     inBand('boss', orders(createBossMesh('komodo')));
     inBand('boss', orders(createBossMesh('kumbang')));
     inBand('grenade', orders(createGrenadeMesh()));
+    inBand('prisoner', orders(createPrisonerMesh()));
+    inBand('pickup', orders(createRewardMesh('grenades')));
+    inBand('pickup', orders(createRewardMesh('points')));
     inBand('gate', orders(createEndGateMesh()));
     inBand('terrain', orders(createGroundMesh({ x: 0, y: 0, width: 10, height: 1 }, 'jungle')));
     inBand('terrain', orders(createPlatformMesh({ x: 0, y: 3, width: 4, height: 0.5 }, 'industrial')));

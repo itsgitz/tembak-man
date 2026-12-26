@@ -14,9 +14,11 @@ import { createShadowPool } from './factories/shadow-mesh.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
+import { createPrisonerMesh } from './factories/prisoner-mesh.js';
+import { createRewardMesh } from './factories/reward-mesh.js';
 
 const EXPLODABLE = new Set(['enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
-const SHADOWED = new Set(['player', 'enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
+const SHADOWED = new Set(['player', 'enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss', 'prisoner']);
 const BULLETS = new Set(['bullet-player', 'bullet-enemy']);
 // these origins sit at the hitbox CENTRE (x + w/2, y + h/2); actors sit at bottom-centre (x + w/2, y)
 const CENTRED_Y = new Set(['bullet-player', 'bullet-enemy', 'grenade']);
@@ -137,7 +139,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();
       case 'end-gate': return createEndGateMesh();
-      case 'pickup': return createCrateMesh();
+      case 'pickup': return entity.reward && entity.reward.kind !== 'weapon' ? createRewardMesh(entity.reward.kind) : createCrateMesh();
+      case 'prisoner': return createPrisonerMesh();
       case 'terrain': {
         if (entity.terrainKind === 'ground') {
           return createGroundMesh({ x: entity.x, y: entity.y, width: entity.w, height: entity.h }, stageTheme);
@@ -277,6 +280,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
             w: ent.w,
             h: ent.h,
             hitFlash: entry.hitFlashMs > 0 ? entry.hitFlashMs : undefined,
+            prisonerState: ent.prisonerState,
+            stateMs: ent.stateMs,
           };
           entry.animate(entry.mesh, entry.parts, state, dt, entry.local);
         }

@@ -14,17 +14,19 @@ export const RENDER_BAND = {
   gate: 20,
   /** Weapon crates: behind every actor, so the hero walks in front of them. */
   pickup: 30,
-  boss: 40,
-  turret: 50,
-  soldier: 60,
-  drone: 70,
-  player: 80,
-  grenade: 90,
-  bullet: 100,
+  /** Tied and freed prisoners: behind the enemies and the hero. */
+  prisoner: 40,
+  boss: 50,
+  turret: 60,
+  soldier: 70,
+  drone: 80,
+  player: 90,
+  grenade: 100,
+  bullet: 110,
   /** Muzzle smoke, explosions, sparks. */
-  fx: 110,
+  fx: 120,
   /** Theme foreground silhouettes, drawn over everything. */
-  foreground: 120,
+  foreground: 130,
 } as const;
 
 export type RenderBandName = keyof typeof RENDER_BAND;
