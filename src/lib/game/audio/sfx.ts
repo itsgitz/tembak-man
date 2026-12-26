@@ -1,4 +1,5 @@
 import type { GameEvent } from '../events.js';
+import type { WeaponId } from '../weapons.js';
 import { createMusicPlayer } from './music.js';
 import type { MusicPlayer, MusicTheme, MusicIntensity } from './music.js';
 
@@ -84,9 +85,22 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     return panner;
   }
 
-  function playShoot(x?: number): void {
+  function playShoot(x?: number, weapon?: WeaponId): void {
     const { ctx: c, sfx } = getCtx();
     const dest = out(c, sfx, x);
+    if (weapon === 'machinegun') {
+      // short, sharp burst: a sawtooth that drops fast, a little quieter so 12 a second is not tiring
+      const m = osc(c, 'sawtooth', detune(520));
+      const mg = c.createGain();
+      mg.gain.setValueAtTime(0.22, c.currentTime);
+      mg.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.05);
+      m.frequency.exponentialRampToValueAtTime(260, c.currentTime + 0.05);
+      m.connect(mg);
+      mg.connect(dest);
+      m.start(c.currentTime);
+      m.stop(c.currentTime + 0.05);
+      return;
+    }
     const o = osc(c, 'square', detune(280));
     const g = c.createGain();
     g.gain.setValueAtTime(0.4, c.currentTime);
@@ -95,6 +109,22 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     g.connect(dest);
     o.start(c.currentTime);
     o.stop(c.currentTime + 0.08);
+  }
+
+  /** Crate pickup: a short rising three-note chime. */
+  function playPickup(): void {
+    const { ctx: c, sfx } = getCtx();
+    [523, 659, 784].forEach((freq, i) => {
+      const o = osc(c, 'triangle', freq);
+      const g = c.createGain();
+      const t = c.currentTime + i * 0.07;
+      g.gain.setValueAtTime(0.3, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g);
+      g.connect(sfx);
+      o.start(t);
+      o.stop(t + 0.12);
+    });
   }
 
   function playGrenadeThrow(x?: number): void {
@@ -229,7 +259,8 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
       if (muted) return;
       try {
         switch (event.type) {
-          case 'shoot': playShoot(event.x); break;
+          case 'shoot': playShoot(event.x, event.weapon); break;
+          case 'pickup': playPickup(); break;
           case 'grenade-throw': playGrenadeThrow(event.x); break;
           case 'explosion': playExplosion(event.x); break;
           case 'jump': playJump(); break;

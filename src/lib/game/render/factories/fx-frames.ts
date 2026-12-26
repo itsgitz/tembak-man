@@ -255,3 +255,20 @@ export function buildEnemyOrb(): Record<string, Pix[]> {
       .ellipse(4.5, 4.5, core, core, RAMPS.fire, { dither: false });
   return { orb: [orb(2), orb(2.5)] };
 }
+
+/**
+ * Machine gun tracer: longer than the pistol's, a white-hot 2 px core in an orange sheath that
+ * thins to a tail. The nose is on the right.
+ */
+export function buildMachineGunTracer(): Record<string, Pix[]> {
+  const W = 24;
+  const H = 4;
+  const p = new Pix(W, H);
+  for (let x = 0; x < W; x++) {
+    const t = x / (W - 1);
+    if (t > 0.35 && x < W - 1) { p.px(x, 0, t > 0.7 ? 0xffa030 : 0xe8601c); p.px(x, 3, t > 0.7 ? 0xffa030 : 0xe8601c); }
+    p.px(x, 1, t > 0.3 ? 0xfffbe0 : 0xff9a30);
+    if (t > 0.12) p.px(x, 2, t > 0.45 ? 0xfffbe0 : 0xffc050);
+  }
+  return { streak: [p] };
+}

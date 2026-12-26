@@ -1,7 +1,6 @@
 import type { Entity } from '../types.js';
 import type { GroundSegment, Platform } from '../stages/types.js';
-
-let nextId = 9000;
+import { nextEntityId } from './ids.js';
 
 export interface TerrainEntity extends Entity {
   type: 'terrain';
@@ -10,7 +9,7 @@ export interface TerrainEntity extends Entity {
 
 export function createGround(seg: GroundSegment): TerrainEntity {
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'terrain',
     terrainKind: 'ground',
     x: seg.x,
@@ -26,7 +25,7 @@ export function createGround(seg: GroundSegment): TerrainEntity {
 
 export function createPlatform(p: Platform): TerrainEntity {
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'terrain',
     terrainKind: 'platform',
     x: p.x,

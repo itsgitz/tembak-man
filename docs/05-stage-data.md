@@ -20,6 +20,7 @@ interface StageConfig {
   background: BackgroundLayer[]
 
   spawns: SpawnEntry[]        // enemies spawned as player approaches
+  pickups: PickupSpawn[]      // weapon crates; may be empty. { x, y, weapon } with y = top of the surface under it
   bossTrigger: BossTrigger    // when/where boss appears
   endGate: EndGate            // stage completion condition
 }
@@ -85,6 +86,9 @@ for (const spawn of pendingSpawns) {
 Already-triggered spawns are removed from the pending set. Spawns are initialized from stage config when the stage loads; reset on stage reload.
 
 ## Stage 1 — "Jungle Outpost" (Authoring Guide)
+
+**Weapon crates:** `{ x: 38, y: 1 }` on the ground and `{ x: 140, y: 4 }` on the platform at x 130..150 (both machine gun). Stage 2 has none.
+
 
 **Bosses:** `['komodo', 'kumbang']`. One is picked at random per run, through the injected `random` in `createGame`.
 
@@ -152,6 +156,8 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 - No damage-sponge enemies — soldier = 1 hit, turret = 3 hits, drone = 2 hits
 
 ## Validation Conventions
+
+- A pickup lies inside the stage, before `bossTrigger.x`, and sits exactly on a ground or platform top, within its span (1.4 wide).
 
 Stage configs should satisfy these invariants:
 

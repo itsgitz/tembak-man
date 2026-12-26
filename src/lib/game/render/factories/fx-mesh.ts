@@ -11,6 +11,7 @@ import {
   buildSparkCyan,
   buildPuff,
   buildPlayerTracer,
+  buildMachineGunTracer,
   buildEnemyOrb,
 } from './fx-frames.js';
 
@@ -18,7 +19,7 @@ import {
 // allocated during play. Explosion frames run every 45 ms.
 
 export type FXKind = 'soldier' | 'turret' | 'drone' | 'boss' | 'grenade' | 'default';
-export type BulletKind = 'player' | 'enemy';
+export type BulletKind = 'player' | 'machinegun' | 'enemy';
 
 const GROUND_Y = 1; // stage ground top
 const SHARD_Z = 20;
@@ -272,6 +273,7 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
   dispose(): void;
 } {
   const playerSheet = bakeSheet('fx-bullet-player', buildPlayerTracer);
+  const mgSheet = bakeSheet('fx-bullet-mg', buildMachineGunTracer);
   const enemySheet = bakeSheet('fx-bullet-enemy', buildEnemyOrb);
   const enemyCount = Math.max(4, Math.round(size * 0.6));
 
@@ -284,6 +286,15 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
     scene.add(m);
     playerPool.push(m);
   }
+  // Machine gun: its own pool, so its shots never take a pistol slot. About 20 are live at the widest view.
+  const mgPool: SpriteMesh[] = [];
+  for (let i = 0; i < size; i++) {
+    const m = createSprite(mgSheet, { anchorX: 0.8, anchorY: 0.5, z: 15 });
+    m.renderOrder = bandOrder(RENDER_BAND.bullet);
+    m.visible = false;
+    scene.add(m);
+    mgPool.push(m);
+  }
   const enemyPool: SpriteMesh[] = [];
   for (let i = 0; i < enemyCount; i++) {
     const m = createSprite(enemySheet, { anchorX: 0.5, anchorY: 0.5, z: 15 });
@@ -295,7 +306,7 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
 
   return {
     acquire(kind: BulletKind = 'player'): THREE.Mesh | null {
-      const pool = kind === 'enemy' ? enemyPool : playerPool;
+      const pool = kind === 'enemy' ? enemyPool : kind === 'machinegun' ? mgPool : playerPool;
       const mesh = pool.find((m) => !m.visible);
       if (!mesh) return null; // never share a mesh that a live bullet still uses
       mesh.visible = true;
@@ -307,7 +318,7 @@ export function createBulletMeshPool(scene: THREE.Scene, size = 40): {
       mesh.rotation.z = 0;
     },
     dispose(): void {
-      for (const m of [...playerPool, ...enemyPool]) {
+      for (const m of [...playerPool, ...mgPool, ...enemyPool]) {
         scene.remove(m);
         m.geometry.dispose();
         (m.material as THREE.MeshBasicMaterial).dispose();

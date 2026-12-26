@@ -12,17 +12,19 @@ export const RENDER_BAND = {
   /** Terrain and blob shadows (shadows use offset 1, above the terrain). */
   terrain: 10,
   gate: 20,
-  boss: 30,
-  turret: 40,
-  soldier: 50,
-  drone: 60,
-  player: 70,
-  grenade: 80,
-  bullet: 90,
+  /** Weapon crates: behind every actor, so the hero walks in front of them. */
+  pickup: 30,
+  boss: 40,
+  turret: 50,
+  soldier: 60,
+  drone: 70,
+  player: 80,
+  grenade: 90,
+  bullet: 100,
   /** Muzzle smoke, explosions, sparks. */
-  fx: 100,
+  fx: 110,
   /** Theme foreground silhouettes, drawn over everything. */
-  foreground: 110,
+  foreground: 120,
 } as const;
 
 export type RenderBandName = keyof typeof RENDER_BAND;

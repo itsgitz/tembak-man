@@ -1,6 +1,5 @@
 import type { Entity, World } from '../types.js';
-
-let nextId = 100;
+import { nextEntityId } from './ids.js';
 
 export const TELEGRAPH_MS = 400;
 /** Render hint only: ms of muzzle flash after a shot. No gameplay effect. */
@@ -32,7 +31,7 @@ interface DroneEntity extends Entity {
 
 export function createSoldier(x: number, y: number, patrolRange = 5): SoldierEntity {
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'enemy-soldier',
     x, y,
     vx: -2, vy: 0,
@@ -81,7 +80,7 @@ export function createSoldier(x: number, y: number, patrolRange = 5): SoldierEnt
 
 export function createTurret(x: number, y: number): TurretEntity {
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'enemy-turret',
     x, y,
     vx: 0, vy: 0,
@@ -122,7 +121,7 @@ export function createTurret(x: number, y: number): TurretEntity {
 
 export function createDrone(x: number, y: number, altitude = 6): DroneEntity {
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'enemy-drone',
     x, y: altitude,
     vx: -3, vy: 0,

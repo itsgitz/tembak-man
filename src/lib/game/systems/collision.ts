@@ -1,7 +1,8 @@
 import type { Entity, World } from '../types.js';
-import { MAX_GRENADES } from '../entities/player.js';
+import { onLifeLost } from '../entities/player.js';
+import { giveWeapon, type WeaponHolder } from '../weapons.js';
 
-type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number };
+type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
 
 export function overlaps(a: Entity, b: Entity): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -102,7 +103,7 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
         case 'bullet-player|boss': {
           world.kill(a);
           const boss = b as Entity & { hp: number };
-          boss.hp -= BULLET_DAMAGE;
+          boss.hp -= a.damage ?? BULLET_DAMAGE;
           if (boss.hp <= 0) {
             world.kill(boss);
             world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
@@ -114,7 +115,7 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
         case 'boss|bullet-player': {
           world.kill(b);
           const boss = a as Entity & { hp: number };
-          boss.hp -= BULLET_DAMAGE;
+          boss.hp -= b.damage ?? BULLET_DAMAGE;
           if (boss.hp <= 0) {
             world.kill(boss);
             world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
@@ -138,7 +139,7 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
           // i-frames
           player.invincible = true;
           (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
-          (player as DamageablePlayer).grenades = MAX_GRENADES;
+          onLifeLost(player as DamageablePlayer & WeaponHolder);
           world.emit({ type: 'player-hit' });
           const next = ctx.lives - 1;
           ctx.onLivesChange(next);
@@ -164,7 +165,7 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
           player.vy = KNOCKBACK_VY;
           player.invincible = true;
           (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
-          (player as DamageablePlayer).grenades = MAX_GRENADES;
+          onLifeLost(player as DamageablePlayer & WeaponHolder);
           world.emit({ type: 'player-hit' });
           const next = ctx.lives - 1;
           ctx.onLivesChange(next);
@@ -178,6 +179,19 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
           const player = a.type === 'player' ? a : b;
           const terrain = a.type === 'terrain' ? a : b;
           resolveTerrainLanding(player, terrain);
+          break;
+        }
+
+        // weapon crate: the player takes the weapon (works while invincible); the crate is used up
+        case 'player|pickup':
+        case 'pickup|player': {
+          const player = a.type === 'player' ? a : b;
+          const crate = a.type === 'pickup' ? a : b;
+          const weapon = crate.weapon;
+          if (!weapon) break;
+          giveWeapon(player as Entity & WeaponHolder, weapon);
+          world.kill(crate);
+          world.emit({ type: 'pickup', x: crate.x, y: crate.y, weapon });
           break;
         }
 

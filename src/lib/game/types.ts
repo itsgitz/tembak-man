@@ -1,6 +1,7 @@
 import type { GameEvent } from './events.js';
 import type { HeroId } from './heroes.js';
 import type { BossKind } from './bosses.js';
+import type { WeaponId } from './weapons.js';
 
 export type EntityType =
   | 'player'
@@ -12,7 +13,8 @@ export type EntityType =
   | 'grenade'
   | 'boss'
   | 'terrain'
-  | 'end-gate';
+  | 'end-gate'
+  | 'pickup';
 
 export interface Entity {
   id: number;
@@ -30,6 +32,8 @@ export interface Entity {
   onGround?: boolean;
   facingRight?: boolean;
   muzzleFlash?: number;
+  /** Full length of the current muzzle flash in ms (weapon data). muzzleFlash counts down from it. */
+  flashMs?: number;
   phase?: number;
   invincible?: boolean;
   terrainKind?: 'ground' | 'platform';
@@ -41,6 +45,10 @@ export interface Entity {
   hero?: HeroId;
   /** Which boss this entity is drawn as. */
   bossKind?: BossKind;
+  /** Damage a player bullet does to a boss. Missing means the default (10). */
+  damage?: number;
+  /** Weapon a player bullet was fired from, or the weapon a crate gives. */
+  weapon?: WeaponId;
 }
 
 export interface ActionMap {

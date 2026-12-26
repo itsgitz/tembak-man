@@ -1,14 +1,14 @@
 import type { Entity, World } from '../types.js';
 import { DEFAULT_HERO, type HeroId } from '../heroes.js';
+import { WEAPONS, DEFAULT_WEAPON, resetWeapon, spendAmmo, type WeaponId } from '../weapons.js';
+import { nextEntityId } from './ids.js';
 
 const GRAVITY = 30;
 const MOVE_SPEED = 8;
 const JUMP_FORCE = 15;
-const BULLET_COOLDOWN = 200; // ms
+const BULLET_COOLDOWN = WEAPONS[DEFAULT_WEAPON].cooldownMs; // ms, kept for the pistol's existing callers
 const GRENADE_COOLDOWN = 800; // ms
 const INVINCIBILITY_DURATION = 1500; // ms
-/** Aim-up shot speed in world units per second (straight up). */
-const BULLET_SPEED_UP = 20;
 /** Aim-up muzzle offset from the player origin (bottom centre), in world units. Matches the raised gun in player-frames.ts. */
 export const AIM_UP_MUZZLE_DX = 0.75;
 export const AIM_UP_MUZZLE_Y = 2.25;
@@ -21,8 +21,6 @@ export const PIT_DEATH_Y = -5;
 /** Grenades per life. Refilled at stage start, on respawn, and after a hit that costs a life. */
 export const MAX_GRENADES = 10;
 
-let nextId = 1;
-
 export interface PlayerEntity extends Entity {
   type: 'player';
   hp: number;
@@ -34,11 +32,15 @@ export interface PlayerEntity extends Entity {
   facingRight: boolean;
   aimUp: boolean;
   grenades: number;
+  /** Weapon in hand. The pistol unless a crate gave another one. */
+  weapon: WeaponId;
+  /** Rounds left (Infinity for the pistol). */
+  ammo: number;
 }
 
 export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO): PlayerEntity {
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'player',
     hero,
     x, y,
@@ -55,6 +57,8 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
     facingRight: true,
     aimUp: false,
     grenades: MAX_GRENADES,
+    weapon: DEFAULT_WEAPON,
+    ammo: WEAPONS[DEFAULT_WEAPON].startAmmo,
 
     update(dt: number, world: World): void {
       const { actions } = world;
@@ -91,24 +95,39 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
       if (this.bulletCooldown > 0) this.bulletCooldown -= dt;
       if (this.grenadeCooldown > 0) this.grenadeCooldown -= dt;
 
-      // shoot
+      // shoot: the weapon's data sets the rate, damage, speed, spread and flash
       if (actions.shoot && this.bulletCooldown <= 0) {
-        this.bulletCooldown = BULLET_COOLDOWN;
-        this.muzzleFlash = 80;
+        const def = WEAPONS[this.weapon];
+        this.bulletCooldown = def.cooldownMs;
+        this.muzzleFlash = def.flashMs;
+        this.flashMs = def.flashMs;
         if (this.aimUp) {
           // straight up from the raised muzzle; the bullet's centre sits on the muzzle point
           const mx = this.x + this.w / 2 + (this.facingRight ? AIM_UP_MUZZLE_DX : -AIM_UP_MUZZLE_DX);
           const my = this.y + AIM_UP_MUZZLE_Y;
-          world.spawn({
-            type: 'bullet-player', x: mx - BULLET_UP_W / 2, y: my - BULLET_UP_H / 2,
-            vx: 0, vy: BULLET_SPEED_UP, w: BULLET_UP_W, h: BULLET_UP_H,
-          });
-          world.emit({ type: 'shoot', x: mx, y: my });
+          for (const angle of def.angles) {
+            const rad = (angle * Math.PI) / 180;
+            world.spawn({
+              type: 'bullet-player', x: mx - BULLET_UP_W / 2, y: my - BULLET_UP_H / 2,
+              vx: -def.speed * Math.sin(rad) + 0, vy: def.speed * Math.cos(rad), w: BULLET_UP_W, h: BULLET_UP_H,
+              damage: def.damage, weapon: this.weapon,
+            });
+          }
+          world.emit({ type: 'shoot', x: mx, y: my, weapon: this.weapon });
         } else {
           const bx = this.x + (this.facingRight ? this.w : -0.5);
-          world.spawn({ type: 'bullet-player', x: bx, y: this.y + 0.8, vx: this.facingRight ? 20 : -20, vy: 0, w: BULLET_W, h: BULLET_H });
-          world.emit({ type: 'shoot', x: bx, y: this.y + 0.8 });
+          const dir = this.facingRight ? 1 : -1;
+          for (const angle of def.angles) {
+            const rad = (angle * Math.PI) / 180;
+            world.spawn({
+              type: 'bullet-player', x: bx, y: this.y + 0.8,
+              vx: dir * def.speed * Math.cos(rad), vy: def.speed * Math.sin(rad), w: BULLET_W, h: BULLET_H,
+              damage: def.damage, weapon: this.weapon,
+            });
+          }
+          world.emit({ type: 'shoot', x: bx, y: this.y + 0.8, weapon: this.weapon });
         }
+        spendAmmo(this);
       }
 
       // grenade
@@ -123,6 +142,12 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
       if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
     },
   };
+}
+
+/** A hit that costs a life: grenades refill and the weapon goes back to the pistol. */
+export function onLifeLost(player: { grenades?: number; weapon: WeaponId; ammo: number }): void {
+  player.grenades = MAX_GRENADES;
+  resetWeapon(player);
 }
 
 export function damagePlayer(player: PlayerEntity): void {

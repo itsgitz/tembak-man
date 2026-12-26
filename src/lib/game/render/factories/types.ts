@@ -10,6 +10,8 @@ export interface AnimState {
   grounded: boolean;
   facingRight: boolean;
   muzzleFlash: number;
+  /** Full length of the current flash in ms. */
+  flashMs?: number;
   phase?: number;
   invincible?: boolean;
   tMs: number;

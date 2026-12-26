@@ -17,7 +17,10 @@ import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
 import { createArena, bossSpawnInArena, clampCameraCentre, clampX, BOSS_W, type Arena } from './systems/arena.js';
-import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, advanceStage, resetForStage } from './state.svelte.js';
+import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, advanceStage, resetForStage } from './state.svelte.js';
+import { createPickup } from './entities/pickup.js';
+import { nextEntityId } from './entities/ids.js';
+import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
 import { pickBossKind, BOSS_NAMES, type BossKind } from './bosses.js';
 import { DEFAULT_HERO, type HeroId } from './heroes.js';
 import { stage1 } from './stages/stage-1.js';
@@ -26,7 +29,6 @@ import { stage2 } from './stages/stage-2.js';
 const STAGES: StageConfig[] = [stage1, stage2];
 /** Gap, in world units, between the hero and a boss-arena wall. */
 const ARENA_WALL_MARGIN = 3;
-let entityIdCounter = 10000;
 // stage clear shows for the boss death (1.4 s) plus about 1.8 s of text before the next stage starts
 export const STAGE_CLEAR_MS = 3200;
 /** Longest frame the stage-clear countdown counts, so a background tab cannot skip it. */
@@ -147,7 +149,7 @@ export function createGame(
         setBossName(BOSS_NAMES[stageBoss]);
         // spawn end-gate entity (collision handler already handles it)
         entities.push({
-          id: entityIdCounter++,
+          id: nextEntityId(),
           type: 'end-gate',
           x: stage.endGate.x, y: 0, vx: 0, vy: 0, w: 2, h: 4,
           alive: true, mesh: null,
@@ -201,6 +203,7 @@ export function createGame(
         );
         cameraX += (target - cameraX) * 0.1;
         setGrenades(livePlayer.grenades);
+        setWeapon(livePlayer.weapon, livePlayer.ammo);
       }
 
       // dead-sweep
@@ -228,10 +231,10 @@ export function createGame(
   };
 
   function buildEntity(template: Partial<Entity> & { type: Entity['type'] }): Entity | null {
-    const id = entityIdCounter++;
+    const id = nextEntityId();
     const base = { id, alive: true, mesh: null, vx: 0, vy: 0, w: 1, h: 1, update: () => {} };
     switch (template.type) {
-      case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.w, template.h);
+      case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.w, template.h, { damage: template.damage, weapon: template.weapon });
       case 'bullet-enemy': return createBullet('bullet-enemy', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       case 'grenade': return createGrenade(template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       default: return null;
@@ -252,10 +255,12 @@ export function createGame(
     // spawn terrain entities
     for (const seg of stage.ground) entities.push(createGround(seg));
     for (const p of stage.platforms) entities.push(createPlatform(p));
+    for (const c of stage.pickups) entities.push(createPickup(c.x, c.y, c.weapon));
 
     entities.push(createPlayer(5, 1, hero));
     stageBoss = pickBossKind(stage.bosses, random);
     setGrenades(MAX_GRENADES);
+    setWeapon(DEFAULT_WEAPON, WEAPONS[DEFAULT_WEAPON].startAmmo);
 
     spawnMgr = createSpawnManager(stage.spawns, {
       halfView: () => halfView,

@@ -13,6 +13,7 @@ import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.j
 import { createShadowPool } from './factories/shadow-mesh.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
+import { createCrateMesh } from './factories/crate-mesh.js';
 
 const EXPLODABLE = new Set(['enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
 const SHADOWED = new Set(['player', 'enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
@@ -132,10 +133,11 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
       case 'boss': return createBossMesh(entity.bossKind);
-      case 'bullet-player': return bulletPool.acquire('player');
+      case 'bullet-player': return bulletPool.acquire(entity.weapon === 'machinegun' ? 'machinegun' : 'player');
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();
       case 'end-gate': return createEndGateMesh();
+      case 'pickup': return createCrateMesh();
       case 'terrain': {
         if (entity.terrainKind === 'ground') {
           return createGroundMesh({ x: entity.x, y: entity.y, width: entity.w, height: entity.h }, stageTheme);
@@ -262,6 +264,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
             grounded: ent.onGround ?? true,
             facingRight,
             muzzleFlash: ent.muzzleFlash ?? 0,
+            flashMs: ent.flashMs,
             phase: ent.phase,
             invincible: ent.invincible,
             tMs,

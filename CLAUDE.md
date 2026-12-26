@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (467 tests, all pass)
+- `bun test` — run unit tests (525 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,14 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 467 tests pass (bun test).
+All core gameplay implemented and working. 525 tests pass (bun test).
+
+### Weapons and pickups
+- `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
+- Player: `weapon`, `ammo`; `onLifeLost(player)` refills grenades and resets the weapon (used by both player-hit branches of `collision.ts`). A pit death respawns a new player, so it is pistol too.
+- Crate: `entities/pickup.ts` (`type 'pickup'`, static, 1.4 x 1.2). Touching it gives the weapon, kills the crate and emits `pickup`. Works while invincible. `StageConfig.pickups` (stage 1: x 38 on the ground, x 140 on the platform); `validate.ts` checks the crate lies in the stage, before the boss, on a ground or platform top.
+- Bullets carry `damage` and `weapon`. The boss takes `bullet.damage ?? BULLET_DAMAGE`. Machine gun tracers have their own bullet mesh pool (40).
+- `gameState.weapon` / `ammo` (`setWeapon`) feed the HUD. Render: `render/factories/crate-mesh.ts` + `crate-frames.ts`.
 
 ### Heroes, bosses, selection
 
@@ -47,6 +54,7 @@ All core gameplay implemented and working. 467 tests pass (bun test).
 - `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, max `MAX_GRENADES = 10`; at 0 no throw), jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`
 - `entities/enemies.ts` — soldier (patrol + `alert` state: holds fire until player within `alertRange` 12u), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
+- `entities/ids.ts` — `nextEntityId()`: the one source of entity ids. The renderer keys meshes by id, so never add another counter
 - `entities/bullet.ts` — linear trajectory, off-screen cull (|x| > 500 or y out of band)
 - `systems/view-cull.ts` — `isBulletOutOfView` / `cullBulletsOutOfView`: player bullets culled past `cameraX ± (halfView+2)`, enemy bullets past `± (halfView+16)`; keeps the 40-mesh bullet pool from running dry
 - `entities/grenade.ts` — arc/bounce/fuse/splash; emits `explosion` with `kind:'grenade'`; `GRENADE_DAMAGE = 50` vs boss

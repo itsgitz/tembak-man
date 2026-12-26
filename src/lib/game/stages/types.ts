@@ -1,5 +1,6 @@
 import type { EntityType } from '../types.js';
 import type { BossKind } from '../bosses.js';
+import type { WeaponId } from '../weapons.js';
 
 export interface GroundSegment {
   x: number;
@@ -44,6 +45,13 @@ export interface EndGate {
   type: 'reach' | 'boss-cleared';
 }
 
+/** A weapon crate. x is its left edge, y the top of the ground or platform it stands on. */
+export interface PickupSpawn {
+  x: number;
+  y: number;
+  weapon: WeaponId;
+}
+
 export type StageTheme = 'jungle' | 'industrial';
 
 export interface StageConfig {
@@ -59,6 +67,8 @@ export interface StageConfig {
   platforms: Platform[];
   background: BackgroundLayer[];
   spawns: SpawnEntry[];
+  /** Weapon crates in the level. May be empty. */
+  pickups: PickupSpawn[];
   bossTrigger: BossTrigger;
   endGate: EndGate;
   bossHp: number;

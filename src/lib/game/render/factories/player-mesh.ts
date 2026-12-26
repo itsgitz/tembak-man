@@ -94,9 +94,10 @@ function animatePlayer(
   flash.visible = false;
   flashUp.visible = false;
   if (shooting) {
-    // muzzleFlash counts down from 80 ms: frame 0 at the kick, then recover
+    // muzzleFlash counts down from the shot's length: frame 0 at the kick, then recover in thirds
     const left = state.muzzleFlash;
-    torsoIdx = left > 53 ? 0 : left > 27 ? 1 : 2;
+    const total = state.flashMs ?? 80;
+    torsoIdx = left > (total * 2) / 3 ? 0 : left > total / 3 ? 1 : 2;
     if (aim) {
       torsoAnim = 'aimShoot';
       kickDown = AIM_SHOOT_KICK[torsoIdx];

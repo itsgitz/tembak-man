@@ -1,4 +1,6 @@
 import type { Screen } from './types.js';
+import type { WeaponId } from './weapons.js';
+import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
 
 export interface GameState {
   screen: Screen;
@@ -11,6 +13,10 @@ export interface GameState {
   /** Name of the boss on screen (BOSS_NAMES), empty when none. */
   bossName: string;
   grenades: number;
+  /** Weapon in hand (HUD). */
+  weapon: WeaponId;
+  /** Rounds left (HUD). Infinity for the pistol. */
+  ammo: number;
   /** True while the run is paused. The screen stays 'playing' so the scene and music are not reset. */
   paused: boolean;
 }
@@ -25,6 +31,8 @@ export const gameState = $state<GameState>({
   bossHpMax: 0,
   bossName: '',
   grenades: 10,
+  weapon: DEFAULT_WEAPON,
+  ammo: WEAPONS[DEFAULT_WEAPON].startAmmo,
   paused: false,
 });
 
@@ -48,6 +56,11 @@ export function setLives(n: number): void {
 
 export function setGrenades(n: number): void {
   if (gameState.grenades !== n) gameState.grenades = n;
+}
+
+export function setWeapon(weapon: WeaponId, ammo: number): void {
+  if (gameState.weapon !== weapon) gameState.weapon = weapon;
+  if (gameState.ammo !== ammo) gameState.ammo = ammo;
 }
 
 export function setBossHp(hp: number, max?: number): void {

@@ -1,7 +1,6 @@
 import type { Entity } from '../types.js';
 import { inSplashRadius, GRENADE_DAMAGE } from '../systems/collision.js';
-
-let nextId = 2000;
+import { nextEntityId } from './ids.js';
 
 const GRAVITY = 20;
 const FUSE = 2000; // ms
@@ -17,7 +16,7 @@ export interface GrenadeEntity extends Entity {
 
 export function createGrenade(x: number, y: number, vx: number, vy: number): GrenadeEntity {
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'grenade',
     x, y,
     vx, vy,

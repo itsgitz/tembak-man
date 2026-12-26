@@ -141,6 +141,14 @@ While `up` is held, the player fires straight up instead of forward.
 
 Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, sets flag on `keydown` and expects game core to consume (reset) it after one tick.
 
+### Weapons and pickups
+
+- `weapons.ts` holds the weapon data. Pistol: 200 ms, damage 10, speed 20, unlimited ammo. Machine gun: 80 ms, damage 6, speed 26, 100 rounds from a crate, 200 at most, 56 ms muzzle flash, no smoke.
+- The player fires from `WEAPONS[weapon]`. One round per trigger pull. At 0 rounds the pistol returns.
+- A crate (`type 'pickup'`) gives its weapon on touch. The same weapon adds rounds up to the maximum; a different weapon replaces the held one. A pickup works while invincible.
+- Losing a life (bullet, touch) or a pit death returns the pistol and refills grenades.
+- Boss damage per bullet: `bullet.damage`, so the machine gun does 6 and the pistol 10.
+
 ### Touch Adapter
 
 Left thumb: a floating analog stick (`ui/touch/FloatingStick.svelte`, maths in `ui/touch/stick.ts`). Its digital output drives `left`, `right` and `up` only. The ring appears under the thumb and trails it past its radius. Down turns nothing on. Its hit zone is the left 45 % below the HUD, outside the button layer.

@@ -35,8 +35,8 @@ describe('render bands', () => {
     for (const r of ranges) expect(r.to - r.from).toBe(BAND_SPAN);
   });
 
-  test('band order is the documented chain: background < terrain < gate < boss < turret < soldier < drone < player < grenade < bullet < fx < foreground', () => {
-    const chain = ['background', 'terrain', 'gate', 'boss', 'turret', 'soldier', 'drone', 'player', 'grenade', 'bullet', 'fx', 'foreground'] as const;
+  test('band order is the documented chain: background < terrain < gate < pickup < boss < turret < soldier < drone < player < grenade < bullet < fx < foreground', () => {
+    const chain = ['background', 'terrain', 'gate', 'pickup', 'boss', 'turret', 'soldier', 'drone', 'player', 'grenade', 'bullet', 'fx', 'foreground'] as const;
     for (let i = 1; i < chain.length; i++) {
       expect(RENDER_BAND[chain[i - 1]] < RENDER_BAND[chain[i]]).toBe(true);
     }

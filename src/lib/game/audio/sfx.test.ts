@@ -188,3 +188,27 @@ describe('pause and resume of the audio context', () => {
     await new Promise((r) => setTimeout(r, 0));
   });
 });
+
+describe('weapon and pickup sounds', () => {
+  test('machine gun shot uses a different, shorter oscillator than the pistol', () => {
+    const pistol = makeMockContext();
+    createAudioEngine(() => pistol.ctx).play({ type: 'shoot', x: 0, y: 0, weapon: 'pistol' });
+    const mg = makeMockContext();
+    createAudioEngine(() => mg.ctx).play({ type: 'shoot', x: 0, y: 0, weapon: 'machinegun' });
+    const pOsc = pistol.nodes.find(n => n.type === 'oscillator').node;
+    const mOsc = mg.nodes.find(n => n.type === 'oscillator').node;
+    expect(mOsc.type).not.toBe(pOsc.type);
+  });
+
+  test('a shot without a weapon still plays the pistol sound', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'shoot', x: 0, y: 0 });
+    expect(nodes.some(n => n.type === 'oscillator')).toBe(true);
+  });
+
+  test('pickup plays a three-note chime (three oscillators)', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'pickup', x: 0, y: 0, weapon: 'machinegun' });
+    expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
+  });
+});

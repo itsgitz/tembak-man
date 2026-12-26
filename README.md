@@ -36,6 +36,8 @@ Play in landscape. On Android, the game asks for fullscreen and landscape when y
 
 You have 3 lives, and 10 grenades for each life.
 
+A wooden ammo crate with a teal band holds a machine gun: it fires faster, uses one round per shot, and holds up to 200 rounds. When the rounds run out, or you lose a life, you go back to the normal gun.
+
 ---
 
 ## Tech Stack

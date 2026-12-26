@@ -227,6 +227,13 @@ bun test           # run game-core unit tests
 - Continue clears held keys and edges. Stage-clear countdown is frame-based, so it freezes too.
 - Tests: `src/lib/game/pause.test.ts` (8), audio pause/resume (3), pause icon (1).
 
+### Ticket #6 — Machine gun pickup
+
+- Weapon crate (wooden ammo box, teal band, brass belt) in stage 1 at x 38 and x 140. Touch to take the machine gun.
+- Machine gun: 80 ms cooldown, 6 damage, 100 rounds from a crate (200 at most). Pistol is unchanged and comes back at 0 rounds or after a lost life.
+- HUD: weapon icon and rounds on the stage row (infinity sign for the pistol). SHOOT shows the rounds on touch. Red at 20 or fewer.
+- Tests: `weapons.test.ts`, `entities/player-weapons.test.ts`, `systems/pickup-collision.test.ts`, `stages/pickups.test.ts`, `weapon-pickup.test.ts`, `render/factories/crate-mesh.test.ts`, weapon sounds in `audio/sfx.test.ts`.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

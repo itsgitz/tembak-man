@@ -1,11 +1,10 @@
 import type { Entity, World } from '../types.js';
 import { createBossAI } from '../systems/boss-ai.js';
 import { DEFAULT_BOSS, type BossKind } from '../bosses.js';
+import { nextEntityId } from './ids.js';
 
 const TELEGRAPH_MS = 400;
 const MUZZLE_FLASH_MS = 80;
-
-let nextId = 500;
 
 export interface BossEntity extends Entity {
   type: 'boss';
@@ -21,7 +20,7 @@ export function createBoss(x: number, y: number, hp: number, onStageClear: () =>
   const ai = createBossAI(hp, { onStageClear });
 
   return {
-    id: nextId++,
+    id: nextEntityId(),
     type: 'boss',
     bossKind: kind,
     x, y,

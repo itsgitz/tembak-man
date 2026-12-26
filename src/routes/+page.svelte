@@ -15,7 +15,8 @@
   import type { AudioEngine } from '$lib/game/audio/sfx.js';
   import type { Entity } from '$lib/game/types.js';
   import { getTitleArt, ART_W, ART_H } from '$lib/ui/title-art.js';
-  import { heroFaceIcon, grenadeIcon, speakerIcon, pauseIcon, jumpIcon, bulletIcon } from '$lib/ui/icons.js';
+  import { heroFaceIcon, grenadeIcon, speakerIcon, pauseIcon, jumpIcon, bulletIcon, weaponIcon, infinityIcon } from '$lib/ui/icons.js';
+  import { WEAPONS } from '$lib/game/weapons.js';
   import PixelText from '$lib/ui/PixelText.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import FloatingStick from '$lib/ui/touch/FloatingStick.svelte';
@@ -310,7 +311,7 @@
     unsubBus = g.subscribe((event) => {
       if (event.type === 'explosion') { r.triggerFX(event.x, event.y, event.kind); r.shake(0.3, 150); }
       // enemy-death burst handled by renderer's death animation queue
-      if (event.type === 'shoot') r.triggerMuzzleSmoke(event.x, event.y);
+      if (event.type === 'shoot' && WEAPONS[event.weapon ?? 'pistol'].smoke) r.triggerMuzzleSmoke(event.x, event.y);
       if (event.type === 'player-hit') {
         r.shake(0.5, 200);
         flashOpacity = 0.45;
@@ -393,6 +394,15 @@
 
   const buildHero = () => heroFaceIcon(chosenHero);
   const buildGrenade = () => grenadeIcon();
+  const buildWeapon = () => weaponIcon(gameState.weapon);
+  // unlimited ammo (the pistol) shows an infinity sign; limited ammo shows the count, red at 20 or less
+  const ammoLimited = $derived(Number.isFinite(gameState.ammo));
+  const ammoLow = $derived(ammoLimited && gameState.ammo <= 20);
+  const weaponLabel = $derived(
+    ammoLimited
+      ? `Weapon ${WEAPONS[gameState.weapon].name}, ${gameState.ammo} rounds`
+      : `Weapon ${WEAPONS[gameState.weapon].name}, unlimited`,
+  );
   const buildJump = () => jumpIcon();
   const buildBullet = () => bulletIcon();
   const buildSpeakerOn = () => speakerIcon(false);
@@ -413,7 +423,17 @@
       <div class="hud-left panel">
         <PixelText text="SCORE {pad7(gameState.score)}" scale={2} />
         <PixelText text="HI {pad7(gameState.hiScore)}" color={0xffffff} scale={2} />
-        <PixelText text="STAGE {gameState.stageIndex + 1}" color={0xbfe8ff} scale={2} />
+        <div class="stage-row">
+          <PixelText text="STAGE {gameState.stageIndex + 1}" color={0xbfe8ff} scale={2} />
+          <div class="weapon" role="img" aria-label={weaponLabel} title="Weapon">
+            <PixelIcon build={buildWeapon} scale={2} />
+            {#if ammoLimited}
+              <PixelText text={String(gameState.ammo)} color={ammoLow ? 0xff5a4a : 0xffffff} scale={2} />
+            {:else}
+              <PixelIcon build={infinityIcon} scale={2} />
+            {/if}
+          </div>
+        </div>
       </div>
       <div class="hud-center">
         {#if gameState.bossHpMax > 0}
@@ -463,8 +483,11 @@
       onlostpointercapture={touchUp}
       oncontextmenu={(e) => e.preventDefault()}
     >
-      <button type="button" class="act act-shoot" class:pressed={pressed.shoot} data-action="shoot" aria-label="Shoot">
+      <button type="button" class="act act-shoot" class:pressed={pressed.shoot} data-action="shoot" aria-label={ammoLimited ? `Shoot, ${WEAPONS[gameState.weapon].name}, ${gameState.ammo} rounds` : 'Shoot'}>
         <PixelIcon build={buildBullet} scale={iconScale} />
+        {#if ammoLimited}
+          <span class="badge" class:low={ammoLow} aria-hidden="true">{gameState.ammo}</span>
+        {/if}
       </button>
       <button type="button" class="act act-jump" class:pressed={pressed.jump} data-action="jump" aria-label="Jump">
         <PixelIcon build={buildJump} scale={iconScale} />
@@ -859,8 +882,23 @@
     box-shadow: 0 2px 0 #000;
   }
 
-  .act-grenade.empty .badge {
+  .act-grenade.empty .badge,
+  .badge.low {
     color: #ff5a4a;
+  }
+
+  /* the stage line and the weapon (icon + rounds) share one row in the left panel */
+  .stage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .weapon {
+    display: flex;
+    align-items: center;
+    gap: 4px;
   }
 
   /* Title screen. Landscape: the 16:9 frame covers the root (no letterbox). Excess width is

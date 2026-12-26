@@ -1,4 +1,5 @@
 import { DEFAULT_HERO, type HeroId } from '../game/heroes.js';
+import type { WeaponId } from '../game/weapons.js';
 import { Pix, RAMPS } from '../game/render/pixel/pix.js';
 
 // Pixel HUD icons (presentation only).
@@ -56,6 +57,37 @@ const HERO_FACES: Record<HeroId, () => Pix> = {
 /** Hero face for the lives counter, 12x12 px. */
 export function heroFaceIcon(hero: HeroId = DEFAULT_HERO): Pix {
   return HERO_FACES[hero]();
+}
+
+// Weapon icons for the HUD, side view, at most 18 x 9 px. Drawn at scale 2 on the screen.
+const WEAPON_ICONS: Record<WeaponId, () => Pix> = {
+  // pistol: slide over a short barrel, angled grip
+  pistol: () => new Pix(12, 8)
+    .box(1, 1, 9, 3, RAMPS.gunmetal)
+    .rect(9, 2, 2, 1, RAMPS.gunmetal[4])
+    .poly([[2, 4], [6, 4], [5, 7], [3, 7]], RAMPS.wood, { shade: 2 })
+    .outline(INK),
+  // machine gun: long receiver, box magazine, wooden stock, bright barrel tip
+  machinegun: () => new Pix(18, 9)
+    .box(4, 2, 10, 3, RAMPS.gunmetal)
+    .rect(0, 3, 4, 2, RAMPS.wood[2])
+    .rect(9, 5, 3, 3, RAMPS.steel[2])
+    .rect(7, 5, 2, 2, RAMPS.gunmetal[3])
+    .rect(14, 3, 3, 1, RAMPS.steel[4])
+    .poly([[7, 5], [11, 5], [11, 8], [8, 8]], RAMPS.steel, { shade: 2 })
+    .outline(INK),
+};
+
+/** Weapon icon for the HUD, at most 18 x 9 px. */
+export function weaponIcon(id: WeaponId): Pix {
+  return WEAPON_ICONS[id]();
+}
+
+/** Infinity sign for unlimited ammo, 13x7 px. */
+export function infinityIcon(): Pix {
+  return new Pix(13, 7).bitmap(0, 0, [
+    '.............', '..###...###..', '.#...#.#...#.', '.#....#....#.', '.#...#.#...#.', '..###...###..', '.............',
+  ], { '#': 0xffffff }).outline(INK);
 }
 
 /** Grenade for the ammo counter, 9x11 px: olive body, steel cap, lever. */
