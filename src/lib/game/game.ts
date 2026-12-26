@@ -12,6 +12,8 @@ import { createPlayer, MAX_GRENADES } from './entities/player.js';
 import { createSoldier, createTurret, createDrone } from './entities/enemies.js';
 import { createShieldSoldier } from './entities/shield-soldier.js';
 import { createBoss } from './entities/boss.js';
+import { createMidBoss } from './entities/mid-boss.js';
+import { MID_BOSSES, MID_BOSS_POINTS, MID_BOSS_W } from './mid-bosses.js';
 import { createBullet } from './entities/bullet.js';
 import { createGrenade } from './entities/grenade.js';
 import { createEnemyGrenade } from './entities/enemy-grenade.js';
@@ -19,7 +21,7 @@ import { createThrower } from './entities/thrower.js';
 import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
-import { createArena, bossSpawnInArena, clampCameraCentre, clampX, BOSS_W, type Arena } from './systems/arena.js';
+import { createArena, bossSpawnInArena, clampCameraCentre, clampX, MID_ARENA_HALF, type Arena } from './systems/arena.js';
 import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, advanceStage, resetForStage, setPrisonersFreed, setPrisonersTotal } from './state.svelte.js';
 import { createPickup } from './entities/pickup.js';
 import { createPrisoner } from './entities/prisoner.js';
@@ -27,6 +29,7 @@ import { createRewardDrop } from './entities/reward-item.js';
 import { nextEntityId } from './entities/ids.js';
 import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
 import { pickBossKind, BOSS_NAMES, type BossKind } from './bosses.js';
+import { isEnemy } from './enemies.js';
 import { DEFAULT_HERO, type HeroId } from './heroes.js';
 import { stage1 } from './stages/stage-1.js';
 import { stage2 } from './stages/stage-2.js';
@@ -94,7 +97,10 @@ export function createGame(
   /** Boss arena: set when the boss fight starts, null otherwise. */
   let arena: Arena | null = null;
   let stageClearStarted = false;
+  let midBossSpawned = false;
+  let midBossResolved = false;
   let bossSpawned = false;
+  let finalBossResolved = false;
   let lastBossPhase = 0;
   let spawnMgr = createSpawnManager([], { onSpawn: () => {} });
   let rafId = 0;
@@ -122,7 +128,7 @@ export function createGame(
       const stage = STAGES[stageIndex];
       const bossNow = entities.find(e => e.type === 'boss' && e.alive);
       if (bossNow && arena) {
-        const bx = clampX(bossNow.x, BOSS_W, arena.left, arena.right);
+        const bx = clampX(bossNow.x, bossNow.w, arena.left, arena.right);
         if (bx !== bossNow.x) { bossNow.x = bx; bossNow.vx = 0; }
       }
 
@@ -135,26 +141,57 @@ export function createGame(
         onGameOver() { loop.transition('game-over'); setScreen('game-over'); },
         onStageClear() { handleStageClear(); },
       });
-      // save after the whole pass: points can still arrive after the hit that ended the run
-      if (loop.getScreen() !== 'playing') scoring.saveHiScore();
-
-      // a grenade can kill the boss outside collision: award the boss kill once, here
-      if (bossSpawned && !stageClearStarted && !entities.some(e => e.type === 'boss' && e.alive)) {
+      // ONE path for a boss defeat: any kill (bullet, rocket, grenade) resolves here once after the collision pass
+      if (midBossSpawned && !midBossResolved && !entities.some(e => e.type === 'boss' && e.alive)) {
+        midBossResolved = true;
+        arena = null;
+        // its last shots go with it: the fight is over, so nothing hits the hero afterwards
+        for (const e of entities) if (e.type === 'bullet-enemy' || e.type === 'grenade-enemy') e.alive = false;
+        setBossHp(0, 0);
+        setBossName('');
+        addPoints(MID_BOSS_POINTS);
+        bus.emit({ type: 'mid-boss-defeat' });
+      }
+      if (bossSpawned && !finalBossResolved && !entities.some(e => e.type === 'boss' && e.alive)) {
+        finalBossResolved = true;
         addPoints(BOSS_POINTS);
         handleStageClear();
       }
 
-      // spawning
-      spawnMgr.update(cameraX);
+      // save after the whole pass and the boss points: points can still arrive after the hit that ended the run
+      if (loop.getScreen() !== 'playing') scoring.saveHiScore();
+
+      // the hero lost the last life in this tick: no spawn, no boss entrance over the game-over screen
+      const running = loop.getScreen() === 'playing';
+
+      // mid-boss trigger: arena built around its spawn, body enters from off screen, regular enemies outside the arena leave quietly
+      if (running && !midBossSpawned && cameraX >= stage.midBoss.triggerX) {
+        midBossSpawned = true;
+        const trigPlayer = entities.find(e => e.type === 'player' && e.alive);
+        arena = createArena(stage.midBoss.spawnX, trigPlayer ? trigPlayer.x : stage.midBoss.spawnX, MID_ARENA_HALF);
+        for (const ent of entities) {
+          if (!ent.alive || !isEnemy(ent.type)) continue;
+          if (ent.x + ent.w <= arena.left || ent.x >= arena.right) { ent.leftBehind = true; ent.alive = false; }
+        }
+        const spawnX = bossSpawnInArena(stage.midBoss.spawnX, cameraX, halfView, arena, MID_BOSS_W);
+        entities.push(createMidBoss(spawnX, stage.midBoss.spawnY, stage.midBoss.kind));
+        setBossName(MID_BOSSES[stage.midBoss.kind].name);
+        bus.emit({ type: 'mid-boss-start' });
+      }
+
+      // spawning pauses while the mid-boss is alive; the final boss waits for it too
+      const midFightActive = midBossSpawned && !midBossResolved;
+      if (!midFightActive) spawnMgr.update(cameraX);
 
       // boss trigger: the arena is built around the boss, and the boss enters from off screen
-      if (!bossSpawned && cameraX >= stage.bossTrigger.x) {
+      if (running && !bossSpawned && !midFightActive && cameraX >= stage.bossTrigger.x) {
         bossSpawned = true;
         bossLocked = true;
         const trigPlayer = entities.find(e => e.type === 'player' && e.alive);
         arena = createArena(stage.bossTrigger.bossSpawnX, trigPlayer ? trigPlayer.x : stage.bossTrigger.bossSpawnX);
         const spawnX = bossSpawnInArena(stage.bossTrigger.bossSpawnX, cameraX, halfView, arena);
-        entities.push(createBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => handleStageClear(), stageBoss));
+        // stage clear is resolved once in the post-collision path above, not by the boss AI callback
+        entities.push(createBoss(spawnX, stage.bossTrigger.bossSpawnY, stage.bossHp, () => {}, stageBoss));
         setBossName(BOSS_NAMES[stageBoss]);
         // spawn end-gate entity (collision handler already handles it)
         entities.push({
@@ -166,13 +203,15 @@ export function createGame(
         });
       }
 
-      // boss HP sync + phase-change events
-      const boss = entities.find(e => e.type === 'boss' && e.alive) as any;
+      // boss HP sync + phase-change events (mid-boss phases are only a damage look)
+      const boss = entities.find(e => e.type === 'boss' && e.alive) as
+        (Entity & { hp: number; hpMax: number; phase?: number }) | undefined;
       if (boss) {
         setBossHp(boss.hp, boss.hpMax);
-        if (boss.phase !== lastBossPhase) {
-          lastBossPhase = boss.phase;
-          bus.emit({ type: 'boss-phase', phase: boss.phase });
+        const phase = boss.phase ?? 1;
+        if (!boss.midBoss && phase !== lastBossPhase) {
+          lastBossPhase = phase;
+          bus.emit({ type: 'boss-phase', phase });
         }
       }
 
@@ -237,6 +276,7 @@ export function createGame(
     kill(e) { e.alive = false; },
     emit(event: GameEvent) { bus.emit(event); },
     camera: { get x() { return cameraX; }, get halfView() { return halfView; } },
+    get arena() { return arena; },
   };
 
   /** Adds points to the run (the saved high score) and to the HUD. */
@@ -265,7 +305,10 @@ export function createGame(
     entities = [];
     bossLocked = false;
     arena = null;
+    midBossSpawned = false;
+    midBossResolved = false;
     bossSpawned = false;
+    finalBossResolved = false;
     lastBossPhase = 0;
     cameraX = clampCameraCentre(stage.cameraMinX + halfView, halfView, stage.cameraMinX, stage.cameraMaxX);
 
@@ -306,6 +349,7 @@ export function createGame(
 
   function handleStageClear(): void {
     if (stageClearStarted) return; // the boss kill is handled once, whichever path made it
+    if (loop.getScreen() !== 'playing') return; // the hero died in the same tick: game over stands
     stageClearStarted = true;
     scoring.onStageClear();
     addScore(1000 * scoring.lives);

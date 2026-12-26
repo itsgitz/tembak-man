@@ -2,6 +2,8 @@ import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
 import { createShieldSoldierMesh } from './factories/shield-soldier-mesh.js';
 import { createBossMesh } from './factories/boss-mesh.js';
+import { createMidBossMesh } from './factories/mid-boss-mesh.js';
+import type { MidBossKind } from '../mid-bosses.js';
 import type { HeroId } from '../heroes.js';
 import { HERO_IDS } from '../heroes.js';
 import type { BossKind } from '../bosses.js';
@@ -42,6 +44,11 @@ export function bakeBoss(kind: BossKind): void {
   createBossMesh(kind);
 }
 
+/** Bake one mid-boss kind's sprite sheet. Idempotent. */
+export function bakeMidBoss(kind: MidBossKind): void {
+  createMidBossMesh(kind);
+}
+
 /** Every task in order, for a menu visit. The given (last used) hero bakes first, the others in later idle slots. */
 export function buildPrewarmTasks(hero: HeroId): (() => void)[] {
   const others = HERO_IDS.filter((h) => h !== hero);
@@ -73,8 +80,9 @@ function stageOneTasks(hero: HeroId): (() => void)[] {
     () => { createEnemyGrenadeMesh(); },
     () => { terrainFrames(JUNGLE); },
     () => { bakeScenery(JUNGLE); },
-    // needed later: boss arena and the end gate (both stage-1 bosses)
+    // needed later: mid-boss, boss arena and the end gate (both stage-1 bosses)
     () => { createGrenadeMesh(); },
+    () => { bakeMidBoss('celeng'); },
     () => { bakeBoss('komodo'); },
     () => { bakeBoss('kumbang'); },
     () => { createEndGateMesh(); },
@@ -87,6 +95,7 @@ const STAGE_TWO_TASKS: (() => void)[] = [
   () => { createPlatformMesh(PROBE, INDUSTRIAL); },
   () => { terrainFrames(INDUSTRIAL); },
   () => { bakeScenery(INDUSTRIAL); },
+  () => { bakeMidBoss('bajaj'); },
   () => { bakeBoss('truk'); },
 ];
 

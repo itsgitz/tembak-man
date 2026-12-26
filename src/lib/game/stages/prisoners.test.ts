@@ -12,6 +12,7 @@ function base(): StageConfig {
     platforms: [{ x: 40, y: 4, width: 15, height: 1 }],
     background: [], spawns: [], pickups: [], prisoners: [],
     bossTrigger: { x: 165, lockCamera: true, bossSpawnX: 175, bossSpawnY: 1 },
+    midBoss: { kind: 'celeng', triggerX: 110, spawnX: 115, spawnY: 1 },
     endGate: { x: 195, type: 'boss-cleared' }, bossHp: 300,
   };
 }
@@ -52,7 +53,7 @@ describe('stage prisoner data', () => {
   });
 
   test('a prisoner over a pit or past the platform edge is rejected', () => {
-    expect(() => validateStage({ ...base(), ground: [{ x: 0, width: 100, y: 0, height: 1 }], prisoners: [{ x: 150, y: 1, reward }] })).toThrow(/prisoner/i);
+    expect(() => validateStage({ ...base(), ground: [{ x: 0, width: 100, y: 0, height: 1 }], midBoss: { kind: 'celeng', triggerX: 30, spawnX: 40, spawnY: 1 }, prisoners: [{ x: 150, y: 1, reward }] })).toThrow(/prisoner/i);
     expect(() => validateStage({ ...base(), prisoners: [{ x: 54.5, y: 5, reward }] })).toThrow(/prisoner/i);
   });
 

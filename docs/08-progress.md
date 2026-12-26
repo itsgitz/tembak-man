@@ -263,6 +263,15 @@ bun test           # run game-core unit tests
 - Stands on a platform, winds up for 0.6 s and lobs a red grenade at the place where the hero stands. The blast hurts only the hero. 200 points.
 - `validate.ts` checks that a spawn with a height stands on a surface, and that a shield soldier's walk range is on one ground segment.
 
+### Ticket #5 — Vibration
+
+- `ui/haptics.ts`: hero hit, explosion and boss defeat vibrate the phone, with priorities and a rate limit. On/off on the pause screen, saved.
+
+### Ticket #13 — Mid-bosses
+
+- Stage 1 Celeng (charge, mortar), stage 2 Bajaj (charge, burst). Arena of 34 units, 2000 points, no stage clear. Regular spawns moved out of the arenas.
+- Boss points and stage clear are decided in one place in `game.ts`, whatever killed the boss. Fixed: a grenade kill of a regular enemy gave no points.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

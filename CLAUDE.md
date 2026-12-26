@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (772 tests, all pass)
+- `bun test` — run unit tests (838 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 772 tests pass (bun test).
+All core gameplay implemented and working. 838 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
@@ -45,6 +45,7 @@ All core gameplay implemented and working. 772 tests pass (bun test).
 - Pause: P or Escape (keyboard, playing and stage-clear only), the HUD pause button (`aria-label` "Pause game", beside mute), and a hidden tab. The overlay (`role="dialog"`) offers CONTINUE (focused) and RESTART. A `runId` `$state` counter makes RESTART rerun the run effect; the music and theme effects must not read `paused`. The pause controls also act on touch `pointerup` (`onTap`), because phones send `click` for the first finger only.
 - Selection: `src/lib/ui/HeroSelect.svelte`, the `select` screen. START (or a tap on the title, on touch) opens it. Choices within 350 ms of opening are ignored. A/D or arrows move, Enter/Space/Z start, Escape goes back. Game over and victory offer TRY AGAIN (same hero) and CHANGE HERO.
 - Bosses: `StageConfig.bosses` (non-empty, checked in `validate.ts`). Stage 1: `komodo`, `kumbang`. Stage 2: `truk`. `pickBossKind(kinds, random)` picks one at stage start. The boss entity carries the `bossKind` hint; `createBossMesh(kind)` draws it. The HUD label shows `BOSS_NAMES`.
+- Mid-bosses: `mid-bosses.ts` (`celeng` 240 hp; `bajaj` 320 hp; `MID_BOSS_POINTS` 2000). Stage 1 celeng (`triggerX` 109, `spawnX` 114, arena 97..131); stage 2 bajaj (`triggerX` 129, `spawnX` 134, arena 117..151). `entities/mid-boss.ts` keeps `type: 'boss'` and adds `midBoss`, `attack`, `midState` hints. States: approach (1000 to 1800 ms, gap 7), windup (700 ms, `telegraph`), attack, recover (800 ms). Celeng attacks `charge` then `mortar`; bajaj `charge` then `burst`. `game.ts` builds the `MID_ARENA_HALF` 17 arena, pauses spawns, removes regular enemies outside the arena quietly, emits `mid-boss-start`; defeat emits `mid-boss-defeat`, gives 2000 points and clears the arena, never stage clear. `collision.ts` `killBoss` only kills + emits `enemy-death`; points and stage clear are resolved once after the collision pass in `game.ts`. Art: `mid-boss-frames.ts` + `mid-boss-mesh.ts` (baked in prewarm per stage).
 - Prewarm (`render/prewarm.ts`): the stored hero first, then stage 1 with its bosses, the other heroes, and stage 2 with its boss, in idle slots. The chosen hero is baked on START.
 - New files: `src/lib/game/heroes.ts`, `src/lib/game/bosses.ts`, `src/lib/game/render/factories/heroes/`, `src/lib/game/render/factories/bosses/`, `src/lib/ui/HeroSelect.svelte`.
 - Title art: `src/lib/ui/title-art.ts` bakes the title key art once (`getTitleArt`). `scripts/app-icon.ts` makes the PWA icons (a Caping bust on a sun). Both are approved: do not edit them without sign-off.

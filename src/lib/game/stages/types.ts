@@ -1,5 +1,6 @@
 import type { EntityType } from '../types.js';
 import type { BossKind } from '../bosses.js';
+import type { MidBossKind } from '../mid-bosses.js';
 import type { WeaponId } from '../weapons.js';
 import type { Reward } from '../rewards.js';
 
@@ -48,6 +49,15 @@ export interface EndGate {
   type: 'reach' | 'boss-cleared';
 }
 
+/** Mid-boss that blocks the way in the middle of a stage. */
+export interface MidBossSpawn {
+  kind: MidBossKind;
+  /** camera X that triggers the mid-boss arena and fight. */
+  triggerX: number;
+  spawnX: number;
+  spawnY: number;
+}
+
 /** A weapon crate. x is its left edge, y the top of the ground or platform it stands on. */
 export interface PickupSpawn {
   x: number;
@@ -81,6 +91,7 @@ export interface StageConfig {
   pickups: PickupSpawn[];
   /** Tied prisoners to rescue. Each stage has at least three. */
   prisoners: PrisonerSpawn[];
+  midBoss: MidBossSpawn;
   bossTrigger: BossTrigger;
   endGate: EndGate;
   bossHp: number;

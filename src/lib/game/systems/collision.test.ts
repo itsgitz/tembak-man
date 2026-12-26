@@ -139,7 +139,7 @@ describe('processCollisions()', () => {
     expect(boss.hp).toBe(100 - BULLET_DAMAGE);
   });
 
-  test('bullet-player + boss at low hp → boss dies, score awarded', () => {
+  test('bullet-player + boss at low hp → boss dies, points are left to game.ts', () => {
     const bullet = e(0, 0, 1, 1, 'bullet-player');
     const boss = e(0, 0, 1, 1, 'boss') as Entity & { hp: number; hpMax: number };
     boss.hp = BULLET_DAMAGE;
@@ -156,7 +156,7 @@ describe('processCollisions()', () => {
     });
     expect(bullet.alive).toBe(false);
     expect(boss.alive).toBe(false);
-    expect(score).toBeGreaterThan(0);
-    expect(cleared).toBe(true);
+    expect(score).toBe(0);
+    expect(cleared).toBe(false);
   });
 });

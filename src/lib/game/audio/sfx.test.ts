@@ -155,6 +155,28 @@ describe('createAudioEngine()', () => {
   });
 });
 
+describe('mid-boss sounds', () => {
+  test('mid-boss-start plays a low warning horn with oscillators only', () => {
+    const { ctx, nodes } = makeMockContext();
+    const audio = createAudioEngine(() => ctx);
+    audio.play({ type: 'mid-boss-start' });
+    const oscs = nodes.filter((n) => n.type === 'oscillator');
+    expect(oscs.length).toBeGreaterThan(0);
+    for (const o of oscs) expect(o.node.frequency.value).toBeLessThan(200);
+    expect(nodes.filter((n) => n.type === 'source')).toHaveLength(0);
+  });
+
+  test('mid-boss-defeat plays a rising fanfare with oscillators', () => {
+    const { ctx, nodes } = makeMockContext();
+    const audio = createAudioEngine(() => ctx);
+    audio.play({ type: 'mid-boss-defeat' });
+    const freqs = nodes.filter((n) => n.type === 'oscillator').map((n) => n.node.frequency.value);
+    expect(freqs.length).toBeGreaterThan(1);
+    for (let i = 1; i < freqs.length; i++) expect(freqs[i]).toBeGreaterThan(freqs[i - 1]);
+    expect(nodes.filter((n) => n.type === 'source')).toHaveLength(0);
+  });
+});
+
 describe('pause and resume of the audio context', () => {
   test('pause suspends the context', () => {
     const { ctx } = makeMockContext();
