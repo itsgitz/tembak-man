@@ -23,6 +23,8 @@ Play in landscape. On Android, the game asks for fullscreen and landscape when y
 | Arrow button | Jump |
 | Blue button | Throw a grenade |
 
+On phones that support it, the game vibrates briefly for a hero hit, an explosion and a boss defeat. Pause has a VIBRATION ON/OFF button, and the setting is remembered.
+
 ### Keyboard
 
 | Key | Action |

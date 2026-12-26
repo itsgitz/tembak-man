@@ -21,6 +21,7 @@
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import FloatingStick from '$lib/ui/touch/FloatingStick.svelte';
   import { NONE, type StickOut } from '$lib/ui/touch/stick.js';
+  import { createHaptics, canVibrate, readVibration, writeVibration, createTapClickGuard, type Haptics } from '$lib/ui/haptics.js';
 
   type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'shoot' | 'grenade';
   const ACTIONS: Action[] = ['left', 'right', 'up', 'down', 'jump', 'shoot', 'grenade'];
@@ -32,10 +33,14 @@
   let sceneCtx: SceneContext | null = null;
   let renderer: Renderer | null = null;
   let audio: AudioEngine | null = null;
+  let haptics: Haptics | null = null;
 
   let unsubBus: (() => void) | null = null;
   let muted = $state(false);
   let flashOpacity = $state(0);
+  let vibrationOn = $state(true);
+  let vibrationSupported = $state(false);
+  const vibrationTapGuard = createTapClickGuard(() => performance.now());
   // touch icon zoom: 4 on roots 370 px high and taller (buttons 64 px and up), else 3
   let iconScale = $state(3);
   // coarse pointer (touch phone or tablet): the title is tappable and the touch buttons show
@@ -225,6 +230,7 @@
     if (!gameState.paused) return;
     audio?.pause();
     resetTouch();
+    haptics?.stop();
   }
 
   function continueGame() {
@@ -266,6 +272,22 @@
     localStorage.setItem('sfx-muted', muted ? '1' : '0');
   }
 
+  function toggleVibration() {
+    vibrationOn = !vibrationOn;
+    haptics?.setEnabled(vibrationOn);
+    writeVibration(localStorage, vibrationOn);
+  }
+
+  function vibrationTap() {
+    vibrationTapGuard.markTouch();
+    toggleVibration();
+  }
+
+  function vibrationClick() {
+    if (vibrationTapGuard.shouldIgnoreClick()) return;
+    toggleVibration();
+  }
+
   // START (or a tap on the title, on touch) opens the hero choice. Fullscreen and landscape lock are
   // requested here, on the first tap. The guard makes a second tap on the title do nothing.
   function openSelect() {
@@ -284,6 +306,7 @@
     game?.stop();
     game = null;
     resetTouch();
+    haptics?.stop();
     setScreen('select');
   }
 
@@ -320,6 +343,7 @@
       }
       if (event.type === 'boss-phase') { r.shake(0.8, 350); a.setMusicIntensity('boss'); }
       a.play(event);
+      haptics?.play(event);
     });
     game = g;
     g.start();
@@ -329,6 +353,7 @@
     game?.stop();
     game = null;
     resetTouch();
+    haptics?.stop();
     startGame(chosenHero);
   }
 
@@ -349,7 +374,15 @@
   }
 
   onMount(() => {
-    touchMode = window.matchMedia('(pointer: coarse)').matches;
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    touchMode = coarse;
+    vibrationSupported = canVibrate(navigator, coarse);
+    vibrationOn = readVibration(localStorage);
+    haptics = createHaptics({
+      vibrate: vibrationSupported ? navigator.vibrate.bind(navigator) : null,
+      now: () => performance.now(),
+      enabled: vibrationOn,
+    });
     sceneCtx = createScene(container);
     renderer = createRenderer(sceneCtx);
     audio = createAudioEngine();
@@ -576,6 +609,15 @@
       <PixelText text="PAUSED" color={0xffffff} scale={3} />
       <button class="start-btn" onclick={continueGame} onpointerup={onTap(continueGame)} use:focusOnMount>CONTINUE</button>
       <button class="start-btn start-btn--alt" onclick={restartFromPause} onpointerup={onTap(restartFromPause)}>RESTART</button>
+      {#if vibrationSupported}
+        <button
+          type="button"
+          class="start-btn start-btn--alt start-btn--small"
+          aria-pressed={vibrationOn}
+          onclick={vibrationClick}
+          onpointerup={onTap(vibrationTap)}
+        >VIBRATION: {vibrationOn ? 'ON' : 'OFF'}</button>
+      {/if}
       <p class="pause-hint">ESC or P to continue</p>
     </div>
   {/if}
@@ -1048,6 +1090,11 @@
   }
 
   .start-btn--alt { background: linear-gradient(#5a4488, #3a2a60 55%, #241640); color: #ffe9c0; }
+  .start-btn--small {
+    min-height: 44px;
+    padding: 8px 24px;
+    font-size: clamp(0.8rem, 2.3cqh, 1rem);
+  }
   .start-btn:hover { transform: translateY(-2px); }
   .start-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 
