@@ -65,7 +65,7 @@ export interface GameInstance {
 
 export function createGame(
   canvas: HTMLElement,
-  onRender: (entities: Entity[], alpha: number, cameraX: number) => void,
+  onRender: (entities: Entity[], alpha: number, cameraX: number, frameMs: number) => void,
   options: GameOptions = {},
 ): GameInstance {
   const hero: HeroId = options.hero ?? DEFAULT_HERO;
@@ -102,6 +102,8 @@ export function createGame(
   let spawnMgr = createSpawnManager([], { onSpawn: () => {} });
   let rafId = 0;
   let lastTime = 0;
+  /** Elapsed ms of the current animation frame, clamped so a background tab cannot jump animations. */
+  let frameMs = 0;
   /** True between start() and stop(). */
   let active = false;
   let paused = false;
@@ -259,7 +261,7 @@ export function createGame(
     },
 
     onRender(alpha: number): void {
-      onRender(entities, alpha, cameraX);
+      onRender(entities, alpha, cameraX, frameMs);
     },
   });
 
@@ -370,6 +372,7 @@ export function createGame(
     }
     const elapsed = lastTime ? timestamp - lastTime : 0;
     lastTime = timestamp;
+    frameMs = Math.max(0, Math.min(50, elapsed));
     loop.tick(elapsed, world);
     if (loop.getScreen() === 'stage-clear' && stageClearCountdown > 0) {
       stageClearCountdown -= Math.min(elapsed, MAX_FRAME_MS);
@@ -379,7 +382,7 @@ export function createGame(
       }
     }
     // presentation only: the simulation stays paused off the playing screen, but death animations keep drawing
-    if (loop.getScreen() !== 'playing') onRender(entities, 1, cameraX);
+    if (loop.getScreen() !== 'playing') onRender(entities, 1, cameraX, frameMs);
     rafId = requestAnimationFrame(gameLoop);
   }
 

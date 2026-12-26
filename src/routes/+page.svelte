@@ -323,9 +323,9 @@
     const r = renderer;
     const a = audio;
     a.resume(); // satisfy autoplay policy on first user gesture
-    const g = createGame(container, (entities: Entity[], alpha: number, cameraX: number) => {
+    const g = createGame(container, (entities: Entity[], alpha: number, cameraX: number, frameMs: number) => {
       r.syncEntities(entities);
-      r.renderFrame(entities, alpha, cameraX);
+      r.renderFrame(entities, alpha, cameraX, frameMs);
       a.setCameraX(cameraX);
     }, { hero });
     g.setHalfView(sceneCtx.getHalfWidth());
