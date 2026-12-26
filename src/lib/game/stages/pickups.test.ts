@@ -12,6 +12,7 @@ function base(): StageConfig {
     platforms: [{ x: 130, y: 3, width: 20, height: 1 }],
     background: [], spawns: [],
     bossTrigger: { x: 165, lockCamera: true, bossSpawnX: 175, bossSpawnY: 1 },
+    midBoss: { kind: 'celeng', triggerX: 110, spawnX: 115, spawnY: 1 },
     endGate: { x: 195, type: 'boss-cleared' },
     bossHp: 300,
     pickups: [],
@@ -54,7 +55,7 @@ describe('stage pickups', () => {
   });
 
   test('a crate over a pit (no ground under it) is rejected', () => {
-    const c = { ...base(), ground: [{ x: 0, width: 100, y: 0, height: 1 }] };
+    const c = { ...base(), ground: [{ x: 0, width: 100, y: 0, height: 1 }], midBoss: { kind: 'celeng' as const, triggerX: 30, spawnX: 40, spawnY: 1 } };
     expect(() => validateStage({ ...c, pickups: [{ x: 150, y: 1, weapon: 'machinegun' }] })).toThrow(/pickup/i);
   });
 

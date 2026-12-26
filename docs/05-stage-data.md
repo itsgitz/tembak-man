@@ -22,6 +22,7 @@ interface StageConfig {
   spawns: SpawnEntry[]        // enemies spawned as player approaches
   pickups: PickupSpawn[]      // weapon crates; may be empty. { x, y, weapon } with y = top of the surface under it
   prisoners: PrisonerSpawn[]  // tied prisoners; at least three. { x, y, reward } with y = top of the surface under it
+  midBoss: MidBossSpawn       // mid-boss arena and spawn
   bossTrigger: BossTrigger    // when/where boss appears
   endGate: EndGate            // stage completion condition
 }
@@ -55,6 +56,13 @@ interface SpawnEntry {
   // Optional overrides
   patrolRange?: number    // for soldiers — distance they walk before turning
   altitude?: number       // for drones — hover height above ground
+}
+
+interface MidBossSpawn {
+  kind: MidBossKind       // 'celeng' | 'bajaj'
+  triggerX: number        // camera X that triggers the mid-boss arena
+  spawnX: number          // mid-boss spawn X; arena is [spawnX - 17, spawnX + 17]
+  spawnY: number
 }
 
 interface BossTrigger {
@@ -93,6 +101,8 @@ Already-triggered spawns are removed from the pending set. Spawns are initialize
 **Prisoners:** `{ x: 52, y: 5 }` on the platform at x 40..55 (machine gun), `{ x: 98, y: 1 }` (5 grenades), `{ x: 128, y: 1 }` (1000 points).
 
 
+**Mid-boss:** `{ kind: 'celeng', triggerX: 109, spawnX: 114, spawnY: 1 }` — arena `[97, 131]`, 150 hp, attacks charge then mortar. Regular spawns are clear of the arena: the two-soldier spread is at x 60, the shield soldier at x 148 (walk range 138–159), the soldier at x 136.
+
 **Bosses:** `['komodo', 'kumbang']`. One is picked at random per run, through the injected `random` in `createGame`.
 
 **Setting:** jungle/tropical. Enemy mix: mostly soldiers, 1 turret mid-stage, drone patrol near boss.
@@ -114,8 +124,9 @@ Platforms at: x=40 (y=4, w=15), x=85 (y=5, w=10), x=130 (y=3, w=20)
 | 120 | shield soldier | 1 | riot shield, walk range 110–131 |
 | 70 | turret | 1 | on platform at x=85 |
 | 90 | soldier | 2 | spread |
-| 110 | soldier | 1 | |
-| 130 | drone | 2 | altitude=6, staggered |
+| 60 | soldier | 2 | spread |
+| 136 | soldier | 1 | |
+| 140 | drone | 2 | altitude=6, staggered |
 | 145 | soldier | 1 | |
 
 - `bossTrigger.x = 165` — locks camera, spawns boss at x=175
@@ -123,6 +134,8 @@ Platforms at: x=40 (y=4, w=15), x=85 (y=5, w=10), x=130 (y=3, w=20)
 - Boss HP: 300. Phase thresholds: P1 at 100%, P2 at 66%, P3 at 33%
 
 ## Stage 2 — "Industrial Fortress" (Authoring Guide)
+
+**Mid-boss:** `{ kind: 'bajaj', triggerX: 129, spawnX: 134, spawnY: 1 }` — arena `[117, 151]`, 200 hp, attacks charge then burst. Regular spawns are clear of the arena: the two-soldier spread is at x 168, the two drones at x 156.
 
 **Bosses:** `['truk']`.
 
@@ -146,8 +159,8 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 | 82 | shield soldier | 1 | riot shield, walk range 72–93 |
 | 90 | drone | 1 | altitude=8 |
 | 100 | turret | 1 | on pit-spanning platform |
-| 110 | soldier | 2 | spread |
-| 140 | drone | 2 | staggered |
+| 156 | drone | 2 | staggered |
+| 168 | soldier | 2 | spread |
 | 150 | turret | 1 | |
 | 160 | soldier | 1 | |
 | 187 | shield soldier | 1 | riot shield, walk range 177–198 |
@@ -168,6 +181,7 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 
 - A pickup lies inside the stage, before `bossTrigger.x`, and sits exactly on a ground or platform top, within its span (1.4 wide).
 - A prisoner lies inside the stage, before `bossTrigger.x`, on a ground or platform top, within its span (1 wide). It keeps at least 2 units (edge to edge) from every crate and other prisoner.
+- The mid-boss arena `[spawnX - 17, spawnX + 17]` lies on one ground segment with top `spawnY`, starts after `triggerX < spawnX`, ends before `bossTrigger.x`, and contains no regular spawn group (`x` through `x + 2 × (count - 1)`) and no shield-soldier walk range.
 
 Stage configs should satisfy these invariants:
 

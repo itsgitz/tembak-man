@@ -16,6 +16,8 @@ export type GameEvent =
   | { type: 'player-hit' }
   | { type: 'enemy-death'; x: number; y: number; kind?: ExplosionKind }
   | { type: 'boss-phase'; phase: number }
+  | { type: 'mid-boss-start' }
+  | { type: 'mid-boss-defeat' }
   | { type: 'stage-clear' }
   | { type: 'game-over' };
 

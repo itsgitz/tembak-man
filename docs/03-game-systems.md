@@ -235,9 +235,20 @@ const newPhase = PHASES.findLast(p => hpRatio <= p.hpThreshold) ?? PHASES[0]
 if (newPhase !== currentPhase) enterPhase(newPhase)
 ```
 
-Boss death (hp ≤ 0) → triggers stage-clear (or victory for stage 2) via `World`.
+Boss death (hp ≤ 0) → triggers stage-clear (or victory for stage 2) via `World`. `systems/collision.ts` `killBoss` only kills the boss and emits `enemy-death` (kind `boss`). Points and stage clear for both the mid-boss and the final boss are decided once after the collision pass in `game.ts` when the tracked boss is gone.
 
-**Boss arena:** on boss trigger the arena is `[min(bossSpawnX − 17, player.x), bossSpawnX + 17]`. The camera follows the player inside the arena. If the arena is narrower than the view, the camera centres. The player and the boss cannot leave the arena; the boss stops its velocity at the edge. The boss enters from just off screen, never in view. Outside the fight the player stays in `[cameraMinX, cameraMaxX − w]`.
+**Boss arena:** on boss trigger the arena is `[min(bossSpawnX − 17, player.x), bossSpawnX + 17]` for the final boss (final uses `ARENA_HALF` 22; the mid-boss arena uses the optional half width `MID_ARENA_HALF` 17). The camera follows the player inside the arena. If the arena is narrower than the view, the camera centres. The player and the boss cannot leave the arena; the boss stops its velocity at the edge. The boss enters from just off screen, never in view. Outside the fight the player stays in `[cameraMinX, cameraMaxX − w]`.
+
+### Mid-bosses
+
+- `mid-bosses.ts`: `celeng` (CELENG, 150 hp, attacks `charge`, `mortar`) and `bajaj` (BAJAJ, 200 hp, attacks `charge`, `burst`); `MID_BOSS_POINTS = 2000`. Both use a 2.6 × 2.0 hitbox and `type: 'boss'`.
+- `entities/mid-boss.ts` (`createMidBoss(x, y, kind)`, optional hints `midBoss`, `attack`, `midState`): `approach` at least 1400 ms moving 3 u/s to a 7-unit gap (dead zone ±0.5), then `windup` 700 ms (`telegraph`, facing frozen), `attack`, then `recover` 800 ms, and the next attack of the list. `phase` is 1 above half hp and 2 at or below for the damaged look; it never emits `boss-phase`. With no live hero it stands still and does not attack.
+- `charge`: 10 u/s in the frozen facing direction for at most 1100 ms, stopping early at the arena wall. Body contact uses the existing `player|boss` collision.
+- `mortar` (celeng): spawns two `grenade-enemy` with `throwVelocity` at the hero's feet and 3.5 units further in facing (clamped inside the arena), emits `enemy-throw` once.
+- `burst` (bajaj): three horizontal `bullet-enemy` at 1.5 above the feet, 180 ms apart, speed 10. A crouched hero (height 1.2) is safe.
+- `game.ts`: at `cameraX >= stage.midBoss.triggerX` it creates the arena (`MID_ARENA_HALF` 17), removes live regular enemies whose hitbox is fully outside the arena quietly (`alive = false`, no points, no event), spawns the mid-boss just off screen with its own width, sets the HUD name and emits `mid-boss-start`. While it lives, regular spawning is paused and the final boss trigger waits. On defeat: arena cleared, HUD bar cleared, `MID_BOSS_POINTS`, `mid-boss-defeat`, no stage clear. Pit death keeps the arena; restart/next stage resets all mid-boss state.
+- Hero grenades (`entities/grenade.ts`): the fuse only sets `detonate`; `systems/collision.ts` `resolvePlayerGrenades` emits `explosion` kind `grenade` and kills regular enemies / hurts or kills a boss once within splash radius 3 (50 damage to a boss), with points through `killEnemy` and the same `killBoss` path.
+- Render: `render/factories/mid-boss-frames.ts` + `mid-boss-mesh.ts`; baked per stage in `render/prewarm.ts`.
 
 ## Heroes and Bosses
 
@@ -256,6 +267,7 @@ Boss death (hp ≤ 0) → triggers stage-clear (or victory for stage 2) via `Wor
 | Kill enemy-turret | 200 |
 | Kill enemy-drone | 150 |
 | Boss damage hit | 50 |
+| Mid-boss defeated | 2000 |
 | Boss defeated | 5000 |
 | Stage clear bonus | 1000 × lives remaining |
 

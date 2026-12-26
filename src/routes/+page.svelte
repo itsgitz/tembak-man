@@ -319,6 +319,8 @@
         setTimeout(() => { flashOpacity = 0; }, 50);
       }
       if (event.type === 'boss-phase') { r.shake(0.8, 350); a.setMusicIntensity('boss'); }
+      if (event.type === 'mid-boss-start') { r.shake(0.6, 300); a.setMusicIntensity('boss'); }
+      if (event.type === 'mid-boss-defeat') a.setMusicIntensity('normal');
       a.play(event);
     });
     game = g;

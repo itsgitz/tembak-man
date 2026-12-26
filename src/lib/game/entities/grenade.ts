@@ -1,6 +1,4 @@
 import type { Entity } from '../types.js';
-import { inSplashRadius, GRENADE_DAMAGE } from '../systems/collision.js';
-import { isEnemy, ENEMIES } from '../enemies.js';
 import { nextEntityId } from './ids.js';
 
 const GRAVITY = 20;
@@ -12,6 +10,8 @@ export const GROUND_TOP = 1;
 export interface GrenadeEntity extends Entity {
   type: 'grenade';
   fuse: number;
+  /** True in the tick its fuse ends. processCollisions resolves the blast and kills it. */
+  detonate: boolean;
   exploded: boolean;
 }
 
@@ -25,9 +25,11 @@ export function createGrenade(x: number, y: number, vx: number, vy: number): Gre
     alive: true,
     mesh: null,
     fuse: FUSE,
+    detonate: false,
     exploded: false,
 
-    update(dt: number, world: any): void {
+    update(dt: number, _world: any): void {
+      if (this.detonate) return;
       this.fuse -= dt;
       this.vy -= GRAVITY * (dt / 1000);
       this.x += this.vx * (dt / 1000);
@@ -38,28 +40,7 @@ export function createGrenade(x: number, y: number, vx: number, vy: number): Gre
 
       if (this.fuse <= 0 && !this.exploded) {
         this.exploded = true;
-        this.alive = false;
-
-        world.emit({ type: 'explosion', x: this.x + this.w / 2, y: this.y + this.h / 2, kind: 'grenade' });
-        for (const ent of world.entities) {
-          if (!ent.alive) continue;
-          if (isEnemy(ent.type)) {
-            if (inSplashRadius(this, ent, SPLASH_RADIUS)) {
-              world.emit({ type: 'enemy-death', x: ent.x + ent.w / 2, y: ent.y + ent.h / 2, kind: ENEMIES[ent.type as keyof typeof ENEMIES].death });
-              world.kill(ent);
-            }
-          }
-          if (ent.type === 'boss') {
-            if (inSplashRadius(this, ent, SPLASH_RADIUS)) {
-              const boss = ent as Entity & { hp: number };
-              boss.hp -= GRENADE_DAMAGE;
-              if (boss.hp <= 0) {
-                world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
-                world.kill(boss);
-              }
-            }
-          }
-        }
+        this.detonate = true;
       }
     },
   };

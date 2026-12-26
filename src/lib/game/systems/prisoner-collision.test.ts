@@ -103,9 +103,12 @@ describe('nothing else reacts to a prisoner', () => {
     const soldier = createSoldier(11, 1);
     const entities: Entity[] = [pr, soldier, g];
     g.fuse = 1;
-    g.update(16, { entities, emit: () => {}, kill: (e: Entity) => { e.alive = false; } });
+    g.update(16, { entities, actions: {} as World['actions'], spawn() {}, kill: (e: Entity) => { e.alive = false; }, emit() {}, camera: { x: 0 } });
+    const r = run(entities);
     expect(g.exploded).toBe(true);
+    expect(g.alive).toBe(false);
     expect(soldier.alive).toBe(false);
+    expect(r.score).toEqual([100]);
     expect(pr.alive).toBe(true);
     expect(pr.prisonerState).toBe('tied');
   });

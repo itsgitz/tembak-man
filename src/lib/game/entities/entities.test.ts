@@ -4,6 +4,7 @@ import { createSoldier, createTurret, createDrone, TELEGRAPH_MS } from './enemie
 import { createBullet } from './bullet.js';
 import { createGrenade, GRENADE_SPLASH_RADIUS, GROUND_TOP } from './grenade.js';
 import { createActionMap } from '../systems/input.js';
+import { processCollisions } from '../systems/collision.js';
 import type { World } from '../types.js';
 
 function makeWorld(entities: any[] = []): World {
@@ -15,6 +16,18 @@ function makeWorld(entities: any[] = []): World {
     emit: () => {},
     camera: { x: 0 },
   };
+}
+
+/** Runs the collision pass and returns the total points awarded in it. */
+function collide(world: World): number {
+  let points = 0;
+  processCollisions(world, {
+    score: 0, lives: 3,
+    onScoreChange: (p) => { points += p; },
+    onLivesChange: () => {},
+    onGameOver: () => {},
+  });
+  return points;
 }
 
 describe('player', () => {
@@ -143,13 +156,18 @@ describe('grenade', () => {
     expect(g.y).toBeCloseTo(GROUND_TOP, 1);
   });
 
-  test('explodes after fuse and kills nearby enemies', () => {
+  test('explodes after fuse and kills nearby enemies, giving points once', () => {
     const g = createGrenade(0, 1, 0, 0);
     const enemy = createSoldier(1, 1);
     const world = makeWorld([g, enemy]);
-    g.update(2100, world); // past fuse
+    g.update(2100, world); // past fuse: only marks detonate
+    expect(g.alive).toBe(true);
+    expect(g.detonate).toBe(true);
+    expect(collide(world)).toBe(100);
     expect(g.alive).toBe(false);
     expect(enemy.alive).toBe(false);
+    // a second pass awards nothing more
+    expect(collide(world)).toBe(0);
   });
 
   test('does not kill enemy outside splash radius', () => {
@@ -157,6 +175,7 @@ describe('grenade', () => {
     const far = createSoldier(50, 0);
     const world = makeWorld([g, far]);
     g.update(2100, world);
+    expect(collide(world)).toBe(0);
     expect(far.alive).toBe(true);
   });
 
@@ -165,6 +184,8 @@ describe('grenade', () => {
     const boss = { id: 999, type: 'boss' as const, x: 0, y: 0, vx: 0, vy: 0, w: 4, h: 3, alive: true, mesh: null, hp: 300, hpMax: 300, update: () => {} };
     const world = makeWorld([g, boss]);
     g.update(2100, world);
+    expect(collide(world)).toBe(0);
+    expect(g.alive).toBe(false);
     expect(boss.alive).toBe(true);
     expect(boss.hp).toBeLessThan(300);
   });

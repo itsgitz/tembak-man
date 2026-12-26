@@ -1,5 +1,7 @@
 /** Half width of the boss arena, in world units. The arena is 2 × ARENA_HALF wide. */
 export const ARENA_HALF = 22;
+/** Half width of a mid-boss arena, in world units. */
+export const MID_ARENA_HALF = 17;
 
 export interface Arena {
   left: number;
@@ -10,10 +12,10 @@ export interface Arena {
  * Arena bounds at boss trigger time. Built around the boss spawn, but it always includes the
  * player so the player is never pushed out of the arena in the first frame.
  */
-export function createArena(bossSpawnX: number, playerX: number): Arena {
+export function createArena(bossSpawnX: number, playerX: number, half = ARENA_HALF): Arena {
   return {
-    left: Math.min(bossSpawnX - ARENA_HALF, playerX),
-    right: bossSpawnX + ARENA_HALF,
+    left: Math.min(bossSpawnX - half, playerX),
+    right: bossSpawnX + half,
   };
 }
 
@@ -39,6 +41,6 @@ export function clampX(x: number, w: number, min: number, max: number): number {
 export const BOSS_W = 4;
 
 /** Boss spawn x: just past the right screen edge, never on screen, and inside the arena. */
-export function bossSpawnInArena(bossSpawnX: number, cameraX: number, halfView: number, arena: Arena): number {
-  return clampX(Math.max(bossSpawnX, cameraX + halfView + 1), BOSS_W, arena.left, arena.right);
+export function bossSpawnInArena(bossSpawnX: number, cameraX: number, halfView: number, arena: Arena, width = BOSS_W): number {
+  return clampX(Math.max(bossSpawnX, cameraX + halfView + 1), width, arena.left, arena.right);
 }

@@ -51,8 +51,12 @@ describe('enemy registry', () => {
       expect(blastVictims([e], 20, 2, 1)).toEqual([e]);
       const g = createGrenade(20, 1, 0, 0);
       g.fuse = 1;
-      g.update(16, { entities: [g, e], emit() {}, kill: (x: Entity) => { x.alive = false; } });
+      const out = { score: 0, lives: 3 };
+      const world = { entities: [g, e], actions: {} as World['actions'], spawn() {}, kill: (x: Entity) => { x.alive = false; }, emit() {}, camera: { x: 0 } } as World;
+      g.update(16, world);
+      processCollisions(world, { score: 0, lives: 3, onScoreChange: (p) => { out.score += p; }, onLivesChange() {}, onGameOver() {} });
       expect(e.alive).toBe(false);
+      expect(out.score).toBe(ENEMIES[type].points);
     });
 
     test(`${type}: the knife reaches ground enemies only`, () => {

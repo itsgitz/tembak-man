@@ -2,6 +2,7 @@ import type { StageConfig } from './types.js';
 import { PICKUP_W, PICKUP_H } from '../entities/pickup.js';
 import { PRISONER_W } from '../entities/prisoner.js';
 import { SHIELD_LEASH } from '../entities/shield-soldier.js';
+import { MID_ARENA_HALF } from '../systems/arena.js';
 
 /** Width of a ground enemy's feet. A spawn with a y must stand on a surface for its full width. */
 const SPAWN_FOOT_W = 0.8;
@@ -46,6 +47,36 @@ export function validateStage(config: StageConfig): void {
 
   if (bossTrigger.x >= endGate.x) {
     throw new Error(`bossTrigger.x (${bossTrigger.x}) must be less than endGate.x (${endGate.x})`);
+  }
+
+  // mid-boss arena: inside one ground segment at spawn height, before the final boss, clear of regular spawns
+  const mid = config.midBoss;
+  const arenaLeft = mid.spawnX - MID_ARENA_HALF;
+  const arenaRight = mid.spawnX + MID_ARENA_HALF;
+  if (!(mid.triggerX < mid.spawnX)) {
+    throw new Error(`midBoss triggerX (${mid.triggerX}) must be less than spawnX (${mid.spawnX})`);
+  }
+  if (arenaRight >= bossTrigger.x) {
+    throw new Error(`mid-boss arena [${arenaLeft}, ${arenaRight}] must end before bossTrigger.x (${bossTrigger.x})`);
+  }
+  const arenaOnGround = ground.some(
+    (g) => g.y + g.height === mid.spawnY && g.x <= arenaLeft && g.x + g.width >= arenaRight,
+  );
+  if (!arenaOnGround) {
+    throw new Error(`mid-boss arena [${arenaLeft}, ${arenaRight}] must lie on one ground segment with top ${mid.spawnY}`);
+  }
+  for (const spawn of spawns) {
+    const groupEnd = spawn.x + 2 * (spawn.count - 1);
+    if (groupEnd >= arenaLeft && spawn.x < arenaRight) {
+      throw new Error(`spawn at x=${spawn.x} (group ends ${groupEnd}) lies inside the mid-boss arena [${arenaLeft}, ${arenaRight}]`);
+    }
+    if (spawn.type === 'enemy-shield') {
+      const from = spawn.x - SHIELD_LEASH;
+      const to = spawn.x + SHIELD_LEASH + 1;
+      if (to > arenaLeft && from < arenaRight) {
+        throw new Error(`shield soldier at x=${spawn.x} has a walk range [${from}, ${to}] inside the mid-boss arena [${arenaLeft}, ${arenaRight}]`);
+      }
+    }
   }
 
   if (endGate.x >= length) {

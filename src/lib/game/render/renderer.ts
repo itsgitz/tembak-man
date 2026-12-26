@@ -8,6 +8,7 @@ import { createPlayerMesh } from './factories/player-mesh.js';
 import { createSoldierMesh, createTurretMesh, createDroneMesh } from './factories/enemy-meshes.js';
 import { createShieldSoldierMesh } from './factories/shield-soldier-mesh.js';
 import { createBossMesh } from './factories/boss-mesh.js';
+import { createMidBossMesh } from './factories/mid-boss-mesh.js';
 import { createFXPool, createBulletMeshPool, BULLET_LOOK, ROCKET_SMOKE_MS } from './factories/fx-mesh.js';
 import type { FXKind } from './factories/fx-mesh.js';
 import type { SpriteMesh } from './pixel/sprite.js';
@@ -143,7 +144,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'enemy-turret': return createTurretMesh();
       case 'enemy-drone': return createDroneMesh();
       case 'enemy-thrower': return createThrowerMesh();
-      case 'boss': return createBossMesh(entity.bossKind);
+      case 'boss': return entity.midBoss ? createMidBossMesh(entity.midBoss) : createBossMesh(entity.bossKind);
       case 'bullet-player': return bulletPool.acquire(entity.weapon ?? 'pistol');
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();
@@ -163,9 +164,10 @@ export function createRenderer(ctx: SceneContext): Renderer {
     }
   }
 
-  function shadowScaleFor(entityType: string): number {
-    if (entityType === 'boss') return 3.2;
-    if (entityType === 'enemy-drone') return 1.1;
+  function shadowScaleFor(entity: Entity): number {
+    if (entity.midBoss) return 2.8;
+    if (entity.type === 'boss') return 3.2;
+    if (entity.type === 'enemy-drone') return 1.1;
     return 1;
   }
 
@@ -193,7 +195,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
           prevHp: (ent as Entity & { hp?: number }).hp,
           hitFlashMs: 0,
         });
-        if (SHADOWED.has(ent.type)) shadowPool.acquire(ent.id, shadowScaleFor(ent.type));
+        if (SHADOWED.has(ent.type)) shadowPool.acquire(ent.id, shadowScaleFor(ent));
       }
 
       for (const [id, entry] of meshMap) {
@@ -320,6 +322,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
             hitFlash: entry.hitFlashMs > 0 ? entry.hitFlashMs : undefined,
             prisonerState: ent.prisonerState,
             stateMs: ent.stateMs,
+            attack: ent.attack,
+            midState: ent.midState,
           };
           entry.animate(entry.mesh, entry.parts, state, dt, entry.local);
         }

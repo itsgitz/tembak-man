@@ -3,6 +3,7 @@ import { onLifeLost } from '../entities/player.js';
 import { giveWeapon, type WeaponHolder } from '../weapons.js';
 import { blastVictims, distanceToHitbox } from './blast.js';
 import { ENEMY_BLAST_RADIUS } from '../entities/enemy-grenade.js';
+import { GRENADE_SPLASH_RADIUS } from '../entities/grenade.js';
 import { GRENADE_CAP, type Reward } from '../rewards.js';
 import { freePrisoner, PRISONER_POINTS } from '../entities/prisoner.js';
 import { ENEMIES, isEnemy, type EnemyType } from '../enemies.js';
@@ -108,12 +109,35 @@ function resolveEnemyBlasts(world: World, ctx: CollisionContext): void {
   }
 }
 
-/** Kill the boss: the same steps whether a bullet or a blast killed it. */
-function killBoss(world: World, ctx: CollisionContext, boss: Entity): void {
+/**
+ * A hero grenade reaches the end of its fuse: it dies and its blast hurts every live enemy and boss
+ * within GRENADE_SPLASH_RADIUS of its centre once. The hero is never hurt by its own grenade.
+ */
+function resolvePlayerGrenades(world: World, ctx: CollisionContext): void {
+  for (const grenade of world.entities) {
+    if (!grenade.alive || grenade.type !== 'grenade' || !(grenade as Entity & { detonate?: boolean }).detonate) continue;
+    world.kill(grenade);
+    const cx = grenade.x + grenade.w / 2;
+    const cy = grenade.y + grenade.h / 2;
+    world.emit({ type: 'explosion', x: cx, y: cy, kind: 'grenade' });
+    for (const victim of world.entities) {
+      if (!victim.alive || victim === grenade) continue;
+      if (isEnemy(victim.type)) {
+        if (inSplashRadius(grenade, victim, GRENADE_SPLASH_RADIUS)) killEnemy(world, ctx, victim);
+      } else if (victim.type === 'boss') {
+        if (!inSplashRadius(grenade, victim, GRENADE_SPLASH_RADIUS)) continue;
+        const boss = victim as Entity & { hp: number };
+        boss.hp -= GRENADE_DAMAGE;
+        if (boss.hp <= 0) killBoss(world, boss);
+      }
+    }
+  }
+}
+
+/** Kill the boss: the same steps whether a bullet, blast or grenade killed it. */
+function killBoss(world: World, boss: Entity): void {
   world.kill(boss);
   world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
-  ctx.onScoreChange(BOSS_POINTS);
-  ctx.onStageClear?.();
 }
 
 /**
@@ -130,7 +154,7 @@ function detonate(world: World, ctx: CollisionContext, rocket: Entity): void {
     if (victim.type === 'boss') {
       const boss = victim as Entity & { hp: number };
       boss.hp -= blast.damage;
-      if (boss.hp <= 0) killBoss(world, ctx, boss);
+      if (boss.hp <= 0) killBoss(world, boss);
     } else {
       killEnemy(world, ctx, victim);
     }
@@ -158,7 +182,7 @@ function playerBulletHitsBoss(world: World, ctx: CollisionContext, bullet: Entit
   world.kill(bullet);
   const target = boss as Entity & { hp: number };
   target.hp -= bullet.damage ?? BULLET_DAMAGE;
-  if (target.hp <= 0) killBoss(world, ctx, boss);
+  if (target.hp <= 0) killBoss(world, boss);
 }
 
 /** The hero loses a life: knockback, i-frames, grenades and weapon reset. kbDir is the push direction (-1 left, 1 right). */
@@ -177,6 +201,7 @@ function hurtPlayer(world: World, ctx: CollisionContext, player: Entity, kbDir: 
 
 export function processCollisions(world: World, ctx: CollisionContext): void {
   resolveKnifeStrike(world, ctx);
+  resolvePlayerGrenades(world, ctx);
   resolveEnemyBlasts(world, ctx);
   const { entities } = world;
 

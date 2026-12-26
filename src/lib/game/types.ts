@@ -3,6 +3,7 @@ import type { HeroId } from './heroes.js';
 import type { BossKind } from './bosses.js';
 import type { BlastDef, WeaponId } from './weapons.js';
 import type { Reward } from './rewards.js';
+import type { MidBossKind, MidBossAttack } from './mid-bosses.js';
 
 /** Where a prisoner is in its rescue. */
 export type PrisonerState = 'tied' | 'freed' | 'running';
@@ -58,6 +59,12 @@ export interface Entity {
   hero?: HeroId;
   /** Which boss this entity is drawn as. */
   bossKind?: BossKind;
+  /** Which mid-boss this boss entity is drawn as (type stays 'boss'). */
+  midBoss?: MidBossKind;
+  /** Mid-boss attack currently winding up, running or recovering. */
+  attack?: MidBossAttack;
+  /** Mid-boss state (render hint). */
+  midState?: 'approach' | 'windup' | 'attack' | 'recover';
   /** Damage a player bullet does to a boss. Missing means the default (10). */
   damage?: number;
   /** Weapon a player bullet was fired from, or the weapon a crate gives. */
@@ -116,6 +123,8 @@ export interface World {
   emit(event: GameEvent): void;
   /** View centre, and half the view width when it is known (absent in most tests: no view limit). */
   camera: { x: number; halfView?: number };
+  /** Bounds of the active boss arena, when one is set (mid-boss attacks read it). */
+  arena?: { left: number; right: number } | null;
 }
 
 /** 'select' is the hero choice screen, opened from the title. */

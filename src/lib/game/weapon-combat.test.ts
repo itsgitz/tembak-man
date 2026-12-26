@@ -152,15 +152,15 @@ describe('rocket', () => {
   });
 
   for (const order of ['rocket first', 'boss first'] as const) {
-    test(`a rocket that kills the boss scores it once and clears the stage once (${order})`, () => {
+    test(`a rocket that kills the boss kills it once and leaves points to game.ts (${order})`, () => {
       const boss = { ...e('boss', 1, 0, 4, 3), hp: 60 } as Entity & { hp: number };
       const r = rocket(0.5, 0.5, 0, 0);
       const h = harness(order === 'rocket first' ? [r, boss] : [boss, r]);
       h.collide();
       h.collide();
       expect(boss.alive).toBe(false);
-      expect(h.scores).toEqual([5000]);
-      expect(h.stageClears).toBe(1);
+      expect(h.scores).toEqual([]);
+      expect(h.stageClears).toBe(0);
       expect(h.events.filter((ev) => ev.type === 'enemy-death' && ev.kind === 'boss').length).toBe(1);
     });
   }

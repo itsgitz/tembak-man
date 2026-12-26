@@ -335,6 +335,40 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     });
   }
 
+  /** Mid-boss appears: a short low warning horn. */
+  function playMidBossStart(): void {
+    const { ctx: c, sfx } = getCtx();
+    const notes = [130, 98];
+    notes.forEach((freq, i) => {
+      const o = osc(c, 'sawtooth', freq);
+      const g = c.createGain();
+      const t = c.currentTime + i * 0.22;
+      g.gain.setValueAtTime(0.45, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(g);
+      g.connect(sfx);
+      o.start(t);
+      o.stop(t + 0.24);
+    });
+  }
+
+  /** Mid-boss defeated: a short rising fanfare. */
+  function playMidBossDefeat(): void {
+    const { ctx: c, sfx } = getCtx();
+    const notes = [262, 330, 392, 523, 659];
+    notes.forEach((freq, i) => {
+      const o = osc(c, 'square', freq);
+      const g = c.createGain();
+      const t = c.currentTime + i * 0.1;
+      g.gain.setValueAtTime(0.32, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(g);
+      g.connect(sfx);
+      o.start(t);
+      o.stop(t + 0.14);
+    });
+  }
+
   function playStageClear(): void {
     const { ctx: c, sfx } = getCtx();
     const notes = [262, 330, 392, 523];
@@ -384,6 +418,8 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
           case 'player-hit': playPlayerHit(); break;
           case 'enemy-death': playEnemyDeath(event.x); break;
           case 'boss-phase': playBossPhase(); break;
+          case 'mid-boss-start': playMidBossStart(); break;
+          case 'mid-boss-defeat': playMidBossDefeat(); break;
           case 'stage-clear': playStageClear(); break;
           case 'game-over': playGameOver(); break;
         }

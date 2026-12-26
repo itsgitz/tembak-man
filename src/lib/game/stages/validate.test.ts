@@ -20,6 +20,7 @@ function baseConfig(): StageConfig {
     pickups: [],
     prisoners: [],
     bossTrigger: { x: 165, lockCamera: true, bossSpawnX: 175, bossSpawnY: 0 },
+    midBoss: { kind: 'celeng', triggerX: 110, spawnX: 115, spawnY: 1 },
     endGate: { x: 195, type: 'boss-cleared' },
     bossHp: 300,
   };

@@ -51,6 +51,10 @@ export interface AnimState {
   stateMs?: number;
   /** Milliseconds of white hit-flash left (starts at 80 after an hp drop). Absent when not flashing. */
   hitFlash?: number;
+  /** Mid-boss attack currently running (render hint). */
+  attack?: 'charge' | 'mortar' | 'burst';
+  /** Mid-boss state (render hint). */
+  midState?: 'approach' | 'windup' | 'attack' | 'recover';
 }
 
 export interface AnimLocal {

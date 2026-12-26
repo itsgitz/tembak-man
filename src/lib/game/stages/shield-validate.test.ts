@@ -10,6 +10,7 @@ function cfg(over: Partial<StageConfig>): StageConfig {
     ground: [{ x: 0, width: 200, y: 0, height: 1 }], platforms: [], background: [],
     spawns: [], pickups: [], prisoners: [],
     bossTrigger: { x: 165, lockCamera: true, bossSpawnX: 175, bossSpawnY: 0 },
+    midBoss: { kind: 'celeng', triggerX: 110, spawnX: 115, spawnY: 1 },
     endGate: { x: 195, type: 'boss-cleared' }, bossHp: 300, ...over,
   } as StageConfig;
 }
