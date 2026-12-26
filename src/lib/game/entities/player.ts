@@ -91,6 +91,8 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
         updateDriving(this, this.vehicle, world, dt);
         return;
       }
+      // boarding comes before the guns, so the press never fires the hero's own weapon too
+      if (tryBoard(this, world)) return;
       const { actions } = world;
 
       // crouch: held down and really on the ground. onGround is stale after a walk off a ledge or a
@@ -206,7 +208,6 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
       if (this.muzzleFlash && this.muzzleFlash > 0) this.muzzleFlash -= dt;
 
       this.endVy = this.vy;
-      tryBoard(this, world);
     },
   };
 }

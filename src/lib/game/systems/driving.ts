@@ -9,7 +9,7 @@ import { VEHICLE_W, VEHICLE_H, VEHICLE_UP_MUZZLE_DX, VEHICLE_UP_MUZZLE_Y } from 
 import { WEAPONS } from '../weapons.js';
 
 const GRAVITY = 30;
-const HERO_W = 1;
+export const HERO_W = 1;
 const HERO_STAND_H = 2; // matches STAND_H in entities/player.ts
 const PUMP = 10; // exit throw upward speed
 
@@ -22,6 +22,8 @@ export const DRIVE_MG_SPEED = 26;
 export const DRIVE_CANNON_SPEED = 18;
 export const DRIVE_CANNON_BLAST = { radius: 3, damage: 40 } as const;
 export const EXIT_INVINCIBILITY_MS = 800;
+/** Getting out protects the hero at most once in this time. */
+export const EXIT_GUARD_MS = 5000;
 export const DESTROY_INVINCIBILITY_MS = 2000;
 
 // Bullet hitboxes along the flight (matching the hero's default bullet sizes).
@@ -103,20 +105,22 @@ function eject(player: PlayerEntity, vehicle: VehicleEntity, world: World, invin
   player.knifeMs = 0;
   player.knifeStrike = false;
   player.muzzleFlash = 0;
-  setInvincible(player, invincibleMs);
+  if (invincibleMs > 0) setInvincible(player, invincibleMs);
   if (emitExit && wasOccupied) world.emit({ type: 'vehicle-exit' });
 }
 
 /** Get out: `up` held plus a `jump` press while the tank is on the ground. That press does not jump. */
 export function leaveVehicle(player: PlayerEntity, vehicle: VehicleEntity, world: World): void {
-  eject(player, vehicle, world, EXIT_INVINCIBILITY_MS, true);
+  const guarded = vehicle.exitGuardMs <= 0;
+  if (guarded) vehicle.exitGuardMs = EXIT_GUARD_MS;
+  eject(player, vehicle, world, guarded ? EXIT_INVINCIBILITY_MS : 0, true);
 }
 
 /** One tick of driving: movement, jump, machine gun, cannon and exit. */
 export function updateDriving(player: PlayerEntity, vehicle: VehicleEntity, world: World, dt: number): void {
   const { actions } = world;
   lastUp.set(player, !!actions.up);
-  if (!vehicle.alive) { player.vehicle = null; return; }
+  if (!vehicle.alive) { eject(player, vehicle, world, DESTROY_INVINCIBILITY_MS, false); return; }
 
   if (vehicle.mgCooldown > 0) vehicle.mgCooldown = Math.max(0, vehicle.mgCooldown - dt);
   if (vehicle.cannonCooldown > 0) vehicle.cannonCooldown = Math.max(0, vehicle.cannonCooldown - dt);

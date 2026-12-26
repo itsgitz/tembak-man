@@ -9,6 +9,7 @@ import { createPickup } from './entities/pickup.js';
 import { createPrisoner } from './entities/prisoner.js';
 import { stage1 } from './stages/stage-1.js';
 import { stage2 } from './stages/stage-2.js';
+import { stage3 } from './stages/stage-3.js';
 import { validateStage } from './stages/validate.js';
 import type { StageConfig } from './stages/types.js';
 import { MID_BOSSES } from './mid-bosses.js';
@@ -174,15 +175,42 @@ describe('vehicle: get in and out', () => {
     clearRegularEnemies(game);
     game.getActions().up = false;
     for (let i = 0; i < 90; i++) { clearRegularEnemies(game); frame(); }
-    const landed = hero(game);
-    if (!landed.onGround) landed.onGround = true;
-    if (landed.alive) {
-      landed.x = tank.x;
-      game.getActions().up = true;
+    expect(p.y).toBe(1); // landed on the ground by himself, still touching the tank
+    game.getActions().up = true;
+    frame();
+    expect(p.vehicle).toBe(tank);
+    expect(tank.hp).toBe(6);
+  });
+
+  test('hopping in and out does not give endless protection', () => {
+    const game = setup();
+    frame();
+    addTank(game);
+    boardTank(game);
+    const p = hero(game);
+    let safe = 0;
+    for (let i = 0; i < 900; i++) {
+      clearRegularEnemies(game);
+      if (p.vehicle) { game.getActions().up = true; game.getActions().jump = true; }
+      else game.getActions().up = i % 2 === 0;
       frame();
+      if (p.invincible) safe++;
     }
-    // the hero fell back and can board again after releasing and pressing up
-    expect(hero(game).vehicle).toBeDefined();
+    expect(safe / 900).toBeLessThan(0.25);
+  });
+
+  test('boarding while shoot and grenade are pressed never uses the hero weapons', () => {
+    const game = setup();
+    frame();
+    addTank(game);
+    const p = hero(game);
+    p.weapon = 'machinegun'; p.ammo = 100;
+    frame();
+    Object.assign(game.getActions(), { shoot: true, grenade: true, up: true });
+    frame();
+    expect(p.vehicle).not.toBeNull();
+    expect(p.ammo).toBe(100);
+    expect(p.grenades).toBe(10);
   });
 
   test('hero weapon, ammo and grenades are untouched while driving and return on exit', () => {
@@ -471,9 +499,8 @@ describe('vehicle: damage, destruction and crushing', () => {
       frame();
       expect(enemy.alive).toBe(false);
       expect(tank.hp).toBe(VEHICLE_HP);
-      expect(gameState.score).toBeGreaterThan(scoreBoard);
+      expect(gameState.score - scoreBoard).toBe(points);
       expect(events.some((e) => e.type === 'enemy-death')).toBe(true);
-      void points;
     }
   });
 
@@ -521,6 +548,9 @@ describe('vehicle: interactions', () => {
     const p = hero(game);
     clearRegularEnemies(game);
     const crate = createPickup(p.x + 1, 1, 'shotgun');
+    const drop = createPickup(p.x + 1, 1, 'rocket');
+    drop.reward = { kind: 'weapon', weapon: 'rocket' };
+    game.getEntities().push(drop);
     const prisoner = createPrisoner(p.x + 2, 1, { kind: 'grenades', count: 5 });
     const reward = createPickup(p.x + 1, 1, 'pistol');
     reward.weapon = undefined;
@@ -531,10 +561,13 @@ describe('vehicle: interactions', () => {
     expect(crate.alive).toBe(true);
     expect(p.weapon).toBe('pistol');
     expect(prisoner.prisonerState).toBe('freed');
-    expect(p.grenades).toBe(10); // touched later? or enemy reward
-    // take the freed prisoner reward and the points drop
+    // the grenades hop to the ground in front: drive over them
+    game.getActions().right = true;
     for (let i = 0; i < 40; i++) { clearRegularEnemies(game); frame(); }
-    expect(gameState.score).toBeGreaterThan(scoreBefore);
+    expect(p.grenades).toBe(15); // the prisoner's drop
+    expect(gameState.score - scoreBefore).toBe(1300); // prisoner 300, points item 1000
+    expect(drop.alive).toBe(true);
+    expect(p.weapon).toBe('pistol');
   });
 
   test('an empty tank takes no damage from bullets and blasts, and lets bullets pass', () => {
@@ -566,7 +599,9 @@ describe('vehicle: interactions', () => {
     clearRegularEnemies(game);
     p.y = PIT_DEATH_Y - 1;
     game.getActions().up = false;
+    const events = collectEvents(game);
     frame();
+    expect(events.some((e) => e.type === 'vehicle-destroyed')).toBe(true);
     expect(gameState.lives).toBe(2);
     expect(tank.alive).toBe(false);
     expect(tankOf(game)).toBeUndefined();
@@ -575,6 +610,19 @@ describe('vehicle: interactions', () => {
     expect(respawned.vehicle).toBeNull();
     expect(respawned.w).toBe(1);
     expect(respawned.h).toBe(STAND_H);
+    expect(gameState.vehicle).toBeNull();
+  });
+
+  test('a last-life pit death while driving clears the tank from the HUD state', () => {
+    const game = setup();
+    frame();
+    for (let k = 0; k < 2; k++) { hero(game).y = PIT_DEATH_Y - 1; frame(); }
+    addTank(game);
+    boardTank(game);
+    expect(gameState.vehicle).not.toBeNull();
+    hero(game).y = PIT_DEATH_Y - 1;
+    frame();
+    expect(gameState.screen).toBe('game-over');
     expect(gameState.vehicle).toBeNull();
   });
 });
@@ -596,6 +644,7 @@ describe('vehicle: stage data and validation', () => {
   test('stage 2 has one tank at x 157, y 1; no other stage has one', () => {
     expect(stage2.vehicles).toEqual([{ x: 157, y: 1 }]);
     expect(stage1.vehicles).toBeUndefined();
+    expect(stage3.vehicles).toBeUndefined();
   });
 
   test('a valid tank passes; off-surface, hanging over an edge, after boss trigger, in the mid-boss arena and too close to crate/prisoner fail', () => {

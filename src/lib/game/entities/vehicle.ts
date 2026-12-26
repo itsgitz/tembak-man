@@ -29,6 +29,8 @@ export interface VehicleEntity extends Entity {
   mgCooldown: number;
   /** Cannon cooldown, ms. */
   cannonCooldown: number;
+  /** Ms before getting out protects the hero again. Stops endless protection by hopping in and out. */
+  exitGuardMs: number;
 }
 
 export function createVehicle(x: number, y: number): VehicleEntity {
@@ -52,6 +54,7 @@ export function createVehicle(x: number, y: number): VehicleEntity {
     onGround: false,
     mgCooldown: 0,
     cannonCooldown: 0,
-    update() {},
+    exitGuardMs: 0,
+    update(dt) { if (this.exitGuardMs > 0) this.exitGuardMs -= dt; },
   };
 }

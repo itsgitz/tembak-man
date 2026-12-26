@@ -283,6 +283,12 @@ bun test           # run game-core unit tests
 - A pit fall returns the hero to the ground just before the pit, with 2 s of protection.
 - Render animations use the real frame time, so they no longer run twice as fast on 120 Hz screens.
 
+### Ticket #16 — Drive a tank
+
+- KURA, an armoured turtle tank, waits in stage 2 at x 157. Up gets in, up and jump gets out.
+- 8 armour, 12 cannon shells, unlimited machine gun. It crushes soldiers and may enter the final boss fight. Destroyed, it throws the hero out with 2 s of protection.
+- Tests: `vehicle-game.test.ts`, `render/factories/vehicle-frames.test.ts`.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

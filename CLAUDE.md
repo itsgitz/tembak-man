@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (932 tests, all pass)
+- `bun test` — run unit tests (935 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 932 tests pass (bun test).
+All core gameplay implemented and working. 935 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
@@ -43,6 +43,7 @@ All core gameplay implemented and working. 932 tests pass (bun test).
 - Stage 2 has one empty tank (`entities/vehicle.ts`, `VEHICLE_NAME` KURA; 3.6 x 2.2, 8 hp, 12 shells) at x 157, y 1 via `StageConfig.vehicles`.
 - `systems/driving.ts`: `tryBoard`, `updateDriving`, `leaveVehicle`, `hurtVehicle`, `syncVehicle`. The player entity takes the tank hitbox while driving; the vehicle copies the player (`PlayerEntity.vehicle`). `up` rising edge on the ground boards; `up` + `jump` on the ground exits (800 ms invincibility, never shortens a longer timer). Hero weapon/ammo/grenades stay untouched.
 - Drive 7, jump 10, gravity 30; no crouch or knife. Shoot = unlimited machine gun (120 ms, damage 5, speed 26, weapon `machinegun`, muzzle front edge y+0.8; up from turret top `VEHICLE_UP_MUZZLE_Y` 3.3). Grenade = cannon (1200 ms, 1 shell, speed 18, weapon `rocket`, 0.9 x 0.35 hitbox, blast radius 3 / damage 40, mouth y+1.4; straight up with `up`). Both emit `shoot`.
+- Getting out protects the hero for 800 ms at most once per `EXIT_GUARD_MS` (5 s), so hopping in and out is not a shield.
 - `hurtPlayer` still owns damage: driving costs 1 tank hp, 800 ms invincibility, `vehicle-hit`; no knockback/life/`player-hit`. At 0 hp: `explosion` kind `boss`, `vehicle-destroyed`, eject with 2000 ms invincibility, no life lost, weapon kept. `ENEMIES[type].crushable` (soldier, shield, thrower) dies on contact with normal points even while invincible; turret/drone/boss contact costs 1 armour normally. Weapon crates/drops are ignored while driving; prisoners and grenade/points rewards work.
 - `game.ts` syncs the tank after collisions, pit check and clamp (clamp uses the tank width). Pit death destroys the tank too and respawns on foot. Stage clear/change leaves no stuck state; stage 3 starts on foot. `state.svelte.ts` has `vehicle: { hp, hpMax, shells } | null`, written only on change.
 - HUD (`src/routes/+page.svelte`): KURA armour meter, machine gun + infinity, shell icon/count (`Cannon, N left`) in counter and touch button, keyboard help line. Events: `vehicle-hit` shake 0.2/100 ms; `vehicle-destroyed` 0.8/400 ms. Sounds in `audio/sfx.ts`: engine start, hatch clank, metal clunk.

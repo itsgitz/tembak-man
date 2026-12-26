@@ -266,7 +266,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
         const iy = entry.prevY + (ent.y - entry.prevY) * alpha;
         const drivingPlayer = ent.type === 'player' && !!(ent as Entity & { vehicle?: { alive?: boolean } | null }).vehicle?.alive;
         const occupiedVehicle = ent.type === 'vehicle' && !!(ent as Entity & { occupied?: boolean }).occupied;
-        entry.mesh.position.x = ix + ent.w / 2 + (drivingPlayer ? VEHICLE_HEAD_DX : 0);
+        entry.mesh.position.x = ix + ent.w / 2 + (drivingPlayer ? (ent.facingRight === false ? -VEHICLE_HEAD_DX : VEHICLE_HEAD_DX) : 0);
         entry.mesh.position.y = iy + (CENTRED_Y.has(ent.type) ? ent.h / 2 : 0) + (drivingPlayer ? VEHICLE_DRIVE_RAISE : 0);
         entry.prevX = ent.x;
         entry.prevY = ent.y;

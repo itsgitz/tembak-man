@@ -28,7 +28,7 @@ import { createPickup } from './entities/pickup.js';
 import { createPrisoner } from './entities/prisoner.js';
 import { createRewardDrop } from './entities/reward-item.js';
 import { createVehicle, type VehicleEntity } from './entities/vehicle.js';
-import { syncVehicle } from './systems/driving.js';
+import { HERO_W, syncVehicle } from './systems/driving.js';
 import { nextEntityId } from './entities/ids.js';
 import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
 import { pickBossKind, BOSS_NAMES, isFlyingBoss, type BossKind } from './bosses.js';
@@ -229,6 +229,9 @@ export function createGame(
           driven.alive = false;
           driven.occupied = false;
           player.vehicle = null;
+          setVehicle(null);
+          bus.emit({ type: 'explosion', x: player.x + player.w / 2, y: player.y + player.h / 2, kind: 'boss' });
+          bus.emit({ type: 'vehicle-destroyed' });
         }
         world.kill(player);
         const next = scoring.lives - 1;
@@ -243,7 +246,7 @@ export function createGame(
         } else {
           // respawn on the ground just before the pit (inside the arena during a boss fight)
           const deathCx = player.x + player.w / 2;
-          const respawnX = arena ? arena.left + ARENA_WALL_MARGIN : pitRespawnX(stage.ground, deathCx, player.w ?? 1);
+          const respawnX = arena ? arena.left + ARENA_WALL_MARGIN : pitRespawnX(stage.ground, deathCx, HERO_W);
           const respawned = createPlayer(respawnX, 1, hero);
           respawned.invincible = true;
           respawned.invincibleTimer = RESPAWN_INVINCIBILITY_MS;
@@ -450,6 +453,7 @@ export function createGame(
       paused = false;
       setPaused(false);
       stageClearCountdown = 0;
+      setVehicle(null);
       cancelAnimationFrame(rafId);
       detachKb();
       loop.transition('menu');

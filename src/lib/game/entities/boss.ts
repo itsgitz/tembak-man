@@ -45,7 +45,7 @@ export function createBoss(x: number, y: number, hp: number, onStageClear: () =>
       // chase player
       const player = world.entities.find(e => e.type === 'player' && e.alive);
       if (player) {
-        const dir = player.x > this.x + this.w / 2 ? 1 : -1;
+        const dir = player.x + player.w / 2 > this.x + this.w / 2 ? 1 : -1;
         this.vx = dir * ai.speed;
       }
       this.x += this.vx * (dt / 1000);
