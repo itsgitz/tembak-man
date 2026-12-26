@@ -21,6 +21,7 @@ interface StageConfig {
 
   spawns: SpawnEntry[]        // enemies spawned as player approaches
   pickups: PickupSpawn[]      // weapon crates; may be empty. { x, y, weapon } with y = top of the surface under it
+  prisoners: PrisonerSpawn[]  // tied prisoners; at least three. { x, y, reward } with y = top of the surface under it
   bossTrigger: BossTrigger    // when/where boss appears
   endGate: EndGate            // stage completion condition
 }
@@ -89,6 +90,8 @@ Already-triggered spawns are removed from the pending set. Spawns are initialize
 
 **Weapon crates:** stage 1: machine gun `{ x: 38, y: 1 }`, shotgun `{ x: 104, y: 1 }`, machine gun `{ x: 134, y: 4 }` and rocket `{ x: 146, y: 4 }` on the platform at x 130..150 (before the boss). Stage 2: machine gun `{ x: 48, y: 1 }`, rocket `{ x: 62, y: 5 }` on the platform at x 60..72, shotgun `{ x: 118, y: 1 }`, rocket `{ x: 172, y: 5 }` on the platform at x 170..178, machine gun `{ x: 192, y: 1 }`.
 
+**Prisoners:** `{ x: 52, y: 5 }` on the platform at x 40..55 (machine gun), `{ x: 98, y: 1 }` (5 grenades), `{ x: 128, y: 1 }` (1000 points).
+
 
 **Bosses:** `['komodo', 'kumbang']`. One is picked at random per run, through the injected `random` in `createGame`.
 
@@ -120,6 +123,8 @@ Platforms at: x=40 (y=4, w=15), x=85 (y=5, w=10), x=130 (y=3, w=20)
 ## Stage 2 — "Industrial Fortress" (Authoring Guide)
 
 **Bosses:** `['truk']`.
+
+**Prisoners:** `{ x: 69, y: 5 }` on the platform at x 60..72 (rocket launcher), `{ x: 90, y: 1 }` (5 grenades), `{ x: 130, y: 1 }` (1000 points), `{ x: 182, y: 1 }` (5 grenades).
 
 **Setting:** factory/industrial. Denser enemy mix, more turrets, more vertical platforms.
 
@@ -158,6 +163,7 @@ Platforms: x=60 (y=4,w=12), x=100 (over pit, y=3,w=10), x=145 (y=6,w=15), x=170 
 ## Validation Conventions
 
 - A pickup lies inside the stage, before `bossTrigger.x`, and sits exactly on a ground or platform top, within its span (1.4 wide).
+- A prisoner lies inside the stage, before `bossTrigger.x`, on a ground or platform top, within its span (1 wide). It keeps at least 2 units (edge to edge) from every crate and other prisoner.
 
 Stage configs should satisfy these invariants:
 

@@ -234,6 +234,17 @@ bun test           # run game-core unit tests
 - HUD: weapon icon and rounds on the stage row (infinity sign for the pistol). SHOOT shows the rounds on touch. Red at 20 or fewer.
 - Tests: `weapons.test.ts`, `entities/player-weapons.test.ts`, `systems/pickup-collision.test.ts`, `stages/pickups.test.ts`, `weapon-pickup.test.ts`, `render/factories/crate-mesh.test.ts`, weapon sounds in `audio/sfx.test.ts`.
 
+### Ticket #7 — Shotgun and rocket launcher
+
+- Shotgun: five pellets, range 9. Rocket: contact explosion, radius 3, damage 60 (`systems/blast.ts`).
+- Each weapon has its own bullet, muzzle flash, crate, HUD icon and sound. Stage 2 has crates.
+
+### Ticket #8 — Prisoners
+
+- Touch a tied prisoner: 300 points and a reward drop (weapon, 5 grenades or points). The grenade cap is 20.
+- Stage clear and victory show the number of prisoners freed.
+- Fixed: the saved high score counted every kill as 100 points. It now equals the score on screen.
+
 ## Known Gaps / Next Steps
 
 | Item | Priority | Notes |

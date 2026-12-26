@@ -1,10 +1,12 @@
 import type { WeaponId } from './weapons.js';
+import type { Reward } from './rewards.js';
 
 export type ExplosionKind = 'soldier' | 'turret' | 'drone' | 'boss' | 'grenade' | 'rocket';
 
 export type GameEvent =
   | { type: 'shoot'; x: number; y: number; weapon?: WeaponId }
-  | { type: 'pickup'; x: number; y: number; weapon: WeaponId }
+  | { type: 'pickup'; x: number; y: number; weapon?: WeaponId; reward?: Reward['kind'] }
+  | { type: 'prisoner-freed'; x: number; y: number }
   | { type: 'grenade-throw'; x: number; y: number }
   | { type: 'explosion'; x: number; y: number; kind?: ExplosionKind }
   | { type: 'jump' }

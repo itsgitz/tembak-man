@@ -40,6 +40,8 @@ A wooden ammo crate with a teal band holds a machine gun: it fires faster, uses 
 
 A red-banded crate holds a shotgun: five pellets per shell, deadly at close range, with a short reach. A yellow and black crate holds a rocket launcher: its slow rocket explodes on contact and hurts everything near the blast.
 
+Tied prisoners wait in each stage. Touch one to free it: it gives 300 points and drops a reward (a weapon, 5 grenades, or bonus points), then runs away. You can carry up to 20 grenades.
+
 ---
 
 ## Tech Stack

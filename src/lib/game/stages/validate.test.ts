@@ -18,6 +18,7 @@ function baseConfig(): StageConfig {
     background: [],
     spawns: [{ x: 30, type: 'enemy-soldier', count: 1, formation: 'line' }],
     pickups: [],
+    prisoners: [],
     bossTrigger: { x: 165, lockCamera: true, bossSpawnX: 175, bossSpawnY: 0 },
     endGate: { x: 195, type: 'boss-cleared' },
     bossHp: 300,

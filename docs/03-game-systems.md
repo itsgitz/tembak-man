@@ -151,6 +151,15 @@ Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, set
 - `range` ends a bullet after that many units (`travelled`). `blast` makes a bullet explode on contact (`systems/blast.ts`, `collision.ts` `detonate`): the rocket dies, every live soldier, turret, drone and boss whose hitbox is within the radius is hurt once, and the hero is not hurt. A blast boss kill runs the same steps as a bullet kill.
 - Ammo is low at 20 % of the start ammo or less (`isLowAmmo`): the HUD count turns red.
 
+### Prisoners and rewards
+
+- `entities/prisoner.ts` (`type 'prisoner'`, 1 x 2): `tied` until touched, then `freed` (700 ms, cheering), then `running` left at 9 u/s. A running prisoner falls off ledges, is removed after 4 s or below the pit line.
+- Touch frees a tied prisoner once, from either side, even while invincible: +300 points, `prisoner-freed` event, and a reward item. Bullets and grenades pass through prisoners; enemies ignore them.
+- `rewards.ts`: `Reward` is `weapon`, `grenades` (count) or `points`. Grenades stop at `GRENADE_CAP` (20); the start value is `MAX_GRENADES` (10).
+- A dropped item (`entities/reward-item.ts`) hops 2 units to the side the hero faces, lands on the prisoner's floor, and can't be taken for 400 ms (`armMs`). A weapon drop is a crate; grenade and points items are `type 'pickup'` with `reward` set.
+- `StageConfig.prisoners` is set per stage. The HUD shows `PRISONERS freed/total` on the stage clear and victory screens.
+- Render: `render/factories/prisoner-frames.ts` (tied 4, freed 3, run 6 frames) + `prisoner-mesh.ts`; `reward-frames.ts` + `reward-mesh.ts`. Band `RENDER_BAND.prisoner`.
+
 ### Touch Adapter
 
 Left thumb: a floating analog stick (`ui/touch/FloatingStick.svelte`, maths in `ui/touch/stick.ts`). Its digital output drives `left`, `right` and `up` only. The ring appears under the thumb and trails it past its radius. Down turns nothing on. Its hit zone is the left 45 % below the HUD, outside the button layer.

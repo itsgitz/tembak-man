@@ -17,6 +17,10 @@ export interface GameState {
   weapon: WeaponId;
   /** Rounds left (HUD). Infinity for the pistol. */
   ammo: number;
+  /** Prisoners freed in the stage (HUD, stage clear). */
+  prisonersFreed: number;
+  /** Prisoners in the stage. */
+  prisonersTotal: number;
   /** True while the run is paused. The screen stays 'playing' so the scene and music are not reset. */
   paused: boolean;
 }
@@ -33,6 +37,8 @@ export const gameState = $state<GameState>({
   grenades: 10,
   weapon: DEFAULT_WEAPON,
   ammo: WEAPONS[DEFAULT_WEAPON].startAmmo,
+  prisonersFreed: 0,
+  prisonersTotal: 0,
   paused: false,
 });
 
@@ -63,6 +69,14 @@ export function setWeapon(weapon: WeaponId, ammo: number): void {
   if (gameState.ammo !== ammo) gameState.ammo = ammo;
 }
 
+export function setPrisonersFreed(n: number): void {
+  if (gameState.prisonersFreed !== n) gameState.prisonersFreed = n;
+}
+
+export function setPrisonersTotal(n: number): void {
+  if (gameState.prisonersTotal !== n) gameState.prisonersTotal = n;
+}
+
 export function setBossHp(hp: number, max?: number): void {
   if (gameState.bossHp !== hp) gameState.bossHp = hp;
   if (max !== undefined && gameState.bossHpMax !== max) gameState.bossHpMax = max;
@@ -81,4 +95,6 @@ export function resetForStage(stageIndex: number): void {
   gameState.bossHp = 0;
   gameState.bossHpMax = 0;
   gameState.bossName = '';
+  gameState.prisonersFreed = 0;
+  gameState.prisonersTotal = 0;
 }

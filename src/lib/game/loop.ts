@@ -28,7 +28,7 @@ export function createLoop(options: LoopOptions): LoopState {
       const clamped = Math.min(elapsed, MAX_ELAPSED);
       accumulator += clamped;
 
-      while (accumulator >= FIXED_DT) {
+      while (accumulator >= FIXED_DT && screen === 'playing') {
         onUpdate?.(FIXED_DT, world);
         accumulator -= FIXED_DT;
       }

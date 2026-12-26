@@ -1,8 +1,12 @@
 import type { StageConfig } from './types.js';
 import { PICKUP_W, PICKUP_H } from '../entities/pickup.js';
+import { PRISONER_W } from '../entities/prisoner.js';
+
+/** Least gap, edge to edge, between a prisoner and a crate or another prisoner: one tile. */
+const PRISONER_MIN_GAP = 2;
 
 export function validateStage(config: StageConfig): void {
-  const { length, cameraMaxX, spawns, bossTrigger, endGate, platforms, bosses, pickups, ground } = config;
+  const { length, cameraMaxX, spawns, bossTrigger, endGate, platforms, bosses, pickups, ground, prisoners } = config;
 
   if (!bosses || bosses.length === 0) {
     throw new Error(`stage ${config.id} needs at least one boss in bosses`);
@@ -46,4 +50,29 @@ export function validateStage(config: StageConfig): void {
       throw new Error(`pickup at x=${c.x}, y=${c.y} does not stand on a ground or platform top (height ${PICKUP_H})`);
     }
   }
+
+  // a tied prisoner lies inside the stage, before the boss, on a ground or platform top, clear of the crates and the other prisoners
+  const surfaces = [...ground, ...platforms];
+  prisoners.forEach((p, i) => {
+    if (p.x < 0 || p.x + PRISONER_W > length) {
+      throw new Error(`prisoner at x=${p.x} is outside the stage (length=${length})`);
+    }
+    if (p.x >= bossTrigger.x) {
+      throw new Error(`prisoner at x=${p.x} must be before bossTrigger.x=${bossTrigger.x}`);
+    }
+    const standsOn = surfaces.some((s) => p.y === s.y + s.height && p.x >= s.x && p.x + PRISONER_W <= s.x + s.width);
+    if (!standsOn) {
+      throw new Error(`prisoner at x=${p.x}, y=${p.y} does not stand on a ground or platform top`);
+    }
+    const others: { x: number; w: number }[] = [
+      ...pickups.map((c) => ({ x: c.x, w: PICKUP_W })),
+      ...prisoners.filter((_, j) => j !== i).map((o) => ({ x: o.x, w: PRISONER_W })),
+    ];
+    for (const o of others) {
+      const gap = Math.max(o.x - (p.x + PRISONER_W), p.x - (o.x + o.w));
+      if (gap < PRISONER_MIN_GAP) {
+        throw new Error(`prisoner at x=${p.x} is closer than ${PRISONER_MIN_GAP} units to another crate or prisoner at x=${o.x}`);
+      }
+    }
+  });
 }

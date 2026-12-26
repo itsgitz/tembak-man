@@ -15,9 +15,11 @@ import { createShadowPool } from './factories/shadow-mesh.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
+import { createPrisonerMesh } from './factories/prisoner-mesh.js';
+import { createRewardMesh } from './factories/reward-mesh.js';
 
 const EXPLODABLE = new Set(['enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
-const SHADOWED = new Set(['player', 'enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
+const SHADOWED = new Set(['player', 'enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss', 'prisoner']);
 const BULLETS = new Set(['bullet-player', 'bullet-enemy']);
 // these origins sit at the hitbox CENTRE (x + w/2, y + h/2); actors sit at bottom-centre (x + w/2, y)
 const CENTRED_Y = new Set(['bullet-player', 'bullet-enemy', 'grenade']);
@@ -138,7 +140,10 @@ export function createRenderer(ctx: SceneContext): Renderer {
       case 'bullet-enemy': return bulletPool.acquire('enemy');
       case 'grenade': return createGrenadeMesh();
       case 'end-gate': return createEndGateMesh();
-      case 'pickup': return createCrateMesh(entity.weapon === 'shotgun' || entity.weapon === 'rocket' ? entity.weapon : 'machinegun');
+      case 'pickup':
+        if (entity.reward && entity.reward.kind !== 'weapon') return createRewardMesh(entity.reward.kind);
+        return createCrateMesh(entity.weapon === 'shotgun' || entity.weapon === 'rocket' ? entity.weapon : 'machinegun');
+      case 'prisoner': return createPrisonerMesh();
       case 'terrain': {
         if (entity.terrainKind === 'ground') {
           return createGroundMesh({ x: entity.x, y: entity.y, width: entity.w, height: entity.h }, stageTheme);
@@ -252,7 +257,11 @@ export function createRenderer(ctx: SceneContext): Renderer {
           if (look.frames > 1) (entry.mesh as SpriteMesh).setFrame(look.anim, Math.floor(tMs / look.frameMs) % look.frames);
           if (ent.weapon === 'rocket') {
             entry.local.smokeMs = (entry.local.smokeMs ?? 0) - dt;
-            if (entry.local.smokeMs <= 0) {
+            // no smoke from a rocket that hangs in a frozen world (game over, stage clear, victory)
+            const moved = entry.local.smokeX !== ent.x || entry.local.smokeY !== ent.y;
+            entry.local.smokeX = ent.x;
+            entry.local.smokeY = ent.y;
+            if (moved && entry.local.smokeMs <= 0) {
               const len = Math.hypot(ent.vx, ent.vy) || 1;
               fxPool.puff(ix + ent.w / 2 - (ent.vx / len) * 1.3, iy + ent.h / 2 - (ent.vy / len) * 1.3);
               entry.local.smokeMs = ROCKET_SMOKE_MS;
@@ -293,6 +302,8 @@ export function createRenderer(ctx: SceneContext): Renderer {
             w: ent.w,
             h: ent.h,
             hitFlash: entry.hitFlashMs > 0 ? entry.hitFlashMs : undefined,
+            prisonerState: ent.prisonerState,
+            stateMs: ent.stateMs,
           };
           entry.animate(entry.mesh, entry.parts, state, dt, entry.local);
         }

@@ -15,6 +15,7 @@ function base(): StageConfig {
     endGate: { x: 195, type: 'boss-cleared' },
     bossHp: 300,
     pickups: [],
+    prisoners: [],
   };
 }
 

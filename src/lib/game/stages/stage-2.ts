@@ -29,6 +29,12 @@ export const stage2: StageConfig = {
     { x: 172, y: 5, weapon: 'rocket' },
     { x: 192, y: 1, weapon: 'machinegun' },
   ],
+  prisoners: [
+    { x: 69, y: 5, reward: { kind: 'weapon', weapon: 'rocket' } },
+    { x: 90, y: 1, reward: { kind: 'grenades', count: 5 } },
+    { x: 130, y: 1, reward: { kind: 'points', points: 1000 } },
+    { x: 182, y: 1, reward: { kind: 'grenades', count: 5 } },
+  ],
   spawns: [
     { x: 55,  type: 'enemy-soldier', count: 2, formation: 'line' },
     { x: 75,  type: 'enemy-turret',  count: 1, formation: 'line' },

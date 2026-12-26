@@ -166,10 +166,11 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
     o.stop(c.currentTime + 0.08);
   }
 
-  /** Crate pickup: a short rising three-note chime. */
-  function playPickup(): void {
+  /** Crate pickup: a short rising three-note chime. Points items chime a little higher. */
+  function playPickup(higher = false): void {
     const { ctx: c, sfx } = getCtx();
-    [523, 659, 784].forEach((freq, i) => {
+    const notes = higher ? [784, 988, 1318] : [523, 659, 784];
+    notes.forEach((freq, i) => {
       const o = osc(c, 'triangle', freq);
       const g = c.createGain();
       const t = c.currentTime + i * 0.07;
@@ -179,6 +180,22 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
       g.connect(sfx);
       o.start(t);
       o.stop(t + 0.12);
+    });
+  }
+
+  /** A prisoner is freed: a short, happy two-note rise. */
+  function playPrisonerFreed(): void {
+    const { ctx: c, sfx } = getCtx();
+    [392, 587].forEach((freq, i) => {
+      const o = osc(c, 'triangle', freq);
+      const g = c.createGain();
+      const t = c.currentTime + i * 0.09;
+      g.gain.setValueAtTime(0.28, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      o.connect(g);
+      g.connect(sfx);
+      o.start(t);
+      o.stop(t + 0.16);
     });
   }
 
@@ -318,7 +335,8 @@ export function createAudioEngine(contextFactory: AudioContextFactory = defaultC
       try {
         switch (event.type) {
           case 'shoot': playShoot(event.x, event.weapon); break;
-          case 'pickup': playPickup(); break;
+          case 'pickup': playPickup(event.reward === 'points'); break;
+          case 'prisoner-freed': playPrisonerFreed(); break;
           case 'grenade-throw': playGrenadeThrow(event.x); break;
           case 'explosion': playExplosion(event.x, event.kind); break;
           case 'jump': playJump(); break;

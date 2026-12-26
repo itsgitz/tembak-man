@@ -2,6 +2,10 @@ import type { GameEvent } from './events.js';
 import type { HeroId } from './heroes.js';
 import type { BossKind } from './bosses.js';
 import type { BlastDef, WeaponId } from './weapons.js';
+import type { Reward } from './rewards.js';
+
+/** Where a prisoner is in its rescue. */
+export type PrisonerState = 'tied' | 'freed' | 'running';
 
 export type EntityType =
   | 'player'
@@ -14,7 +18,8 @@ export type EntityType =
   | 'boss'
   | 'terrain'
   | 'end-gate'
-  | 'pickup';
+  | 'pickup'
+  | 'prisoner';
 
 export interface Entity {
   id: number;
@@ -55,6 +60,14 @@ export interface Entity {
   travelled?: number;
   /** Explodes on contact (rocket). */
   blast?: BlastDef;
+  /** Prisoner rescue state (prisoners only). */
+  prisonerState?: PrisonerState;
+  /** Milliseconds spent in the current prisoner state. */
+  stateMs?: number;
+  /** What a prisoner gives when freed, or what a dropped item gives when taken. */
+  reward?: Reward;
+  /** Milliseconds left before a dropped item can be taken. Missing or 0 means it can be taken. */
+  armMs?: number;
 }
 
 export interface ActionMap {

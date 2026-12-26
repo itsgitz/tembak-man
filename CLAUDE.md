@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (525 tests, all pass)
+- `bun test` — run unit tests (611 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 525 tests pass (bun test).
+All core gameplay implemented and working. 611 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
@@ -33,6 +33,7 @@ All core gameplay implemented and working. 525 tests pass (bun test).
 - Weapons: `shotgun` (5 pellets, `range` 9) and `rocket` (`blast` radius 3, damage 60, contact explosion; `systems/blast.ts`). `WeaponDef.bulletSize` sets the hitbox along the flight.
 - Bullets carry `damage`, `weapon`, `range`, `blast`. The boss takes `bullet.damage ?? BULLET_DAMAGE`. Each weapon has its own bullet look and pool in `BULLET_LOOK` (`fx-mesh.ts`), its own muzzle flash in `FLASH_LOOK` (`player-frames.ts`), its own crate in `buildCrateFrames(weapon)`, and its own icon and shoot sound.
 - `gameState.weapon` / `ammo` (`setWeapon`) feed the HUD. Render: `render/factories/crate-mesh.ts` + `crate-frames.ts`.
+- Prisoners: `entities/prisoner.ts` (tied → freed → running, pure), `entities/reward-item.ts` (drops that hop and arm for 400 ms), `rewards.ts` (`Reward`, `GRENADE_CAP`). Touch frees a tied prisoner once: 300 points, `prisoner-freed`, a reward drop. `StageConfig.prisoners` (each stage has at least three); `validate.ts` checks them. `gameState.prisonersFreed` / `prisonersTotal` feed the stage clear and victory overlays. Render: `factories/prisoner-frames.ts` + `prisoner-mesh.ts`, `reward-frames.ts` + `reward-mesh.ts`; band `RENDER_BAND.prisoner`.
 
 ### Heroes, bosses, selection
 
@@ -52,7 +53,7 @@ All core gameplay implemented and working. 525 tests pass (bun test).
 - `events.ts` — pure `GameEvent` union + `createEventBus()`; `explosion`/`enemy-death` carry optional `kind?: ExplosionKind` (`soldier|turret|drone|boss|grenade`)
 - `loop.ts` — fixed-timestep 60 Hz game loop with state machine (NEVER add freeze logic here — hit-stop lives in orchestrator)
 - `state.svelte.ts` — thin Svelte 5 runes bridge for HUD values (score, lives, bossHp, screen, stageIndex, paused). `paused` is a flag, not a Screen: the screen stays `playing` so the page effects do not reset the run
-- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, max `MAX_GRENADES = 10`; at 0 no throw), jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`
+- `entities/player.ts` — physics, shoot (emits `shoot` event, sets `muzzleFlash`), aim-up shot (`actions.up` held: vertical bullet from the raised muzzle, sets `aimUp`), grenade (uses one of `grenades`, start and refill `MAX_GRENADES = 10`, rewards raise it to `GRENADE_CAP = 20`; at 0 no throw), jump (emits `jump`), invincibility timer; exports `PIT_DEATH_Y = -5`, `MAX_GRENADES`, `AIM_UP_MUZZLE_DX`, `AIM_UP_MUZZLE_Y`
 - `entities/enemies.ts` — soldier (patrol + `alert` state: holds fire until player within `alertRange` 12u), turret (aims: sets `aimAngle` per frame; `telegraph` wind-up before fire), drone (hover + strafe, `telegraph`); exports `TELEGRAPH_MS = 400`
 - `entities/boss.ts` — 3-phase AI tank; `hp`/`hpMax`; fire patterns slow/spread/rush; `telegraph` wind-up before each pattern
 - `entities/ids.ts` — `nextEntityId()`: the one source of entity ids. The renderer keys meshes by id, so never add another counter

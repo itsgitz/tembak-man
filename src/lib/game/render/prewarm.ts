@@ -8,6 +8,8 @@ import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
 import { CRATE_WEAPONS } from './factories/crate-frames.js';
+import { createPrisonerMesh } from './factories/prisoner-mesh.js';
+import { createRewardMesh } from './factories/reward-mesh.js';
 import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.js';
 import { bakeScenery } from './factories/scenery-layers.js';
 import { terrainFrames } from './factories/terrain-frames.js';
@@ -54,6 +56,10 @@ function stageOneTasks(hero: HeroId): (() => void)[] {
     () => { createPlatformMesh(PROBE, JUNGLE); },
     // needed within seconds: the weapon crates (first at x 38) come before the first enemies, one sheet each
     ...CRATE_WEAPONS.map((w) => () => { createCrateMesh(w); }),
+    // needed within seconds: the first prisoner (x 52) and the drops it gives
+    () => { createPrisonerMesh(); },
+    () => { createRewardMesh('grenades'); },
+    () => { createRewardMesh('points'); },
     // needed within seconds: first enemies (x 50 onwards) and the jungle scenery
     () => { createSoldierMesh(); },
     () => { createTurretMesh(); },

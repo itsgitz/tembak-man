@@ -211,6 +211,30 @@ describe('weapon and pickup sounds', () => {
     createAudioEngine(() => ctx).play({ type: 'pickup', x: 0, y: 0, weapon: 'machinegun' });
     expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
   });
+
+  test('a points pickup chimes three notes (higher than the crate chime)', () => {
+    const chime = (event: any): number[] => {
+      const { ctx, nodes } = makeMockContext();
+      createAudioEngine(() => ctx).play(event);
+      return nodes.filter(n => n.type === 'oscillator').map(n => n.node.frequency.value);
+    };
+    const points = chime({ type: 'pickup', x: 0, y: 0, reward: 'points' });
+    const crate = chime({ type: 'pickup', x: 0, y: 0, weapon: 'machinegun' });
+    expect(points.length).toBe(3);
+    points.forEach((f, i) => expect(f).toBeGreaterThan(crate[i]));
+  });
+
+  test('a grenade bundle pickup uses the crate chime (three oscillators)', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'pickup', x: 0, y: 0, reward: 'grenades' });
+    expect(nodes.filter(n => n.type === 'oscillator').length).toBe(3);
+  });
+
+  test('a freed prisoner plays a two-note rise (two oscillators)', () => {
+    const { ctx, nodes } = makeMockContext();
+    createAudioEngine(() => ctx).play({ type: 'prisoner-freed', x: 0, y: 0 });
+    expect(nodes.filter(n => n.type === 'oscillator').length).toBe(2);
+  });
 });
 
 describe('shotgun, rocket and rocket explosion sounds', () => {
@@ -220,17 +244,21 @@ describe('shotgun, rocket and rocket explosion sounds', () => {
     expect(nodes.some((n) => n.type === 'source')).toBe(true);
   });
 
-  test('the rocket shot is a rising whoosh (an oscillator with a sweep)', () => {
+  test('the rocket shot is a band-passed noise whoosh, not the pistol oscillator', () => {
     const { ctx, nodes } = makeMockContext();
     createAudioEngine(() => ctx).play({ type: 'shoot', x: 0, y: 0, weapon: 'rocket' });
-    expect(nodes.some((n) => n.type === 'oscillator' || n.type === 'source')).toBe(true);
+    expect(nodes.some((n) => n.type === 'source')).toBe(true);
+    expect(nodes.some((n) => n.type === 'oscillator')).toBe(false);
+    expect(nodes.some((n) => n.type === 'filter' && n.node.type === 'bandpass')).toBe(true);
   });
 
-  test('the rocket explosion plays the explosion noise', () => {
+  test('the rocket explosion is noise through a lower filter than the normal one', () => {
     const normal = makeMockContext();
     createAudioEngine(() => normal.ctx).play({ type: 'explosion', x: 0, y: 0 });
     const rocket = makeMockContext();
     createAudioEngine(() => rocket.ctx).play({ type: 'explosion', x: 0, y: 0, kind: 'rocket' } as any);
     expect(rocket.nodes.some((n) => n.type === 'source')).toBe(true);
+    const cutoff = (m: typeof normal) => m.nodes.find((n) => n.type === 'filter').node.frequency.value;
+    expect(cutoff(rocket)).toBeLessThan(cutoff(normal));
   });
 });

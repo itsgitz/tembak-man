@@ -17,8 +17,10 @@ import { createGround, createPlatform } from './entities/terrain.js';
 import { PIT_DEATH_Y } from './entities/player.js';
 import { cullBulletsOutOfView } from './systems/view-cull.js';
 import { createArena, bossSpawnInArena, clampCameraCentre, clampX, BOSS_W, type Arena } from './systems/arena.js';
-import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, advanceStage, resetForStage } from './state.svelte.js';
+import { gameState, setScreen, setPaused, addScore, setLives, setBossHp, setBossName, setGrenades, setWeapon, advanceStage, resetForStage, setPrisonersFreed, setPrisonersTotal } from './state.svelte.js';
 import { createPickup } from './entities/pickup.js';
+import { createPrisoner } from './entities/prisoner.js';
+import { createRewardDrop } from './entities/reward-item.js';
 import { nextEntityId } from './entities/ids.js';
 import { DEFAULT_WEAPON, WEAPONS } from './weapons.js';
 import { pickBossKind, BOSS_NAMES, type BossKind } from './bosses.js';
@@ -78,9 +80,12 @@ export function createGame(
   // hit-stop: freeze on enemy/boss death
   bus.subscribe((event) => {
     if (event.type === 'enemy-death') hitStop.freeze(3);
+    if (event.type === 'prisoner-freed') { prisonersFreed += 1; setPrisonersFreed(prisonersFreed); }
   });
 
   let scoring = new Scoring(3);
+  /** Prisoners freed in the current stage. */
+  let prisonersFreed = 0;
   let stageIndex = 0;
   let bossLocked = false;
   /** Boss arena: set when the boss fight starts, null otherwise. */
@@ -122,16 +127,17 @@ export function createGame(
       processCollisions(world, {
         score: scoring.score,
         lives: scoring.lives,
-        onScoreChange(pts) { scoring.onEnemyKilled('enemy-soldier'); addScore(pts); },
+        onScoreChange: addPoints,
         onLivesChange(lives) { scoring.lives = lives; setLives(lives); },
-        onGameOver() { loop.transition('game-over'); setScreen('game-over'); scoring.saveHiScore(); },
+        onGameOver() { loop.transition('game-over'); setScreen('game-over'); },
         onStageClear() { handleStageClear(); },
       });
+      // save after the whole pass: points can still arrive after the hit that ended the run
+      if (loop.getScreen() !== 'playing') scoring.saveHiScore();
 
       // a grenade can kill the boss outside collision: award the boss kill once, here
       if (bossSpawned && !stageClearStarted && !entities.some(e => e.type === 'boss' && e.alive)) {
-        scoring.onEnemyKilled('enemy-soldier');
-        addScore(BOSS_POINTS);
+        addPoints(BOSS_POINTS);
         handleStageClear();
       }
 
@@ -230,6 +236,12 @@ export function createGame(
     camera: { get x() { return cameraX; } },
   };
 
+  /** Adds points to the run (the saved high score) and to the HUD. */
+  function addPoints(pts: number): void {
+    scoring.score += pts;
+    addScore(pts);
+  }
+
   function buildEntity(template: Partial<Entity> & { type: Entity['type'] }): Entity | null {
     const id = nextEntityId();
     const base = { id, alive: true, mesh: null, vx: 0, vy: 0, w: 1, h: 1, update: () => {} };
@@ -237,6 +249,7 @@ export function createGame(
       case 'bullet-player': return createBullet('bullet-player', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0, template.w, template.h, { damage: template.damage, weapon: template.weapon, range: template.range, blast: template.blast });
       case 'bullet-enemy': return createBullet('bullet-enemy', template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
       case 'grenade': return createGrenade(template.x ?? 0, template.y ?? 0, template.vx ?? 0, template.vy ?? 0);
+      case 'pickup': return template.reward ? createRewardDrop(template.x ?? 0, template.y ?? 0, template.reward, template.facingRight ?? true) : null;
       default: return null;
     }
   }
@@ -256,6 +269,7 @@ export function createGame(
     for (const seg of stage.ground) entities.push(createGround(seg));
     for (const p of stage.platforms) entities.push(createPlatform(p));
     for (const c of stage.pickups) entities.push(createPickup(c.x, c.y, c.weapon));
+    for (const p of stage.prisoners) entities.push(createPrisoner(p.x, p.y, p.reward));
 
     entities.push(createPlayer(5, 1, hero));
     stageBoss = pickBossKind(stage.bosses, random);
@@ -278,6 +292,8 @@ export function createGame(
     });
 
     resetForStage(idx);
+    prisonersFreed = 0;
+    setPrisonersTotal(stage.prisoners.length);
     setScreen('playing');
     loop.setScreen('playing');
   }
