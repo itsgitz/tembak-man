@@ -5,7 +5,7 @@ import {
   TOP_COUNT,
   normalizeName,
   isBlockedName,
-  maxScoreFor,
+  maxScoreFor, minScoreFor,
   isPossibleScore,
   parseSubmit,
 } from './rules.js';
@@ -45,7 +45,7 @@ test('offensive names are blocked, whole for short words and inside long words',
 test('maxScoreFor stage 1 matches the independent hand sum', () => {
   // Stage 1: 7 soldiers x 100 x 2 knife = 1400
   // 1 turret x 200 x 2 = 400
-  // 2 shield x 300 x 2 = 1200
+  // 2 shield x 300 x 2 = 12000
   // 2 drones x 150 = 300
   // 2 throwers x 200 x 2 = 800
   // prisoners: 3 x 300 = 900, plus one 1000 point reward = 1900
@@ -77,7 +77,7 @@ test('parseSubmit accepts a valid body, normalizes the name and ignores extra ke
   const result = parseSubmit({
     runKey: RUN,
     name: ' budi ',
-    score: 1200,
+    score: 12000,
     hero: 'caping',
     stage: 2,
     won: false,
@@ -85,7 +85,7 @@ test('parseSubmit accepts a valid body, normalizes the name and ignores extra ke
   });
   expect(result).toEqual({
     ok: true,
-    value: { runKey: RUN, name: 'BUDI', score: 1200, hero: 'caping', stage: 2, won: false },
+    value: { runKey: RUN, name: 'BUDI', score: 12000, hero: 'caping', stage: 2, won: false },
   });
 });
 
@@ -112,4 +112,13 @@ test('parseSubmit returns bad-request for odd bodies, bad run keys, hero, stage 
   expect(parseSubmit({ ...base, hero: 'nobody' })).toEqual({ ok: false, error: 'bad-request' });
   expect(parseSubmit({ ...base, stage: 4 })).toEqual({ ok: false, error: 'bad-request' });
   expect(parseSubmit({ ...base, won: 'no' })).toEqual({ ok: false, error: 'bad-request' });
+});
+
+test('score limits per stage: exact values for the current stages', () => {
+  expect([maxScoreFor(1, false), maxScoreFor(2, false), maxScoreFor(3, false), maxScoreFor(3, true)]).toEqual([13000, 30250, 50650, 53650]);
+  expect([minScoreFor(1, false), minScoreFor(2, false), minScoreFor(3, false), minScoreFor(3, true)]).toEqual([0, 8000, 16000, 24000]);
+  expect(isPossibleScore(50, 3, true)).toBe(false);
+  expect(isPossibleScore(24000, 3, true)).toBe(true);
+  expect(isPossibleScore(7950, 2, false)).toBe(false);
+  expect(isPossibleScore(100, 1, false)).toBe(true);
 });

@@ -7,7 +7,9 @@ export interface ScoreStore {
   ensureSchema(): Promise<void>;
   top(): Promise<ScoreEntry[]>;
   add(entry: SubmitBody): Promise<number>;
-  allowSend(client: string): Promise<boolean>;
+  /** Rank of a stored run, or null when the run is not stored. */
+  rankOf(runKey: string): Promise<number | null>;
+  allowSend(client: string, now: number): Promise<boolean>;
 }
 
 const SCHEMA = [
@@ -22,11 +24,11 @@ const SCHEMA = [
     created_at timestamptz not null default now()
   )`,
   `CREATE INDEX IF NOT EXISTS scores_rank_idx ON scores (score desc, created_at asc, id asc)`,
-  `CREATE TABLE IF NOT EXISTS score_sends (
-    client text not null,
-    sent_at timestamptz not null default now()
+  `CREATE TABLE IF NOT EXISTS score_limits (
+    bucket text primary key,
+    sends integer not null,
+    created_at timestamptz not null default now()
   )`,
-  `CREATE INDEX IF NOT EXISTS score_sends_client_idx ON score_sends (client, sent_at)`,
 ];
 
 const CONCURRENT_CREATE_CODES = new Set(['23505', '42P07', '42710']);
@@ -45,7 +47,8 @@ function toIso(value: unknown): string {
   return String(value ?? '');
 }
 
-/** Sends allowed in 10 minutes: for one client, and for all clients together. */
+/** Sends allowed in one 10-minute window: for one client, and for all clients together. */
+export const WINDOW_MS = 10 * 60 * 1000;
 export const CLIENT_SENDS = 5;
 export const ALL_SENDS = 300;
 
@@ -98,34 +101,42 @@ export function createSqlStore(query: Query): ScoreStore {
        ON CONFLICT (run_key) DO NOTHING`,
       [entry.runKey, entry.name, entry.score, entry.hero, entry.stage, entry.won],
     );
+    return (await rankOf(entry.runKey)) ?? 1;
+  }
+
+  async function rankOf(runKey: string): Promise<number | null> {
     const rows = await query(
-      `WITH target AS (SELECT id, score, created_at FROM scores WHERE run_key = $1)
-       SELECT 1 + (
+      `SELECT 1 + (
          SELECT COUNT(*)
-         FROM scores b, target t
+         FROM scores b
          WHERE b.score > t.score
             OR (b.score = t.score AND (b.created_at < t.created_at
                 OR (b.created_at = t.created_at AND b.id < t.id)))
-       ) AS rank`,
-      [entry.runKey],
+       ) AS rank
+       FROM scores t WHERE t.run_key = $1`,
+      [runKey],
     );
-    return Number(rows[0]?.rank ?? 1);
+    return rows.length > 0 ? Number(rows[0].rank) : null;
   }
 
-  async function allowSend(client: string): Promise<boolean> {
-    await query(`DELETE FROM score_sends WHERE sent_at < now() - interval '1 hour'`, []);
-    // One statement checks both limits and records the send. A refused send is not recorded: it must not
-    // use up the limit that all players share, or keep its own client blocked.
+  /** Counts one send in a bucket. One upsert locks the row, so parallel requests cannot pass the limit. */
+  async function take(bucket: string, limit: number): Promise<boolean> {
     const rows = await query(
-      `INSERT INTO score_sends (client)
-       SELECT $1::text
-       WHERE (SELECT COUNT(*) FROM score_sends WHERE client = $1::text AND sent_at > now() - interval '10 minutes') < $2::int
-         AND (SELECT COUNT(*) FROM score_sends WHERE sent_at > now() - interval '10 minutes') < $3::int
-       RETURNING 1 AS ok`,
-      [client, CLIENT_SENDS, ALL_SENDS],
+      `INSERT INTO score_limits AS l (bucket, sends) VALUES ($1, 1)
+       ON CONFLICT (bucket) DO UPDATE SET sends = l.sends + 1 WHERE l.sends < $2::int
+       RETURNING l.sends`,
+      [bucket, limit],
     );
     return rows.length > 0;
   }
 
-  return { ensureSchema, top, add, allowSend };
+  async function allowSend(client: string, now: number): Promise<boolean> {
+    await query(`DELETE FROM score_limits WHERE created_at < now() - interval '1 hour'`, []);
+    const window = Math.floor(now / WINDOW_MS);
+    // the client bucket comes first: a refused client never uses up the limit that all players share
+    if (!(await take(`${client}:${window}`, CLIENT_SENDS))) return false;
+    return take(`all:${window}`, ALL_SENDS);
+  }
+
+  return { ensureSchema, top, add, rankOf, allowSend };
 }

@@ -145,13 +145,13 @@ Configure in `vercel.json`:
 ## Online Scores Database (Neon Postgres)
 
 - Vercel environment variable: `DATABASE_URL` (Production and Preview). Do not commit it. The server reads it at runtime from `$env/dynamic/private`.
-- Tables create themselves on the first request: `ensureSchema()` creates `scores` and `score_sends` with `CREATE TABLE IF NOT EXISTS` and indexes. Concurrent cold starts that hit duplicate-create codes are treated as success.
+- Tables create themselves on the first request: `ensureSchema()` creates `scores` and `score_limits` with `CREATE TABLE IF NOT EXISTS` and indexes. Concurrent cold starts that hit duplicate-create codes are treated as success.
 - To delete a bad entry, open the Neon SQL editor and run:
   ```sql
   DELETE FROM scores WHERE id = 123;
   ```
   Find the row first with `SELECT id, name, score, created_at FROM scores ORDER BY created_at DESC LIMIT 50;`.
-- The server stores name, score, hero, stage, won flag and date, plus a scrambled client key in `score_sends` (rows older than one hour are cleaned up). It never stores or logs the raw IP or the database URL.
+- The server stores name, score, hero, stage, won flag, time and a random run key, plus a scrambled client key in `score_limits` (rows older than one hour are cleaned up). It never stores or logs the raw IP or the database URL.
 
 ## Install Prompt (Optional MVP Enhancement)
 

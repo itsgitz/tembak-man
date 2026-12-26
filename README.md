@@ -66,7 +66,7 @@ After a game with a score above zero, choose SEND SCORE on the game-over or vict
 
 Names are stored in your browser as the last used name.
 
-**Privacy:** the online scoreboard stores the name, score, hero, stage reached, won flag and date of each score. It stores no email, account or tracking ID. It also keeps a scrambled one-way key derived from your network address for about one hour, to limit spam. The raw address is never stored or logged.
+**Privacy:** the online scoreboard stores the name, score, hero, stage reached, won flag and time of each score, with a random ID for that run. It stores no email, account or tracking ID. It also keeps a scrambled one-way key derived from your network address for about one hour, to limit spam. The raw address is never stored or logged.
 
 ---
 

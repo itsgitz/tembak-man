@@ -83,13 +83,19 @@ export function maxScoreFor(stage: StageNumber, won: boolean): number {
   return total;
 }
 
+/** Lowest score of a run that reached this stage: each cleared stage needs its mid-boss, its boss and one life. */
+export function minScoreFor(stage: StageNumber, won: boolean): number {
+  const cleared = won ? stage : stage - 1;
+  return cleared * (MID_BOSS_POINTS + BOSS_POINTS + STAGE_CLEAR_BONUS_PER_LIFE);
+}
+
 export const LAST_STAGE: StageNumber = 3;
 
 export function isPossibleScore(score: number, stage: StageNumber, won: boolean): boolean {
   if (!Number.isInteger(score) || score <= 0) return false;
   if (score % 50 !== 0) return false;
   if (won && stage !== LAST_STAGE) return false;
-  return score <= maxScoreFor(stage, won);
+  return score >= minScoreFor(stage, won) && score <= maxScoreFor(stage, won);
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

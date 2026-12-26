@@ -74,8 +74,8 @@
       return;
     }
     if (e.key === 'Enter') {
-      // Enter sends, also after a click on a letter. Only on BACK it keeps its own meaning.
-      if (e.target instanceof Element && e.target.closest('.btn-alt')) return;
+      // Enter sends. On a button that has the focus (Tab), it presses that button.
+      if (e.target instanceof Element && e.target.closest('button')) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
@@ -88,13 +88,10 @@
       if (!e.repeat) del();
       return;
     }
-    if (e.key.length === 1) {
-      const ch = e.key.toUpperCase();
-      if (ch >= 'A' && ch <= 'Z') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!e.repeat) append(ch);
-      }
+    if (/^[a-z]$/i.test(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) append(e.key.toUpperCase());
     }
   }
 
@@ -116,11 +113,12 @@
     {/each}
   </div>
 
+  <!-- mousedown does not take focus, so Enter still sends after a click on a letter -->
   <div class="key-grid" role="group" aria-label="Letters">
     {#each KEYS as ch (ch)}
-      <button type="button" class="key" disabled={sending} onclick={() => append(ch)} aria-label={ch}>{ch}</button>
+      <button type="button" class="key" disabled={sending} onmousedown={(e) => e.preventDefault()} onclick={() => append(ch)} aria-label={ch}>{ch}</button>
     {/each}
-    <button type="button" class="key key-del" disabled={sending} onclick={del} aria-label="Delete">DEL</button>
+    <button type="button" class="key key-del" disabled={sending} onmousedown={(e) => e.preventDefault()} onclick={del} aria-label="Delete">DEL</button>
   </div>
 
   <p class="status" role="status">{status}</p>

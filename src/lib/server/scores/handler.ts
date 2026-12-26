@@ -98,10 +98,14 @@ export async function handlePost(
 
   try {
     await deps.store.ensureSchema();
+    // a retry after a lost answer: the run is stored already, so it costs no send
+    const known = await deps.store.rankOf(parsed.value.runKey);
+    if (known !== null) return json({ rank: known, top: await deps.store.top() }, 200, NO_STORE);
+
     const now = (deps.now ?? Date.now)();
     const date = new Date(now).toISOString().slice(0, 10);
     const key = clientKey(deps.clientIp, deps.secret, date);
-    const allowed = await deps.store.allowSend(key);
+    const allowed = await deps.store.allowSend(key, now);
     if (!allowed) return json({ error: 'too-many' }, 429, NO_STORE);
     const rank = await deps.store.add(parsed.value);
     const top = await deps.store.top();

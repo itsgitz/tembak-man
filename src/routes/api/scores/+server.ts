@@ -26,7 +26,7 @@ export const GET: RequestHandler = async () => {
 export const POST: RequestHandler = async (event) => {
   let clientIp = 'unknown';
   try {
-    clientIp = event.getClientAddress();
+    clientIp = event.getClientAddress() || clientIp;
   } catch {
     /* shared unknown key */
   }

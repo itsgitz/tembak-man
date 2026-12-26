@@ -3,11 +3,11 @@ import { handleGet, handlePost, clientKey, type ScoreStore } from './handler.js'
 import type { ScoreEntry, SubmitBody } from '../../scores/rules.js';
 
 const RUN = '123e4567-e89b-42d3-a456-426614174000';
-const VALID: SubmitBody = { runKey: RUN, name: 'BUDI', score: 1200, hero: 'caping', stage: 2, won: false };
+const VALID: SubmitBody = { runKey: RUN, name: 'BUDI', score: 12000, hero: 'caping', stage: 2, won: false };
 const ENTRY: ScoreEntry = {
   rank: 1,
   name: 'BUDI',
-  score: 1200,
+  score: 12000,
   hero: 'caping',
   stage: 2,
   won: false,
@@ -25,6 +25,7 @@ function makeStore(overrides: Partial<ScoreStore> = {}) {
     async ensureSchema() { calls.ensureSchema++; },
     async top() { calls.top++; return [ENTRY]; },
     async add(entry) { calls.add.push(entry); return 1; },
+    async rankOf(runKey) { return calls.add.some((e) => e.runKey === runKey) ? 1 : null; },
     async allowSend(client) { calls.allowSend.push(client); return true; },
     ...overrides,
   };
@@ -80,6 +81,7 @@ test('GET without a database or with a store failure returns 503 no-store and lo
   const secret = 'super-secret-url';
   const ip = '203.0.113.7';
   const failing: ScoreStore = {
+    async rankOf() { return null; },
     async ensureSchema() {},
     async top() { throw Object.assign(new Error(`password ${secret} from ${ip}`), { code: 'XX000' }); },
     async add() { return 1; },
@@ -179,6 +181,7 @@ test('POST stores the score, returns rank and top, and a retry is idempotent', a
       if (!rows.has(entry.runKey)) rows.set(entry.runKey, entry);
       return 7;
     },
+    async rankOf(runKey) { return rows.has(runKey) ? 7 : null; },
   });
   const deps = { store, secret: 'super-secret', clientIp: '203.0.113.7' };
   const first = await handlePost(postRequest(VALID), deps);
@@ -205,7 +208,7 @@ test('POST passes the opaque client key with the UTC date, not the raw IP or sec
   const deps = { store, secret: 'super-secret', clientIp: '203.0.113.7', now: () => now };
   await handlePost(postRequest(VALID), deps);
   now = Date.UTC(2026, 0, 2, 0, 1, 0);
-  await handlePost(postRequest(VALID), deps);
+  await handlePost(postRequest({ ...VALID, runKey: RUN.replace('123e', '223e') }), deps);
   expect(seen.length).toBe(2);
   expect(seen[0]).toBe(clientKey('203.0.113.7', 'super-secret', '2026-01-01'));
   expect(seen[1]).toBe(clientKey('203.0.113.7', 'super-secret', '2026-01-02'));
@@ -225,6 +228,7 @@ test('POST returns 503 for a missing database or a store failure, with no secret
   expect(missing.logs.join(' ')).toBe('scores POST unavailable no-database');
 
   const failing: ScoreStore = {
+    async rankOf() { return null; },
     async ensureSchema() { throw Object.assign(new Error(`url ${secret} ip ${ip}`), { code: '08006' }); },
     async top() { return []; },
     async add() { return 1; },
@@ -240,4 +244,18 @@ test('POST returns 503 for a missing database or a store failure, with no secret
   expect(failed.logs[0]).not.toContain(secret);
   expect(failed.logs[0]).not.toContain(ip);
   expect(failed.logs[0]).not.toContain('url');
+});
+
+test('a retry of a stored run costs no send and works at the limit', async () => {
+  let allowed = true;
+  const { store, calls } = makeStore();
+  store.allowSend = async (client) => { calls.allowSend.push(client); return allowed; };
+  const deps = { store, secret: 'secret', clientIp: '203.0.113.7' };
+  expect((await handlePost(postRequest(VALID), deps)).status).toBe(200);
+  allowed = false;
+  const retry = await handlePost(postRequest(VALID), deps);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual({ rank: 1, top: [ENTRY] });
+  expect(calls.allowSend).toHaveLength(1);
+  expect(calls.add).toHaveLength(1);
 });

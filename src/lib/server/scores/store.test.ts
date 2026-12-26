@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { ALL_SENDS, CLIENT_SENDS, createSqlStore, type Query } from './store.js';
+import { ALL_SENDS, CLIENT_SENDS, WINDOW_MS, createSqlStore, type Query } from './store.js';
 import type { SubmitBody } from '../../scores/rules.js';
 
 type Call = { text: string; params: unknown[] };
@@ -26,11 +26,10 @@ test('ensureSchema runs once and is memoised, including two concurrent calls', a
   const store = createSqlStore(query);
   await Promise.all([store.ensureSchema(), store.ensureSchema()]);
   await store.ensureSchema();
-  expect(calls.length).toBe(4);
+  expect(calls.length).toBe(3);
   expect(calls[0].text).toContain('CREATE TABLE IF NOT EXISTS scores');
   expect(calls[1].text).toContain('CREATE INDEX IF NOT EXISTS scores_rank_idx');
-  expect(calls[2].text).toContain('CREATE TABLE IF NOT EXISTS score_sends');
-  expect(calls[3].text).toContain('CREATE INDEX IF NOT EXISTS score_sends_client_idx');
+  expect(calls[2].text).toContain('CREATE TABLE IF NOT EXISTS score_limits');
 });
 
 test('ensureSchema retries after a failure', async () => {
@@ -43,7 +42,7 @@ test('ensureSchema retries after a failure', async () => {
   const store = createSqlStore(query);
   await expect(store.ensureSchema()).rejects.toThrow('down');
   await store.ensureSchema();
-  expect(attempts).toBe(5);
+  expect(attempts).toBe(4);
 });
 
 test('ensureSchema treats concurrent create errors as success and keeps running', async () => {
@@ -56,7 +55,7 @@ test('ensureSchema treats concurrent create errors as success and keeps running'
     };
     const store = createSqlStore(query);
     await expect(store.ensureSchema()).resolves.toBeUndefined();
-    expect(seen.length).toBe(4);
+    expect(seen.length).toBe(3);
   }
 });
 
@@ -96,7 +95,7 @@ test('add is idempotent through the run_key conflict clause', async () => {
       if (!rows.has(key)) rows.set(key, { score: Number(params[2]), created_at: `2026-01-01T00:00:0${nextId}.000Z`, id: nextId++ });
       return [];
     }
-    if (text.includes('WITH target')) {
+    if (text.includes('AS rank')) {
       const target = rows.get(String(params[0]));
       if (!target) return [{ rank: 1 }];
       const better = [...rows.values()].filter((r) => r.score > target.score || (r.score === target.score && r.id < target.id));
@@ -130,19 +129,21 @@ test('top maps rows with rank and dates and uses the tie order', async () => {
   expect(log[0].params).toEqual([]);
 });
 
-test('allowSend checks both limits and records the send in one statement', async () => {
-  let recorded = true;
-  const { query, calls: log } = recorder((text) => (text.startsWith('INSERT') && recorded ? [{ ok: 1 }] : []));
+test('allowSend takes the client bucket first, and a refused client never reaches the shared one', async () => {
+  let refuse = '';
+  const { query, calls: log } = recorder((text, params) =>
+    text.startsWith('INSERT') && !(refuse && String(params[0]).startsWith(refuse)) ? [{ sends: 1 }] : []);
   const store = createSqlStore(query);
   const client = 'a'.repeat(32);
-  expect(await store.allowSend(client)).toBe(true);
-  expect(log).toHaveLength(2);
+  expect(await store.allowSend(client, WINDOW_MS * 7 + 5)).toBe(true);
   expect(log[0].text).toContain("interval '1 hour'");
-  expect(log[1].params).toEqual([client, CLIENT_SENDS, ALL_SENDS]);
-  expect(log[1].text).toContain('WHERE');
+  expect(log.slice(1).map((c) => c.params)).toEqual([[`${client}:7`, CLIENT_SENDS], ['all:7', ALL_SENDS]]);
   expect(log[1].text).not.toContain(client);
 
-  // no row back: a limit was reached and nothing was recorded
-  recorded = false;
-  expect(await store.allowSend(client)).toBe(false);
+  log.length = 0;
+  refuse = client;
+  expect(await store.allowSend(client, WINDOW_MS * 7)).toBe(false);
+  expect(log.some((c) => c.params[0] === 'all:7')).toBe(false);
+  refuse = 'all';
+  expect(await store.allowSend(client, WINDOW_MS * 7)).toBe(false);
 });
