@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { createSqlStore, type Query } from './store.js';
+import { ALL_SENDS, CLIENT_SENDS, createSqlStore, type Query } from './store.js';
 import type { SubmitBody } from '../../scores/rules.js';
 
 type Call = { text: string; params: unknown[] };
@@ -130,30 +130,19 @@ test('top maps rows with rank and dates and uses the tie order', async () => {
   expect(log[0].params).toEqual([]);
 });
 
-test('allowSend cleans old rows, inserts the key as a parameter and enforces both caps', async () => {
-  let clientCount = 5;
-  let globalCount = 300;
-  const { query, calls: log } = recorder((text, params) => {
-    if (text.startsWith('DELETE')) return [];
-    if (text.startsWith('INSERT')) return [];
-    if (text.includes('WHERE client = $1')) return [{ n: clientCount }];
-    if (text.includes('sent_at > now()')) return [{ n: globalCount }];
-    return [];
-  });
+test('allowSend checks both limits and records the send in one statement', async () => {
+  let recorded = true;
+  const { query, calls: log } = recorder((text) => (text.startsWith('INSERT') && recorded ? [{ ok: 1 }] : []));
   const store = createSqlStore(query);
-  expect(await store.allowSend('a'.repeat(32))).toBe(true);
+  const client = 'a'.repeat(32);
+  expect(await store.allowSend(client)).toBe(true);
+  expect(log).toHaveLength(2);
   expect(log[0].text).toContain("interval '1 hour'");
-  expect(log[1].params).toEqual(['a'.repeat(32)]);
-  expect(log[1].text).toBe('INSERT INTO score_sends (client) VALUES ($1)');
-  expect(log[1].text).not.toContain('a'.repeat(32));
-  expect(log[2].text).toContain("interval '10 minutes'");
-  expect(log[3].params).toEqual([]);
+  expect(log[1].params).toEqual([client, CLIENT_SENDS, ALL_SENDS]);
+  expect(log[1].text).toContain('WHERE');
+  expect(log[1].text).not.toContain(client);
 
-  clientCount = 6;
-  expect(await store.allowSend('a'.repeat(32))).toBe(false);
-  clientCount = 5;
-  globalCount = 301;
-  expect(await store.allowSend('a'.repeat(32))).toBe(false);
-  globalCount = 300;
-  expect(await store.allowSend('a'.repeat(32))).toBe(true);
+  // no row back: a limit was reached and nothing was recorded
+  recorded = false;
+  expect(await store.allowSend(client)).toBe(false);
 });

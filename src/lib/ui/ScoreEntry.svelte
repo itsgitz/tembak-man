@@ -74,6 +74,8 @@
       return;
     }
     if (e.key === 'Enter') {
+      // Enter sends, also after a click on a letter. Only on BACK it keeps its own meaning.
+      if (e.target instanceof Element && e.target.closest('.btn-alt')) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
@@ -178,7 +180,7 @@
     padding: 0;
     background: #241a2e;
     color: #fff;
-    font: bold clamp(0.7rem, 2.4cqh, 0.95rem) 'Courier New', monospace;
+    font: bold clamp(1rem, 3.4cqh, 1.3rem) 'Courier New', monospace;
     border: 2px solid #4a3a6a;
     box-shadow: 0 2px 0 var(--ink, #120812);
     cursor: pointer;
@@ -188,7 +190,7 @@
   .key:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
   .key:focus-visible, .btn:focus-visible { outline: 3px solid #9ae8dc; outline-offset: 2px; }
   .key:disabled { opacity: 0.5; cursor: default; }
-  .key-del { background: #3a1a28; border-color: #8a4a5a; font-size: clamp(0.6rem, 2cqh, 0.8rem); }
+  .key-del { background: #3a1a28; border-color: #8a4a5a; font-size: clamp(0.75rem, 2.4cqh, 0.95rem); }
   .status {
     min-height: 1.2em;
     margin: 0;

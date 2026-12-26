@@ -1196,14 +1196,6 @@
     text-align: center;
   }
 
-  /* TOP 20 sits top-left, clear of HI-SCORE and START */
-  .top-btn {
-    position: absolute;
-    top: calc(8px + var(--sa-t));
-    left: calc(12px + var(--sa-l));
-    z-index: 2;
-  }
-
   /* START sits lower centre, directly above the hint bar */
   .title-screen > .start-btn {
     position: absolute;
@@ -1218,6 +1210,20 @@
 
   .title-screen > .start-btn:hover { transform: translateX(-50%) translateY(-2px); }
   .title-screen > .start-btn:active { transform: translateX(-50%) translateY(3px); }
+
+  /* TOP 20 sits top-right under HI-SCORE, clear of the update banner (top-left) and START */
+  .title-screen > .top-btn {
+    left: auto;
+    bottom: auto;
+    top: calc(42px + var(--sa-t));
+    right: calc(12px + var(--sa-r));
+    min-height: 44px;
+    padding: 4px 14px;
+    font-size: 0.9rem;
+    transform: none;
+  }
+  .title-screen > .top-btn:hover { transform: translateY(-2px); }
+  .title-screen > .top-btn:active { transform: translateY(3px); }
 
   .scan {
     position: absolute;
@@ -1333,7 +1339,7 @@
   /* short roots (landscape phones): compact spacing so the text and buttons fit */
   @container game (max-height: 500px) {
     .overlay { gap: 6px; }
-    .title-screen > .start-btn { font-size: 0.95rem; padding: 6px 18px; bottom: calc(40px + var(--sa-b)); }
+    .title-screen > .start-btn:not(.top-btn) { font-size: 0.95rem; padding: 6px 18px; bottom: calc(40px + var(--sa-b)); }
     .keys { font-size: 0.7rem; }
   }
 
@@ -1349,6 +1355,6 @@
 
   /* touch landscape: no key bar, so START drops onto the ground strip and stays off the hero's face and gun */
   @media (pointer: coarse) {
-    .title-screen > .start-btn { bottom: calc(10px + var(--sa-b)); }
+    .title-screen > .start-btn:not(.top-btn) { bottom: calc(10px + var(--sa-b)); }
   }
 </style>

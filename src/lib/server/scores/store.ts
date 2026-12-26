@@ -45,6 +45,10 @@ function toIso(value: unknown): string {
   return String(value ?? '');
 }
 
+/** Sends allowed in 10 minutes: for one client, and for all clients together. */
+export const CLIENT_SENDS = 5;
+export const ALL_SENDS = 300;
+
 export function createSqlStore(query: Query): ScoreStore {
   let schemaPromise: Promise<void> | null = null;
 
@@ -110,18 +114,17 @@ export function createSqlStore(query: Query): ScoreStore {
 
   async function allowSend(client: string): Promise<boolean> {
     await query(`DELETE FROM score_sends WHERE sent_at < now() - interval '1 hour'`, []);
-    await query(`INSERT INTO score_sends (client) VALUES ($1)`, [client]);
-    const clientRows = await query(
-      `SELECT COUNT(*) AS n FROM score_sends WHERE client = $1 AND sent_at > now() - interval '10 minutes'`,
-      [client],
+    // One statement checks both limits and records the send. A refused send is not recorded: it must not
+    // use up the limit that all players share, or keep its own client blocked.
+    const rows = await query(
+      `INSERT INTO score_sends (client)
+       SELECT $1::text
+       WHERE (SELECT COUNT(*) FROM score_sends WHERE client = $1::text AND sent_at > now() - interval '10 minutes') < $2::int
+         AND (SELECT COUNT(*) FROM score_sends WHERE sent_at > now() - interval '10 minutes') < $3::int
+       RETURNING 1 AS ok`,
+      [client, CLIENT_SENDS, ALL_SENDS],
     );
-    const globalRows = await query(
-      `SELECT COUNT(*) AS n FROM score_sends WHERE sent_at > now() - interval '10 minutes'`,
-      [],
-    );
-    const clientCount = Number(clientRows[0]?.n ?? 0);
-    const globalCount = Number(globalRows[0]?.n ?? 0);
-    return clientCount <= 5 && globalCount <= 300;
+    return rows.length > 0;
   }
 
   return { ensureSchema, top, add, allowSend };

@@ -43,13 +43,13 @@ export function normalizeName(raw: unknown): string | null {
 // Long unambiguous words match as a substring. Short words that occur inside ordinary names
 // (for example DICKY or ASSYIFA) match only when they are the whole name.
 const BLOCKED_LONG = [
-  'faggot', 'nigger', 'bitch', 'whore', 'pussy',
+  'faggot', 'nigger', 'nigga', 'bitch', 'whore', 'pussy', 'fuck', 'cunt', 'hitler',
   'kontol', 'memek', 'ngentot', 'jancok', 'jancuk', 'bajingan', 'bangsat', 'kampret',
-  'anjing', 'goblok', 'pantek', 'pepek', 'jembut', 'peler',
+  'anjing', 'goblok', 'pantek', 'pepek', 'jembut', 'peler', 'tolol',
 ];
 const BLOCKED_WHOLE = [
-  'ass', 'dick', 'cock', 'cunt', 'fuck', 'shit', 'slut', 'rape', 'sex', 'tit', 'tits',
-  'babi', 'bego', 'coli', 'puki', 'entot', 'tolol',
+  'ass', 'dick', 'cock', 'shit', 'nazi', 'slut', 'rape', 'sex', 'tit', 'tits',
+  'babi', 'bego', 'coli', 'puki', 'entot',
 ];
 
 /** True for a name on the short offensive list (English and Indonesian). */
