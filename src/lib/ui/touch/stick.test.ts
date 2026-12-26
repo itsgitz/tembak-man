@@ -1,22 +1,22 @@
 import { test, expect, describe } from 'bun:test';
 import { digitize, toContent, trackFloating, NONE, type StickOut } from './stick.js';
 
-const off: StickOut = { left: false, right: false, up: false };
+const off: StickOut = { left: false, right: false, up: false, down: false };
 
 describe('digitize', () => {
   test('pushing right, left and up gives the matching direction', () => {
-    expect(digitize(0.9, 0, off)).toEqual({ left: false, right: true, up: false });
-    expect(digitize(-0.9, 0, off)).toEqual({ left: true, right: false, up: false });
-    expect(digitize(0, 0.9, off)).toEqual({ left: false, right: false, up: true });
+    expect(digitize(0.9, 0, off)).toEqual({ left: false, right: true, up: false, down: false });
+    expect(digitize(-0.9, 0, off)).toEqual({ left: true, right: false, up: false, down: false });
+    expect(digitize(0, 0.9, off)).toEqual({ left: false, right: false, up: true, down: false });
   });
 
   test('up-right diagonal turns on right and up together', () => {
-    expect(digitize(0.7, 0.7, off)).toEqual({ left: false, right: true, up: true });
-    expect(digitize(-0.7, 0.7, off)).toEqual({ left: true, right: false, up: true });
+    expect(digitize(0.7, 0.7, off)).toEqual({ left: false, right: true, up: true, down: false });
+    expect(digitize(-0.7, 0.7, off)).toEqual({ left: true, right: false, up: true, down: false });
   });
 
   test('inside the dead zone everything is off', () => {
-    expect(digitize(0.15, 0.15, { left: false, right: true, up: true })).toEqual(NONE);
+    expect(digitize(0.15, 0.15, { left: false, right: true, up: true, down: false })).toEqual(NONE);
     expect(digitize(0, 0, off)).toEqual(NONE);
   });
 
@@ -31,7 +31,7 @@ describe('digitize', () => {
   });
 
   test('x hysteresis: a held right stays on down to 0.22, and releases below it', () => {
-    const held = { left: false, right: true, up: false };
+    const held = { left: false, right: true, up: false, down: false };
     expect(digitize(0.25, 0.0, held).right).toBe(true);
     expect(digitize(0.25, 0.0, off).right).toBe(false);
     // 0.23 is still outside the dead zone (magnitude 0.23 >= 0.22) and still above 0.22
@@ -41,25 +41,51 @@ describe('digitize', () => {
   });
 
   test('y hysteresis: a held up stays on down to 0.42, and releases below it', () => {
-    const held = { left: false, right: false, up: true };
+    const held = { left: false, right: false, up: true, down: false };
     expect(digitize(0.0, 0.45, held).up).toBe(true);
     expect(digitize(0.0, 0.45, off).up).toBe(false);
     expect(digitize(0.0, 0.40, held).up).toBe(false);
   });
 
   test('a direct flip from right to left switches in one step', () => {
-    const out = digitize(-0.6, 0, { left: false, right: true, up: false });
-    expect(out).toEqual({ left: true, right: false, up: false });
+    const out = digitize(-0.6, 0, { left: false, right: true, up: false, down: false });
+    expect(out).toEqual({ left: true, right: false, up: false, down: false });
   });
 
-  test('pushing down never turns up on', () => {
-    expect(digitize(0.0, -0.9, off).up).toBe(false);
-    expect(digitize(0.4, -0.9, off)).toEqual({ left: false, right: true, up: false });
+  test('down threshold 0.50 without history, mirrored from up', () => {
+    expect(digitize(0, -0.49, off).down).toBe(false);
+    expect(digitize(0, -0.51, off).down).toBe(true);
+    expect(digitize(0, -0.9, off)).toEqual({ left: false, right: false, up: false, down: true });
+  });
+
+  test('down diagonal turns on right and down together', () => {
+    expect(digitize(0.7, -0.7, off)).toEqual({ left: false, right: true, up: false, down: true });
+    expect(digitize(-0.7, -0.7, off)).toEqual({ left: true, right: false, up: false, down: true });
+  });
+
+  test('down hysteresis: a held down stays on down to 0.42, and releases below it', () => {
+    const held = { left: false, right: false, up: false, down: true };
+    expect(digitize(0.0, -0.45, held).down).toBe(true);
+    expect(digitize(0.0, -0.45, off).down).toBe(false);
+    expect(digitize(0.0, -0.40, held).down).toBe(false);
+  });
+
+  test('up and down are never both on, even with history', () => {
+    for (const y of [-1, -0.5, -0.45, 0.45, 0.5, 1]) {
+      for (const prev of [{ ...off, up: true }, { ...off, down: true }]) {
+        const o = digitize(0, y, prev);
+        expect(o.up && o.down).toBe(false);
+      }
+    }
+  });
+
+  test('dead zone also clears a held down', () => {
+    expect(digitize(0.1, -0.15, { ...off, down: true })).toEqual(NONE);
   });
 
   test('left and right are never both on', () => {
     for (const x of [-1, -0.5, -0.3, 0.3, 0.5, 1]) {
-      const o = digitize(x, 0, { left: true, right: true, up: false });
+      const o = digitize(x, 0, { left: true, right: true, up: false, down: false });
       expect(o.left && o.right).toBe(false);
     }
   });

@@ -22,7 +22,7 @@ function run(entities: Entity[]): Run {
   const out: Run = { events: [], kills: [], spawned: [], score: [], lives: 3 };
   const world: World = {
     entities,
-    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false },
+    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false, down: false },
     spawn: (t) => { out.spawned.push(t); },
     kill: (e) => { e.alive = false; out.kills.push(e); },
     emit: (ev) => { out.events.push(ev); },

@@ -102,11 +102,12 @@ interface ActionMap {
   shoot: boolean       // held: true while key held
   grenade: boolean     // edge: true only first frame
   up: boolean          // held: aim straight up (ArrowUp / W, touch stick pushed up); optional for older test worlds
+  down: boolean        // held: crouch on the ground (ArrowDown / S, touch stick pushed down)
 }
 ```
 
 **Held vs edge semantics:**
-- `left`, `right`, `up`, `shoot` — held (true while key/button is down; `consumeEdges` never clears them)
+- `left`, `right`, `up`, `down`, `shoot` — held (true while key/button is down; `consumeEdges` never clears them)
 - `jump`, `grenade` — edge (true for exactly one `update()` tick after press; reset after consumed)
 
 Game core reads only `ActionMap` — it never calls `addEventListener` or reads DOM touch state directly.
@@ -117,6 +118,7 @@ Game core reads only `ActionMap` — it never calls `addEventListener` or reads 
 ArrowLeft / A  →  actions.left
 ArrowRight / D →  actions.right
 ArrowUp / W    →  actions.up (held: aim straight up)
+ArrowDown / S  →  actions.down (held: crouch)
 Space          →  actions.jump (edge)
 Z / X          →  actions.shoot
 C              →  actions.grenade (edge)
@@ -124,6 +126,19 @@ C              →  actions.grenade (edge)
 
 Single letters are lower-cased on keydown and keyup, so Caps Lock and Shift still match.
 On window `blur`, all held actions are released so keys cannot stick.
+
+### Crouch
+
+While `down` is held on the ground, the hero crouches.
+- Crouch needs `vy === 0` as well as `onGround`. Landing sets `vy` to 0 on every ground tick. After a walk off a ledge `onGround` is stale, but `vy` is not 0, so the hero counts as in the air.
+- Hitbox: height `CROUCH_H` (1.2) instead of `STAND_H` (2). The origin stays at the feet.
+- No run: `vx` is 0. Left and right still turn the hero.
+- Down wins over up: no aim-up while crouched.
+- Horizontal shots leave from `CROUCH_MUZZLE_Y` (0.5 up from the feet). Grenades are thrown from `y + 0.6`.
+- In the air, down does nothing: no `vx` change and no hitbox change.
+- A jump stands the hero up in the same tick, and the jump runs before the movement step.
+- Soldier bullets spawn at `SOLDIER_MUZZLE_Y` (1.5 up), above the crouched top (1.2), so a crouch dodges them.
+- Art: `buildPlayerFrames` composites `crouchIdle` and `crouchShoot`, with the `crouch` legs. `drawTorsoCrouch` lowers the body by 9 px, the head by 15 px (3 px forward), and the gun by `CROUCH_GUN_DROP` (7 px).
 
 ### Aim up
 
@@ -162,7 +177,7 @@ Listens to `keydown`/`keyup`. Sets held flags immediately. For edge actions, set
 
 ### Touch Adapter
 
-Left thumb: a floating analog stick (`ui/touch/FloatingStick.svelte`, maths in `ui/touch/stick.ts`). Its digital output drives `left`, `right` and `up` only. The ring appears under the thumb and trails it past its radius. Down turns nothing on. Its hit zone is the left 45 % below the HUD, outside the button layer.
+Left thumb: a floating analog stick (`ui/touch/FloatingStick.svelte`, maths in `ui/touch/stick.ts`). Its digital output drives `left`, `right`, `up` and `down`. The ring appears under the thumb and trails it past its radius. Down turns on past y -0.5, with the same hysteresis as up. Its hit zone is the left 45 % below the HUD, outside the button layer.
 
 Right thumb: round SHOOT, JUMP and GRENADE buttons. One pointer listener on that layer tracks every finger by `pointerId`, and finds the button under each finger with `elementFromPoint`. A finger can slide between the three buttons. Pressing a button sets its `ActionMap` flag, and a per-action hold count keeps it set while any finger still holds it. The stick uses the same hold counts.
 

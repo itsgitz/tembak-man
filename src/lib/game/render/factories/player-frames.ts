@@ -31,6 +31,12 @@ export const AIM_MUZZLE_X = 44;
 export const AIM_MUZZLE_Y = 20;
 /** Downward recoil in px for aim-up shoot frames 0..2 (the gun pushes down as it fires). */
 export const AIM_SHOOT_KICK = [2, 1, 0] as const;
+/** Crouch: the body drops, the head drops and leans forward, the gun drops (px, all in the 64x56 frame). */
+export const CROUCH_BODY_DROP = 9;
+export const CROUCH_HEAD_DROP = 15;
+export const CROUCH_HEAD_FWD = 3;
+/** Crouch gun drop. The crouch muzzle is 8 px above the feet (56 - 48 = 8), which is 0.5 units = CROUCH_MUZZLE_Y. */
+export const CROUCH_GUN_DROP = 7;
 
 
 
@@ -98,7 +104,23 @@ export function buildPlayerLegsFrames(hero: HeroId = DEFAULT_HERO): Record<strin
   }
   const jumpUp = drawLegs(skin, { nx: 38, ny: 45, fx: 30, fy: 46, bob: 0 });
   const fall = drawLegs(skin, { nx: 40, ny: GROUND_Y, fx: 21, fy: GROUND_Y, bob: 0 });
-  return { idle: [idle], run, jumpUp: [jumpUp], fall: [fall] };
+  return { idle: [idle], run, jumpUp: [jumpUp], fall: [fall], crouch: [buildCrouchLegs(skin)] };
+}
+
+/**
+ * Crouch legs: one knee on the ground. The near (front) thigh is horizontal, its foot flat in front.
+ * The far knee is down behind. Hip at y 48. The knees are given directly, not solved by ik().
+ */
+function buildCrouchLegs(skin: HeroSkin): Pix {
+  const p = new Pix(FRAME_W, FRAME_H);
+  p.poly([[24, 44], [38, 44], [37, 48], [25, 48]], skin.trouser);
+  // far leg first: back knee on the ground, shin flat behind
+  p.capsule(29, 48, 24, 51, 3.4, 2.9, skin.trouserFar);
+  skin.drawLowerLeg(p, 24, 51, 19, 51, true);
+  // near leg: thigh horizontal forward, shin down to a flat foot
+  p.capsule(33, 48, 40, 48, 3.4, 2.9, skin.trouser);
+  skin.drawLowerLeg(p, 40, 48, 44, 51, false);
+  return p.outline();
 }
 
 // ---------- torso (head, body, arms, gun) ----------
@@ -109,7 +131,7 @@ function drawBody(p: Pix, skin: HeroSkin, pose: TorsoPose, aim = false): void {
 }
 
 /** Horizontal gun: near arm down to the grip, stock, receiver, barrel with the muzzle at MUZZLE_X. */
-function drawGunAssembly(p: Pix, skin: HeroSkin): void {
+function drawGunAssembly(p: Pix, skin: HeroSkin, shortMag = false): void {
   const { sleeve, forearm } = skin.arm;
   p.capsule(38, 31, 40, 36, 3.6, 3.2, sleeve);
   p.capsule(40, 36, 40, 44, 2.6, 2.2, sleeve);
@@ -122,12 +144,33 @@ function drawGunAssembly(p: Pix, skin: HeroSkin): void {
   p.rect(45, 40, 1, 2, RAMPS.fire[3]); // orange ring at barrel root
   p.px(MUZZLE_X, 40, OUT);
   p.px(MUZZLE_X, 41, OUT);
-  // magazine and foregrip
-  p.box(38, 45, 3, 6, RAMPS.gunmetal);
+  // magazine and foregrip (the crouch magazine is short, so it stays above the ground line)
+  p.box(38, 45, 3, shortMag ? 3 : 6, RAMPS.gunmetal);
   p.box(45, 43, 3, 4, skin.stock);
   // glove on the grip
   p.ellipse(39.5, 45.5, 2.2, 2.2, RAMPS.leather, { dither: false });
   p.px(40, 44, 0x4a2a22);
+}
+
+/**
+ * Crouched torso. The body drops CROUCH_BODY_DROP px, the head drops CROUCH_HEAD_DROP px and leans
+ * CROUCH_HEAD_FWD px forward so the chin tucks in, and the arm assembly drops CROUCH_GUN_DROP px.
+ * drawArm draws the arm assembly in frame px (the gun before the drop). Layers: body, arm, head,
+ * so the raised shoulder never hides the face.
+ * Knives and other arm drawings reuse it with their own drawArm.
+ */
+export function drawTorsoCrouch(skin: HeroSkin, pose: TorsoPose, drawArm: (p: Pix) => void): Pix {
+  const body = new Pix(FRAME_W, FRAME_H);
+  skin.drawBody(body, { bob: 0, kick: 0, flutter: pose.flutter }, false);
+  const head = new Pix(FRAME_W, FRAME_H);
+  skin.drawHead(head, pose.flutter, false);
+  const arm = new Pix(FRAME_W, FRAME_H);
+  drawArm(arm);
+  const out = new Pix(FRAME_W, FRAME_H);
+  out.blit(body, 0, CROUCH_BODY_DROP - pose.bob);
+  out.blit(arm, pose.kick, CROUCH_GUN_DROP - pose.bob);
+  out.blit(head, CROUCH_HEAD_FWD, CROUCH_HEAD_DROP - pose.bob);
+  return out.outline();
 }
 
 /** Aim-up gun: arm raised with the elbow out, barrel straight up from the receiver. */
@@ -205,8 +248,20 @@ export function buildPlayerTorsoFrames(hero: HeroId = DEFAULT_HERO): Record<stri
     drawTorso(skin, { bob: 0, kick: 0, flutter: 2 }),
     drawTorso(skin, { bob: 0, kick: 0, flutter: 0 }),
   ];
+  const crouchIdle: Pix[] = [
+    drawCrouchTorso(skin, { bob: 0, kick: 0, flutter: 0 }),
+    drawCrouchTorso(skin, { bob: 0, kick: 0, flutter: 1 }),
+    drawCrouchTorso(skin, { bob: 1, kick: 0, flutter: 2 }),
+    drawCrouchTorso(skin, { bob: 1, kick: 0, flutter: 1 }),
+  ];
+  const crouchShoot = SHOOT_KICK.map((kick, i) => drawCrouchTorso(skin, { bob: 0, kick, flutter: 2 - i }));
   // aim-up anims share this sheet (same 64x56 frame), so one torso sprite covers both aims
-  return { idle, run, shoot, jump, ...buildPlayerAimTorsoFrames(hero) };
+  return { idle, run, shoot, jump, ...buildPlayerAimTorsoFrames(hero), crouchIdle, crouchShoot };
+}
+
+/** Crouched torso with the standing gun: the short magazine keeps it above the ground line. */
+function drawCrouchTorso(skin: HeroSkin, pose: TorsoPose): Pix {
+  return drawTorsoCrouch(skin, pose, (p) => drawGunAssembly(p, skin, true));
 }
 
 // ---------- muzzle flash (shared by every hero) ----------
@@ -357,9 +412,9 @@ function composite(legs: Pix, torso: Pix, flash?: CompositeFlash): Pix {
   return out;
 }
 
-/** Horizontal flash: left-centre anchored at the barrel tip, recoil shifts it back. */
-function horizontalFlash(frame: Pix, kick: number): CompositeFlash {
-  return { frame, x: COMPOSITE_PAD + MUZZLE_X + kick - 4, y: MUZZLE_Y - FLASH_H / 2 };
+/** Horizontal flash: left-centre anchored at the barrel tip, recoil shifts it back. drop lowers it (crouch). */
+function horizontalFlash(frame: Pix, kick: number, drop = 0): CompositeFlash {
+  return { frame, x: COMPOSITE_PAD + MUZZLE_X + kick - 4, y: MUZZLE_Y + drop - FLASH_H / 2 };
 }
 
 /** Aim-up flash: bottom centre anchored at the raised muzzle, recoil moves it down. */
@@ -383,6 +438,8 @@ export function buildPlayerFrames(hero: HeroId = DEFAULT_HERO): Record<string, P
     aimRun: aim.aimRun.map((t, i) => composite(legs.run[i], t)),
     aimShoot: aim.aimShoot.map((t, i) => composite(legs.idle[0], t, upFlash(flashUp[i], AIM_SHOOT_KICK[i]))),
     aimJump: [composite(legs.jumpUp[0], aim.aimJump[0])],
+    crouchIdle: torso.crouchIdle.map((t) => composite(legs.crouch[0], t)),
+    crouchShoot: torso.crouchShoot.map((t, i) => composite(legs.crouch[0], t, horizontalFlash(flash[i], SHOOT_KICK[i], CROUCH_GUN_DROP))),
   };
 }
 

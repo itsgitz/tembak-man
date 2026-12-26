@@ -23,7 +23,7 @@ test('the end gate does not clear the stage while the boss is alive', () => {
   const boss = ent('boss', 180, 1, 4, 4);
   const world: World = {
     entities: [player, gate, boss],
-    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false },
+    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false, down: false },
     spawn() {}, kill(e) { e.alive = false; }, emit() {}, camera: { x: 0 },
   };
   let cleared = 0;

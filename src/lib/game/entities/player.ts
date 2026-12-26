@@ -12,6 +12,11 @@ const INVINCIBILITY_DURATION = 1500; // ms
 /** Aim-up muzzle offset from the player origin (bottom centre), in world units. Matches the raised gun in player-frames.ts. */
 export const AIM_UP_MUZZLE_DX = 0.75;
 export const AIM_UP_MUZZLE_Y = 2.25;
+/** Hitbox height standing, and crouched (the top of the hitbox drops by the difference). */
+export const STAND_H = 2;
+export const CROUCH_H = 1.2;
+/** Horizontal muzzle height while crouched, from the player origin (bottom centre). Matches the crouch gun in player-frames.ts. */
+export const CROUCH_MUZZLE_Y = 0.5;
 /** Horizontal shot hitbox (the size the game has always used for it). */
 const BULLET_W = 0.4;
 const BULLET_H = 0.15;
@@ -31,6 +36,8 @@ export interface PlayerEntity extends Entity {
   grenadeCooldown: number;
   facingRight: boolean;
   aimUp: boolean;
+  /** Held down on the ground: low hitbox, no run, low muzzle. Set every update. */
+  crouching: boolean;
   grenades: number;
   /** Weapon in hand. The pistol unless a crate gave another one. */
   weapon: WeaponId;
@@ -45,7 +52,7 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
     hero,
     x, y,
     vx: 0, vy: 0,
-    w: 1, h: 2,
+    w: 1, h: STAND_H,
     alive: true,
     mesh: null,
     hp: 1,
@@ -56,6 +63,7 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
     grenadeCooldown: 0,
     facingRight: true,
     aimUp: false,
+    crouching: false,
     grenades: MAX_GRENADES,
     weapon: DEFAULT_WEAPON,
     ammo: WEAPONS[DEFAULT_WEAPON].startAmmo,
@@ -63,20 +71,30 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
     update(dt: number, world: World): void {
       const { actions } = world;
 
-      // aim: held, so it reads the current frame's state
-      this.aimUp = !!actions.up;
+      // crouch: held down, on the ground, and not moving vertically. Landing sets vy to 0 on every
+      // ground tick. After a walk off a ledge onGround is stale, but vy is not 0, so the hero is in the air.
+      this.crouching = !!actions.down && this.onGround && this.vy === 0;
 
-      // movement
-      if (actions.left) { this.vx = -MOVE_SPEED; this.facingRight = false; }
-      else if (actions.right) { this.vx = MOVE_SPEED; this.facingRight = true; }
-      else this.vx = 0;
+      // aim: held, so it reads the current frame's state. Down wins over up while crouched.
+      this.aimUp = !!actions.up && !this.crouching;
 
-      // jump
+      // jump: also stands the hero up, so it runs before the movement step below
       if (actions.jump && this.onGround) {
         this.vy = JUMP_FORCE;
         this.onGround = false;
+        this.crouching = false;
         world.emit({ type: 'jump' });
       }
+      this.h = this.crouching ? CROUCH_H : STAND_H;
+
+      // movement: a crouched hero turns, but does not run
+      if (this.crouching) {
+        if (actions.left) this.facingRight = false;
+        else if (actions.right) this.facingRight = true;
+        this.vx = 0;
+      } else if (actions.left) { this.vx = -MOVE_SPEED; this.facingRight = false; }
+      else if (actions.right) { this.vx = MOVE_SPEED; this.facingRight = true; }
+      else this.vx = 0;
 
       // gravity
       this.vy -= GRAVITY * (dt / 1000);
@@ -119,18 +137,19 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
           world.emit({ type: 'shoot', x: mx, y: my, weapon: this.weapon });
         } else {
           const bx = this.x + (this.facingRight ? this.w : -0.5);
+          const by = this.y + (this.crouching ? CROUCH_MUZZLE_Y : 0.8);
           const dir = this.facingRight ? 1 : -1;
           const bw = def.bulletSize ? def.bulletSize.w : BULLET_W;
           const bh = def.bulletSize ? def.bulletSize.h : BULLET_H;
           for (const angle of def.angles) {
             const rad = (angle * Math.PI) / 180;
             world.spawn({
-              type: 'bullet-player', x: bx, y: this.y + 0.8,
+              type: 'bullet-player', x: bx, y: by,
               vx: dir * def.speed * Math.cos(rad), vy: def.speed * Math.sin(rad), w: bw, h: bh,
               damage: def.damage, weapon: this.weapon, range: def.range, blast: def.blast,
             });
           }
-          world.emit({ type: 'shoot', x: bx, y: this.y + 0.8, weapon: this.weapon });
+          world.emit({ type: 'shoot', x: bx, y: by, weapon: this.weapon });
         }
         spendAmmo(this);
       }
@@ -139,8 +158,9 @@ export function createPlayer(x: number, y: number, hero: HeroId = DEFAULT_HERO):
       if (actions.grenade && this.grenadeCooldown <= 0 && this.grenades > 0) {
         this.grenades -= 1;
         this.grenadeCooldown = GRENADE_COOLDOWN;
-        world.spawn({ type: 'grenade', x: this.x + 0.5, y: this.y + 1, vx: this.facingRight ? 8 : -8, vy: 6, w: 0.4, h: 0.4 });
-        world.emit({ type: 'grenade-throw', x: this.x + 0.5, y: this.y + 1 });
+        const gy = this.y + (this.crouching ? 0.6 : 1);
+        world.spawn({ type: 'grenade', x: this.x + 0.5, y: gy, vx: this.facingRight ? 8 : -8, vy: 6, w: 0.4, h: 0.4 });
+        world.emit({ type: 'grenade-throw', x: this.x + 0.5, y: gy });
       }
 
       // muzzle flash countdown

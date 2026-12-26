@@ -1,10 +1,10 @@
 import type { ActionMap } from '../types.js';
 
 export function createActionMap(): ActionMap {
-  return { left: false, right: false, jump: false, shoot: false, grenade: false, up: false };
+  return { left: false, right: false, jump: false, shoot: false, grenade: false, up: false, down: false };
 }
 
-/** Reset one-shot edge flags after each simulation tick. Held actions (left, right, up, shoot) stay. */
+/** Reset one-shot edge flags after each simulation tick. Held actions (left, right, up, down, shoot) stay. */
 export function consumeEdges(actions: ActionMap): void {
   actions.jump = false;
   actions.grenade = false;
@@ -27,6 +27,7 @@ export class KeyboardAdapter {
       case 'ArrowLeft': case 'a': this.actions.left = true; break;
       case 'ArrowRight': case 'd': this.actions.right = true; break;
       case 'ArrowUp': case 'w': this.actions.up = true; break;
+      case 'ArrowDown': case 's': this.actions.down = true; break;
       case ' ': this.actions.jump = true; break;
       case 'z': case 'x': this.actions.shoot = true; break;
       case 'c': this.actions.grenade = true; break;
@@ -38,6 +39,7 @@ export class KeyboardAdapter {
       case 'ArrowLeft': case 'a': this.actions.left = false; break;
       case 'ArrowRight': case 'd': this.actions.right = false; break;
       case 'ArrowUp': case 'w': this.actions.up = false; break;
+      case 'ArrowDown': case 's': this.actions.down = false; break;
       case 'z': case 'x': this.actions.shoot = false; break;
     }
   }
@@ -47,6 +49,7 @@ export class KeyboardAdapter {
     this.actions.left = false;
     this.actions.right = false;
     this.actions.up = false;
+    this.actions.down = false;
     this.actions.shoot = false;
   }
 

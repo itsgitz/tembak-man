@@ -7,7 +7,7 @@ function e(x: number, y: number, w = 1, h = 1, type: Entity['type'] = 'player'):
 }
 
 function makeWorld(entities: Entity[]): World {
-  return { entities, actions: { left: false, right: false, jump: false, shoot: false, grenade: false }, spawn: () => {}, kill: (ent) => { ent.alive = false; }, emit: () => {}, camera: { x: 0 } };
+  return { entities, actions: { left: false, right: false, jump: false, shoot: false, grenade: false, down: false }, spawn: () => {}, kill: (ent) => { ent.alive = false; }, emit: () => {}, camera: { x: 0 } };
 }
 
 describe('overlaps()', () => {

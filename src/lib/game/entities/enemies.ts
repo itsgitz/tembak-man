@@ -4,6 +4,8 @@ import { nextEntityId } from './ids.js';
 export const TELEGRAPH_MS = 400;
 /** Render hint only: ms of muzzle flash after a shot. No gameplay effect. */
 export const FLASH_MS = 120;
+/** Soldier bullet height above the soldier's feet. Above the crouched hero's top (1.2), so a crouch dodges it. */
+export const SOLDIER_MUZZLE_Y = 1.5;
 
 interface SoldierEntity extends Entity {
   type: 'enemy-soldier';
@@ -67,7 +69,7 @@ export function createSoldier(x: number, y: number, patrolRange = 5): SoldierEnt
           if (player) {
             this.muzzleFlash = FLASH_MS;
             const dir = player.x > this.x ? 1 : -1;
-            world.spawn({ type: 'bullet-enemy', x: this.x + 0.4, y: this.y + 1, vx: dir * 12, vy: 0, w: 0.4, h: 0.15 });
+            world.spawn({ type: 'bullet-enemy', x: this.x + 0.4, y: this.y + SOLDIER_MUZZLE_Y, vx: dir * 12, vy: 0, w: 0.4, h: 0.15 });
           }
         }
       } else {

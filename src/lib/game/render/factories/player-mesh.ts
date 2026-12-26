@@ -20,6 +20,7 @@ import {
   AIM_MUZZLE_Y,
   AIM_SHOOT_KICK,
   SHOOT_KICK,
+  CROUCH_GUN_DROP,
   RUN_BOB,
 } from './player-frames.js';
 
@@ -79,7 +80,8 @@ function animatePlayer(
   const flashUp = parts[pair.flashUp] as SpriteMesh;
 
   const aim = !!state.aimUp;
-  const moving = Math.abs(state.vx) > 0.5 && state.grounded;
+  const crouch = !!state.crouching && state.grounded;
+  const moving = Math.abs(state.vx) > 0.5 && state.grounded && !crouch;
   let legAnim: string;
   let legIdx = 0;
   let torsoAnim: string;
@@ -90,6 +92,12 @@ function animatePlayer(
     legAnim = state.vy > 0 ? 'jumpUp' : 'fall';
     torsoAnim = aim ? 'aimJump' : 'jump';
     torsoIdx = state.vy > 0 ? 0 : 1;
+  } else if (crouch) {
+    // crouched: no run, so the legs hold the one-knee pose and the torso breathes in place
+    local.walkT = 0;
+    legAnim = 'crouch';
+    torsoAnim = 'crouchIdle';
+    torsoIdx = Math.floor(state.tMs / IDLE_FRAME_MS);
   } else if (moving) {
     local.walkT += (dt / RUN_FRAME_MS) * Math.min(1.5, Math.abs(state.vx) / FULL_SPEED);
     legIdx = Math.floor(local.walkT);
@@ -111,7 +119,14 @@ function animatePlayer(
     const left = state.muzzleFlash;
     const total = state.flashMs ?? 80;
     torsoIdx = left > (total * 2) / 3 ? 0 : left > total / 3 ? 1 : 2;
-    if (aim) {
+    if (crouch) {
+      // the crouch gun is lower: the flash sits CROUCH_GUN_DROP px lower too
+      torsoAnim = 'crouchShoot';
+      kick = SHOOT_KICK[torsoIdx];
+      flash.visible = true;
+      flash.setFrame('flash', Math.floor(state.tMs / FLASH_FRAME_MS));
+      flash.position.x = TIP_X + kick / PX;
+    } else if (aim) {
       torsoAnim = 'aimShoot';
       kickDown = AIM_SHOOT_KICK[torsoIdx];
       flashUp.visible = true;
@@ -130,7 +145,8 @@ function animatePlayer(
   // shoot frames have no baked bob: shift torso and flash by the run bob so they track the legs
   const runBob = shooting && moving ? RUN_BOB[legIdx % RUN_BOB.length] / PX : 0;
   torso.position.y = runBob;
-  flash.position.y = TIP_Y + runBob;
+  const crouchDrop = crouch ? CROUCH_GUN_DROP / PX : 0;
+  flash.position.y = TIP_Y - crouchDrop + runBob;
   flashUp.position.y += runBob;
 
   legs.setFrame(legAnim, legIdx);

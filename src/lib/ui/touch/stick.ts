@@ -5,6 +5,7 @@ export interface StickOut {
   left: boolean;
   right: boolean;
   up: boolean;
+  down: boolean;
 }
 
 export interface Point {
@@ -12,27 +13,31 @@ export interface Point {
   y: number;
 }
 
-export const NONE: StickOut = { left: false, right: false, up: false };
+export const NONE: StickOut = { left: false, right: false, up: false, down: false };
 
 /** Below this magnitude (ring radius = 1) the stick reads as centred. */
 export const DEAD_ZONE = 0.22;
 /** Left and right turn on past this x. */
 export const X_ON = 0.3;
-/** Up turns on past this y. Down never turns anything on. */
+/** Up turns on past this y. */
 export const UP_ON = 0.5;
+/** Down turns on past this -y (same distance from centre as UP_ON). */
+export const DOWN_ON = 0.5;
 /** A held direction stays on until it drops this far below its threshold. */
 export const HYST = 0.08;
 
 /**
  * Digital output from a knob offset. x and y are normalised to the ring radius, y positive is up.
- * Left and right are never both on: one x value cannot pass both thresholds.
+ * Left and right are never both on: one x value cannot pass both thresholds. Up and down are never both on either.
  */
 export function digitize(x: number, y: number, prev: StickOut): StickOut {
   if (Math.hypot(x, y) < DEAD_ZONE) return NONE;
   const right = prev.right ? x > X_ON - HYST : x > X_ON;
   const left = prev.left ? x < -(X_ON - HYST) : x < -X_ON;
   const up = prev.up ? y > UP_ON - HYST : y > UP_ON;
-  return { left: left && !right, right: right && !left, up };
+  // one y value cannot pass both thresholds, so up and down are never both on
+  const down = prev.down ? y < -(DOWN_ON - HYST) : y < -DOWN_ON;
+  return { left: left && !right, right: right && !left, up, down };
 }
 
 /**

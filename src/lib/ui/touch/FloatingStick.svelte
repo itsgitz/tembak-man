@@ -18,7 +18,7 @@
 
   // emit only when the digital output changes
   function setOut(next: StickOut): void {
-    if (next.left === cur.left && next.right === cur.right && next.up === cur.up) return;
+    if (next.left === cur.left && next.right === cur.right && next.up === cur.up && next.down === cur.down) return;
     cur = next;
     onchange(next);
   }
@@ -77,7 +77,7 @@
   onDestroy(() => {
     if (owner === null) return;
     owner = null;
-    if (cur.left || cur.right || cur.up) { cur = NONE; onchange(NONE); }
+    if (cur.left || cur.right || cur.up || cur.down) { cur = NONE; onchange(NONE); }
   });
 
   const stop = (e: Event) => e.preventDefault();

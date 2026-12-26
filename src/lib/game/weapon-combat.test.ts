@@ -17,7 +17,7 @@ function harness(entities: Entity[]) {
   const events: GameEvent[] = [];
   const scores: number[] = [];
   let stageClears = 0;
-  const actions = { left: false, right: false, jump: false, shoot: false, grenade: false, up: false };
+  const actions = { left: false, right: false, jump: false, shoot: false, grenade: false, up: false, down: false };
   const world: World = {
     entities,
     actions,

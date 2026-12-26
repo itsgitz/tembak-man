@@ -1,6 +1,6 @@
 # TembakMan
 
-A pixel-art run-and-gun game that runs in your browser. "Tembak" means "shoot" in Indonesian. Run, jump, aim up, throw grenades, and destroy the boss at the end of each stage.
+A pixel-art run-and-gun game that runs in your browser. "Tembak" means "shoot" in Indonesian. Run, jump, aim up, crouch under bullets, throw grenades, and destroy the boss at the end of each stage.
 
 Choose one of three heroes (CAPING, KURIR or PENDEKAR). They all play the same. Each stage has its own boss.
 
@@ -18,7 +18,7 @@ Play in landscape. On Android, the game asks for fullscreen and landscape when y
 
 | Control | Action |
 |---------|--------|
-| Left thumb, anywhere on the left side | Floating stick: push left or right to run, up to aim up |
+| Left thumb, anywhere on the left side | Floating stick: push left or right to run, up to aim up, down to crouch |
 | Large red button | Shoot (hold) |
 | Arrow button | Jump |
 | Blue button | Throw a grenade |
@@ -29,6 +29,7 @@ Play in landscape. On Android, the game asks for fullscreen and landscape when y
 |-----|--------|
 | `←` `→` or `A` `D` | Run |
 | `↑` or `W` | Aim up (hold) |
+| `↓` or `S` | Crouch (hold, on the ground). A crouched hero does not run, and soldier bullets pass over |
 | `Space` | Jump |
 | `Z` or `X` | Shoot (hold) |
 | `C` | Throw a grenade |

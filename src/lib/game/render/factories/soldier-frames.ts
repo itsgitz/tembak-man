@@ -10,8 +10,8 @@ export const SOLDIER_FRAME_H = 52;
 const OX = 12; // horizontal offset that centres the 56 px figure in the 80 px frame
 const GROUND = 49.8;
 const LEG = 6.4;
-/** Muzzle height above the feet when aiming (bullets spawn 16 px up). */
-const MUZZLE_Y = GROUND - 16;
+/** Muzzle height above the feet when aiming: 25 px (about 1.5 units, where the bullet spawns, see SOLDIER_MUZZLE_Y). Above a crouched hero's top (1.2 units = 19 px). */
+const MUZZLE_Y = GROUND - 25;
 const INK = 0x120c14;
 
 const KHAKI: Ramp = [0x2c2638, 0x4e4632, 0x7a6a40, 0xa8905a, 0xd4bc84];

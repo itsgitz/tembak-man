@@ -22,9 +22,9 @@
   import FloatingStick from '$lib/ui/touch/FloatingStick.svelte';
   import { NONE, type StickOut } from '$lib/ui/touch/stick.js';
 
-  type Action = 'left' | 'right' | 'up' | 'jump' | 'shoot' | 'grenade';
-  const ACTIONS: Action[] = ['left', 'right', 'up', 'jump', 'shoot', 'grenade'];
-  const STICK_ACTIONS = ['left', 'right', 'up'] as const;
+  type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'shoot' | 'grenade';
+  const ACTIONS: Action[] = ['left', 'right', 'up', 'down', 'jump', 'shoot', 'grenade'];
+  const STICK_ACTIONS = ['left', 'right', 'up', 'down'] as const;
 
   let container: HTMLDivElement;
   let artCanvas: HTMLCanvasElement | undefined = $state();
@@ -138,8 +138,8 @@
   // ---- touch input: one owner per pointer, one hold count per action ----
   const activePointers = new Set<number>();
   const owners = new Map<number, Action>();
-  const holdCount: Record<Action, number> = { left: 0, right: 0, up: 0, jump: 0, shoot: 0, grenade: 0 };
-  let pressed = $state<Record<Action, boolean>>({ left: false, right: false, up: false, jump: false, shoot: false, grenade: false });
+  const holdCount: Record<Action, number> = { left: 0, right: 0, up: 0, down: 0, jump: 0, shoot: 0, grenade: 0 };
+  let pressed = $state<Record<Action, boolean>>({ left: false, right: false, up: false, down: false, jump: false, shoot: false, grenade: false });
 
   function press(a: Action): void {
     if (a === 'grenade' && gameState.grenades <= 0) return; // empty: the button looks disabled
@@ -152,7 +152,7 @@
 
   // jump and grenade are one-shot edges: the sim clears them after it reads them, so a release must
   // not clear them (a tap that starts and ends between two ticks would be lost)
-  const HELD: Action[] = ['left', 'right', 'up', 'shoot'];
+  const HELD: Action[] = ['left', 'right', 'up', 'down', 'shoot'];
 
   function release(a: Action): void {
     if (holdCount[a] === 0) return;
@@ -163,7 +163,7 @@
     }
   }
 
-  // the floating stick drives left, right and up through the same hold counts as the buttons
+  // the floating stick drives left, right, up and down through the same hold counts as the buttons
   let stick = $state<{ cancel(): void } | undefined>();
   let stickOut: StickOut = NONE;
   function onStick(out: StickOut): void {
@@ -524,6 +524,7 @@
       <ul class="keys" aria-label="Controls">
         <li><kbd>←→</kbd>/<kbd>A D</kbd> move</li>
         <li><kbd>↑</kbd>/<kbd>W</kbd> aim up</li>
+        <li><kbd>↓</kbd>/<kbd>S</kbd> crouch</li>
         <li><kbd>SPACE</kbd> jump</li>
         <li><kbd>Z</kbd>/<kbd>X</kbd> shoot</li>
         <li><kbd>C</kbd> grenade</li>

@@ -7,7 +7,7 @@ import { PIT_DEATH_Y } from './player.js';
 function worldWith(entities: Entity[]): World {
   return {
     entities,
-    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false },
+    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, up: false, down: false },
     spawn: () => {},
     kill: (e) => { e.alive = false; },
     emit: () => {},

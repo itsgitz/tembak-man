@@ -21,6 +21,8 @@ export interface AnimState {
   aimAngle?: number;
   /** Player holds aim-up: the gun points straight up. */
   aimUp?: boolean;
+  /** Player is crouched on the ground (player only). */
+  crouching?: boolean;
   telegraph?: boolean;
   alert?: boolean;
   /** Current hit points (actors with hp only). */

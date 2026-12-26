@@ -46,6 +46,8 @@ export interface Entity {
   telegraph?: boolean;
   alert?: boolean;
   aimUp?: boolean;
+  /** Held down on the ground: the hero is low (player only). */
+  crouching?: boolean;
   /** Which hero this player is drawn as. Gameplay is the same for every hero. */
   hero?: HeroId;
   /** Which boss this entity is drawn as. */
@@ -78,6 +80,8 @@ export interface ActionMap {
   grenade: boolean;
   /** Held: aim the gun straight up. Never cleared by consumeEdges. Optional so older test worlds still type-check. */
   up?: boolean;
+  /** Held: crouch (only on the ground, and only when not moving vertically). Never cleared by consumeEdges. */
+  down: boolean;
 }
 
 export interface World {

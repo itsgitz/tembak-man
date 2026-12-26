@@ -14,7 +14,7 @@ function run(entities: Entity[]) {
   const kills: Entity[] = [];
   const world: World = {
     entities,
-    actions: { left: false, right: false, jump: false, shoot: false, grenade: false },
+    actions: { left: false, right: false, jump: false, shoot: false, grenade: false, down: false },
     spawn: () => {},
     kill: (ent) => { ent.alive = false; kills.push(ent); },
     emit: (ev) => { events.push(ev); },
