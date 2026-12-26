@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (691 tests, all pass)
+- `bun test` — run unit tests (711 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,13 +24,14 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 691 tests pass (bun test).
+All core gameplay implemented and working. 711 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.
 - Player: `weapon`, `ammo`; `onLifeLost(player)` refills grenades and resets the weapon (used by both player-hit branches of `collision.ts`). A pit death respawns a new player, so it is pistol too.
 - Crate: `entities/pickup.ts` (`type 'pickup'`, static, 1.4 x 1.2). Touching it gives the weapon, kills the crate and emits `pickup`. Works while invincible. `StageConfig.pickups` (stage 1: x 38, 104, 134 ground/platform, rocket x 146 on the platform; stage 2: five, see docs/05); `validate.ts` checks the crate lies in the stage, before the boss, on a ground or platform top.
 - Weapons: `shotgun` (5 pellets, `range` 9) and `rocket` (`blast` radius 3, damage 60, contact explosion; `systems/blast.ts`). `WeaponDef.bulletSize` sets the hitbox along the flight.
+- Enemies: `src/lib/game/enemies.ts` is the one list of regular enemy types (points, ground or air, death burst). Collision, knife, blast, grenade, scoring and the renderer read it. `hurtPlayer` in `collision.ts` is the one place where the hero loses a life to a hit.
 - Knife (`systems/knife.ts`): Shoot swings it at ground soldiers and turrets in reach, no ammo, 2x points. `processCollisions` resolves the strike first (`resolveKnifeStrike`). Art: `render/factories/player-knife.ts`, torso anims `knife` and `crouchKnife`.
 - Bullets carry `damage`, `weapon`, `range`, `blast`. The boss takes `bullet.damage ?? BULLET_DAMAGE`. Each weapon has its own bullet look and pool in `BULLET_LOOK` (`fx-mesh.ts`), its own muzzle flash in `FLASH_LOOK` (`player-frames.ts`), its own crate in `buildCrateFrames(weapon)`, and its own icon and shoot sound.
 - `gameState.weapon` / `ammo` (`setWeapon`) feed the HUD. Render: `render/factories/crate-mesh.ts` + `crate-frames.ts`.

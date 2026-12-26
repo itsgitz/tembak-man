@@ -283,8 +283,8 @@ export function createGame(
         for (let i = 0; i < entry.count; i++) {
           const offsetX = i * 2;
           switch (entry.type) {
-            case 'enemy-soldier': entities.push(createSoldier(entry.x + offsetX, 1)); break;
-            case 'enemy-turret': entities.push(createTurret(entry.x + offsetX, 1)); break;
+            case 'enemy-soldier': entities.push(createSoldier(entry.x + offsetX, entry.y ?? 1)); break;
+            case 'enemy-turret': entities.push(createTurret(entry.x + offsetX, entry.y ?? 1)); break;
             case 'enemy-drone': entities.push(createDrone(entry.x + offsetX, 0, entry.altitude ?? 6)); break;
           }
         }

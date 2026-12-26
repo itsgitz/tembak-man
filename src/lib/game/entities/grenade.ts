@@ -1,5 +1,6 @@
 import type { Entity } from '../types.js';
 import { inSplashRadius, GRENADE_DAMAGE } from '../systems/collision.js';
+import { isEnemy, ENEMIES } from '../enemies.js';
 import { nextEntityId } from './ids.js';
 
 const GRAVITY = 20;
@@ -42,9 +43,9 @@ export function createGrenade(x: number, y: number, vx: number, vy: number): Gre
         world.emit({ type: 'explosion', x: this.x + this.w / 2, y: this.y + this.h / 2, kind: 'grenade' });
         for (const ent of world.entities) {
           if (!ent.alive) continue;
-          if (ent.type === 'enemy-soldier' || ent.type === 'enemy-turret' || ent.type === 'enemy-drone') {
+          if (isEnemy(ent.type)) {
             if (inSplashRadius(this, ent, SPLASH_RADIUS)) {
-              world.emit({ type: 'enemy-death', x: ent.x + ent.w / 2, y: ent.y + ent.h / 2, kind: ent.type.replace('enemy-', '') });
+              world.emit({ type: 'enemy-death', x: ent.x + ent.w / 2, y: ent.y + ent.h / 2, kind: ENEMIES[ent.type as keyof typeof ENEMIES].death });
               world.kill(ent);
             }
           }

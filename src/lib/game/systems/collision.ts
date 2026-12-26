@@ -4,6 +4,7 @@ import { giveWeapon, type WeaponHolder } from '../weapons.js';
 import { blastVictims } from './blast.js';
 import { GRENADE_CAP, type Reward } from '../rewards.js';
 import { freePrisoner, PRISONER_POINTS } from '../entities/prisoner.js';
+import { ENEMIES, isEnemy, type EnemyType } from '../enemies.js';
 import { knifeVictims, KNIFE_POINTS_FACTOR } from './knife.js';
 
 type DamageablePlayer = Entity & { invincibleTimer?: number; grenades?: number } & Partial<WeaponHolder>;
@@ -59,28 +60,17 @@ export const KNOCKBACK_VX = 8;
 export const KNOCKBACK_VY = 5;
 export const INVINCIBILITY_DURATION = 1500;
 
-const SCORE_TABLE: Partial<Record<Entity['type'], number>> = {
-  'enemy-soldier': 100,
-  'enemy-turret': 200,
-  'enemy-drone': 150,
-  'boss': 5000,
-};
 /** Points for a boss kill. Shared with game.ts, which awards it when a grenade finishes the boss. */
-export const BOSS_POINTS = SCORE_TABLE['boss'] ?? 0;
+export const BOSS_POINTS = 5000;
 
 const triggeredGates = new WeakSet<Entity>();
 
-function deathKind(type: Entity['type']): 'soldier' | 'turret' | 'drone' | 'boss' {
-  if (type === 'boss') return 'boss';
-  return type.replace('enemy-', '') as 'soldier' | 'turret' | 'drone';
-}
-
 /** Kill a regular enemy and award its points (times factor: a knife kill is worth more). */
 function killEnemy(world: World, ctx: CollisionContext, enemy: Entity, factor = 1): void {
+  const info = ENEMIES[enemy.type as EnemyType];
   world.kill(enemy);
-  world.emit({ type: 'enemy-death', x: enemy.x + enemy.w / 2, y: enemy.y + enemy.h / 2, kind: deathKind(enemy.type) });
-  const pts = SCORE_TABLE[enemy.type];
-  if (pts) ctx.onScoreChange(pts * factor);
+  world.emit({ type: 'enemy-death', x: enemy.x + enemy.w / 2, y: enemy.y + enemy.h / 2, kind: info.death });
+  ctx.onScoreChange(info.points * factor);
 }
 
 /**
@@ -101,7 +91,7 @@ function resolveKnifeStrike(world: World, ctx: CollisionContext): void {
 function killBoss(world: World, ctx: CollisionContext, boss: Entity): void {
   world.kill(boss);
   world.emit({ type: 'enemy-death', x: boss.x + boss.w / 2, y: boss.y + boss.h / 2, kind: 'boss' });
-  ctx.onScoreChange(SCORE_TABLE['boss']!);
+  ctx.onScoreChange(BOSS_POINTS);
   ctx.onStageClear?.();
 }
 
@@ -142,6 +132,20 @@ function playerBulletHitsBoss(world: World, ctx: CollisionContext, bullet: Entit
   if (target.hp <= 0) killBoss(world, ctx, boss);
 }
 
+/** The hero loses a life: knockback, i-frames, grenades and weapon reset. kbDir is the push direction (-1 left, 1 right). */
+function hurtPlayer(world: World, ctx: CollisionContext, player: Entity, kbDir: number): void {
+  if (player.invincible) return;
+  player.vx = kbDir * KNOCKBACK_VX;
+  player.vy = KNOCKBACK_VY;
+  player.invincible = true;
+  (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
+  onLifeLost(player as DamageablePlayer & WeaponHolder);
+  world.emit({ type: 'player-hit' });
+  const next = ctx.lives - 1;
+  ctx.onLivesChange(next);
+  if (next <= 0) { ctx.onGameOver(); world.emit({ type: 'game-over' }); }
+}
+
 export function processCollisions(world: World, ctx: CollisionContext): void {
   resolveKnifeStrike(world, ctx);
   const { entities } = world;
@@ -157,21 +161,18 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
       if (!b.alive) continue;
       if (!overlaps(a, b)) continue;
 
+      // regular enemies meet only player bullets and the hero (either list order)
+      const enemy = isEnemy(a.type) ? a : isEnemy(b.type) ? b : null;
+      if (enemy) {
+        const other = enemy === a ? b : a;
+        if (other.type === 'bullet-player') playerBulletHitsEnemy(world, ctx, other, enemy);
+        else if (other.type === 'player') hurtPlayer(world, ctx, other, other.x < enemy.x ? -1 : 1);
+        continue;
+      }
+
       const pair = `${a.type}|${b.type}`;
 
       switch (pair) {
-        // player bullet hits a regular enemy (either pair order)
-        case 'bullet-player|enemy-soldier':
-        case 'bullet-player|enemy-turret':
-        case 'bullet-player|enemy-drone':
-          playerBulletHitsEnemy(world, ctx, a, b);
-          break;
-        case 'enemy-soldier|bullet-player':
-        case 'enemy-turret|bullet-player':
-        case 'enemy-drone|bullet-player':
-          playerBulletHitsEnemy(world, ctx, b, a);
-          break;
-
         // player bullet hits the boss — decrement HP (either pair order)
         case 'bullet-player|boss':
           playerBulletHitsBoss(world, ctx, a, b);
@@ -185,46 +186,18 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
         case 'player|bullet-enemy': {
           const bullet = a.type === 'bullet-enemy' ? a : b;
           const player = a.type === 'player' ? a : b;
-          if (player.invincible) { world.kill(bullet); break; }
           world.kill(bullet);
-          // knockback — push away from bullet travel direction
-          const kbDir = bullet.vx >= 0 ? -1 : 1;
-          player.vx = kbDir * KNOCKBACK_VX;
-          player.vy = KNOCKBACK_VY;
-          // i-frames
-          player.invincible = true;
-          (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
-          onLifeLost(player as DamageablePlayer & WeaponHolder);
-          world.emit({ type: 'player-hit' });
-          const next = ctx.lives - 1;
-          ctx.onLivesChange(next);
-          if (next <= 0) { ctx.onGameOver(); world.emit({ type: 'game-over' }); }
+          // knockback: push away from the bullet's travel direction
+          hurtPlayer(world, ctx, player, bullet.vx >= 0 ? -1 : 1);
           break;
         }
 
-        // player touches enemy
-        case 'player|enemy-soldier':
-        case 'player|enemy-turret':
-        case 'player|enemy-drone':
+        // player touches the boss
         case 'player|boss':
-        case 'enemy-soldier|player':
-        case 'enemy-turret|player':
-        case 'enemy-drone|player':
         case 'boss|player': {
           const player = a.type === 'player' ? a : b;
-          const enemy = a.type !== 'player' ? a : b;
-          if (player.invincible) break;
-          // knockback — push player away from enemy
-          const kbDir = player.x < enemy.x ? -1 : 1;
-          player.vx = kbDir * KNOCKBACK_VX;
-          player.vy = KNOCKBACK_VY;
-          player.invincible = true;
-          (player as DamageablePlayer).invincibleTimer = INVINCIBILITY_DURATION;
-          onLifeLost(player as DamageablePlayer & WeaponHolder);
-          world.emit({ type: 'player-hit' });
-          const next = ctx.lives - 1;
-          ctx.onLivesChange(next);
-          if (next <= 0) { ctx.onGameOver(); world.emit({ type: 'game-over' }); }
+          const boss = a.type === 'boss' ? a : b;
+          hurtPlayer(world, ctx, player, player.x < boss.x ? -1 : 1);
           break;
         }
 

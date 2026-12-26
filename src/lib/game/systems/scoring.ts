@@ -1,4 +1,5 @@
 import type { EntityType } from '../types.js';
+import { ENEMIES, isEnemy } from '../enemies.js';
 
 const HI_SCORE_KEY = 'tembakMan:hiScore';
 /** Key used before the rename. Read once to migrate; never deleted. */
@@ -9,12 +10,6 @@ function parseHiScore(raw: string | null): number {
   if (raw === null || !/^\d+$/.test(raw.trim())) return 0;
   return parseInt(raw, 10);
 }
-
-const KILL_POINTS: Partial<Record<EntityType, number>> = {
-  'enemy-soldier': 100,
-  'enemy-turret': 200,
-  'enemy-drone': 150,
-};
 
 interface Storage {
   getItem(key: string): string | null;
@@ -32,7 +27,7 @@ export class Scoring {
   }
 
   onEnemyKilled(type: EntityType): void {
-    this.score += KILL_POINTS[type] ?? 0;
+    this.score += isEnemy(type) ? ENEMIES[type].points : 0;
   }
 
   onBossHit(): void {

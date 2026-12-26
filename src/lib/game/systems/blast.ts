@@ -1,7 +1,5 @@
 import type { Entity } from '../types.js';
-
-/** Entity types a rocket blast can hurt. The hero and terrain are never hurt by a blast. */
-const BLAST_VICTIM_TYPES: ReadonlySet<Entity['type']> = new Set(['enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
+import { isEnemy } from '../enemies.js';
 
 /**
  * Distance from a point to the nearest point of an entity's hitbox (0 when the point is inside).
@@ -17,7 +15,8 @@ export function distanceToHitbox(px: number, py: number, e: Entity): number {
 export function blastVictims(entities: Entity[], cx: number, cy: number, radius: number): Entity[] {
   const out: Entity[] = [];
   for (const e of entities) {
-    if (!e.alive || !BLAST_VICTIM_TYPES.has(e.type)) continue;
+    // the hero and terrain are never hurt by a blast
+    if (!e.alive || !(isEnemy(e.type) || e.type === 'boss')) continue;
     if (distanceToHitbox(cx, cy, e) <= radius) out.push(e);
   }
   return out;

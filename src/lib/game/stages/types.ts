@@ -32,6 +32,8 @@ export interface SpawnEntry {
   formation: Formation;
   patrolRange?: number;
   altitude?: number;
+  /** Top of the ground or platform a ground enemy stands on. Missing means the ground (1). */
+  y?: number;
 }
 
 export interface BossTrigger {

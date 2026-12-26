@@ -12,6 +12,8 @@ export type EntityType =
   | 'enemy-soldier'
   | 'enemy-turret'
   | 'enemy-drone'
+  | 'enemy-shield'
+  | 'enemy-thrower'
   | 'bullet-player'
   | 'bullet-enemy'
   | 'grenade'

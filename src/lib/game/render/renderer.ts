@@ -12,14 +12,15 @@ import type { FXKind } from './factories/fx-mesh.js';
 import type { SpriteMesh } from './pixel/sprite.js';
 import { createGroundMesh, createPlatformMesh } from './factories/terrain-mesh.js';
 import { createShadowPool } from './factories/shadow-mesh.js';
+import { ENEMIES, ENEMY_TYPES, type EnemyType } from '../enemies.js';
 import { createGrenadeMesh } from './factories/grenade-mesh.js';
 import { createEndGateMesh } from './factories/gate-mesh.js';
 import { createCrateMesh } from './factories/crate-mesh.js';
 import { createPrisonerMesh } from './factories/prisoner-mesh.js';
 import { createRewardMesh } from './factories/reward-mesh.js';
 
-const EXPLODABLE = new Set(['enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss']);
-const SHADOWED = new Set(['player', 'enemy-soldier', 'enemy-turret', 'enemy-drone', 'boss', 'prisoner']);
+const EXPLODABLE = new Set<string>([...ENEMY_TYPES, 'boss']);
+const SHADOWED = new Set<string>(['player', ...ENEMY_TYPES, 'boss', 'prisoner']);
 const BULLETS = new Set(['bullet-player', 'bullet-enemy']);
 // these origins sit at the hitbox CENTRE (x + w/2, y + h/2); actors sit at bottom-centre (x + w/2, y)
 const CENTRED_Y = new Set(['bullet-player', 'bullet-enemy', 'grenade']);
@@ -73,7 +74,7 @@ interface DyingEntry {
 
 function fxKindFor(entityType: string): FXKind {
   if (entityType === 'boss') return 'boss';
-  if (entityType.startsWith('enemy-')) return entityType.replace('enemy-', '') as FXKind;
+  if (entityType in ENEMIES) return ENEMIES[entityType as EnemyType].death;
   return 'default';
 }
 

@@ -2,6 +2,7 @@
 // The shoot button swings the knife when a ground enemy is right in front of the hero.
 
 import type { Entity } from '../types.js';
+import { isGroundEnemy } from '../enemies.js';
 
 /** Gap in units from the hero's front edge to the enemy's near edge that the knife reaches. */
 export const KNIFE_RANGE = 1.8;
@@ -12,8 +13,6 @@ export const KNIFE_COOLDOWN_MS = 300;
 /** A knife kill is worth this many times the enemy's normal points. */
 export const KNIFE_POINTS_FACTOR = 2;
 
-const KNIFE_TARGETS: ReadonlySet<Entity['type']> = new Set(['enemy-soldier', 'enemy-turret']);
-
 /**
  * Ground enemies the knife can hit from the hero's current position. An enemy counts when its
  * vertical span overlaps the hero's, it is on the facing side, and its near edge is within KNIFE_RANGE.
@@ -23,7 +22,7 @@ export function knifeVictims(player: Entity, entities: readonly Entity[]): Entit
   const facingRight = player.facingRight ?? true;
   const victims: Entity[] = [];
   for (const e of entities) {
-    if (!e.alive || !KNIFE_TARGETS.has(e.type)) continue;
+    if (!e.alive || !isGroundEnemy(e.type)) continue;
     // vertical overlap with the hero
     if (!(e.y < player.y + player.h && e.y + e.h > player.y)) continue;
     if (facingRight) {
