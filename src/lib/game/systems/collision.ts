@@ -231,8 +231,9 @@ export function processCollisions(world: World, ctx: CollisionContext): void {
         if (other.type === 'bullet-player') playerBulletHitsEnemy(world, ctx, other, enemy);
         else if (other.type === 'player') {
           const driving = !!(other as Entity & { vehicle?: VehicleEntity | null }).vehicle;
-          if (driving && ENEMIES[enemy.type as EnemyType].crushable) killEnemy(world, ctx, enemy);
-          else hurtPlayer(world, ctx, other, other.x < enemy.x ? -1 : 1);
+          // the tank destroys every regular enemy it touches; only the soldiers cost no armour
+          if (driving) killEnemy(world, ctx, enemy);
+          if (!driving || !ENEMIES[enemy.type as EnemyType].crushable) hurtPlayer(world, ctx, other, other.x < enemy.x ? -1 : 1);
         }
         continue;
       }

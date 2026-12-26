@@ -24,7 +24,6 @@ const OL = 0x120c14;
 
 const JADE: Ramp = [0x0c2a26, 0x124a40, 0x1b725c, 0x2ca27e, 0x78dcb0];
 const JADE_RIM = 0xc4ffe4;
-const JADE_DARK = 0x081a18;
 const CREAM: Ramp = [0x46382c, 0x746046, 0xa68c5e, 0xd2b886, 0xf4e6c0];
 const CREAM_DK: Ramp = [0x30261e, 0x544434, 0x7e6a48, 0xa68c5e, 0xc8b07e];
 const GOLD: Ramp = [0x5e4010, 0x8e6c1c, 0xbe983a, 0xe6c462, 0xfff0a0];
@@ -33,21 +32,10 @@ const STEEL: Ramp = [0x1a202c, 0x2e3848, 0x505e72, 0x8292a6, 0xc0ccd8];
 const TURTLE: Ramp = [0x163426, 0x285a3e, 0x408654, 0x6aae6e, 0xaee098];
 const TURTLE_DK: Ramp = [0x0e241a, 0x1c3e2a, 0x2e5e3a, 0x467a4c, 0x6a9a64];
 const BEAK: Ramp = [0x46361a, 0x806428, 0xb8943a, 0xe2c870, 0xfff4c4];
-const MOUTH: Ramp = [0x0c060e, 0x22101a, 0x3e1a24, 0x6a2c30, 0x943c3a];
 const RUST: Ramp = [0x341a22, 0x5c2820, 0x8e4222, 0xbc6a2c, 0xe0a24a];
 const SMOKE: Ramp = [0x1c1e28, 0x32343e, 0x4e5260, 0x767c8a, 0xaeb4c0];
 const FIRE: Ramp = RAMPS.fire;
 const SCORCH: Ramp = [0x100c12, 0x1e1618, 0x30221e, 0x44301f, 0x5c4026];
-
-function insidePoly(px: number, py: number, pts: [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, yi] = pts[i];
-    const [xj, yj] = pts[j];
-    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
 
 function withHitVariants(base: Record<string, Pix[]>): Record<string, Pix[]> {
   const out: Record<string, Pix[]> = {};
@@ -166,167 +154,130 @@ function drawHull(dmg: number): Pix {
 
 // ---------- shell turret ----------
 
+/** Shell dome: half ellipse on the hull. */
+const DOME_X = 45, DOME_BASE = 45, DOME_RX = 23, DOME_RY = 31;
+/** Plate size on the unrolled dome, in pixels, and the seam width. */
+const PLATE = 10.5;
+
+/** Nearest hexagon centre on the unrolled dome: cell id, and distance to the closest seam. */
+function plateAt(u: number, v: number): { id: number; edge: number; du: number; dv: number } {
+  const rowH = PLATE * 0.87;
+  let d1 = Infinity, d2 = Infinity, id = 0, du = 0, dv = 0;
+  const r0 = Math.round(v / rowH);
+  for (let r = r0 - 1; r <= r0 + 1; r++) {
+    const off = r & 1 ? PLATE / 2 : 0;
+    const c0 = Math.round((u - off) / PLATE);
+    for (let c = c0 - 1; c <= c0 + 1; c++) {
+      const x = u - (c * PLATE + off), y = v - r * rowH;
+      const d = Math.hypot(x, y);
+      if (d < d1) { d2 = d1; d1 = d; id = r * 17 + c; du = x; dv = y; }
+      else if (d < d2) d2 = d;
+    }
+  }
+  return { id, edge: d2 - d1, du, dv };
+}
+
 function drawShell(dmg: number): Pix {
   const p = new Pix(VEHICLE_FRAME_W, VEHICLE_FRAME_H);
-  // dome mask
-  const mask = new Pix(VEHICLE_FRAME_W, VEHICLE_FRAME_H);
-  mask.ellipse(45, 30, 21.5, 17, JADE, { dither: false });
-  // clip the bottom slightly so the dome sits flat on the hull
-  for (let y = 47; y < VEHICLE_FRAME_H; y++) for (let x = 0; x < VEHICLE_FRAME_W; x++) mask.px(x, y, 0, 0);
-  // dark seam base
-  for (let y = 10; y < 48; y++) for (let x = 20; x < 72; x++) {
-    if (mask.get(x, y)[3] === 0) continue;
-    p.px(x, y, JADE_DARK);
-  }
-  // hex plate grid (clear hexagon pattern, faceted with the shared upper-front light)
-  const R = 4.6;
-  const rowH = R * 1.5;
-  const colW = Math.sqrt(3) * R;
-  for (let row = 0; row < 7; row++) {
-    const cy = 13 + row * rowH;
-    for (let col = 0; col < 6; col++) {
-      const cx = 22 + col * colW + (row % 2 ? colW / 2 : 0);
-      const pts: [number, number][] = [];
-      for (let k = 0; k < 6; k++) {
-        const a = (Math.PI / 180) * (30 + k * 60);
-        pts.push([cx + Math.cos(a) * (R - 0.45), cy + Math.sin(a) * (R - 0.45)]);
+  for (let y = DOME_BASE - DOME_RY; y < DOME_BASE; y++) {
+    for (let x = DOME_X - DOME_RX; x <= DOME_X + DOME_RX; x++) {
+      const nx = (x + 0.5 - DOME_X) / DOME_RX;
+      const ny = (y + 0.5 - DOME_BASE) / DOME_RY;
+      const d2 = nx * nx + ny * ny;
+      if (d2 > 1) continue;
+      const nz = Math.sqrt(1 - d2);
+      // unroll the dome, so plates shrink toward its edge and the shell looks round
+      const plate = plateAt(Math.asin(nx) * DOME_RX, (Math.asin(-ny) * DOME_RY) * 0.8 - 8);
+      const light = nx * 0.35 - ny * 0.7 + nz * 0.6;
+      if (plate.edge < 1.9) {
+        p.px(x, y, light > 0.85 ? JADE[1] : JADE[0]);
+        continue;
       }
-      // quick reject cells outside the dome
-      if (mask.get(Math.floor(cx), Math.floor(cy))[3] === 0) continue;
-      for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) {
-        for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
-          if (mask.get(x, y)[3] === 0) continue;
-          if (!insidePoly(x + 0.5, y + 0.5, pts)) continue;
-          const dx = (x + 0.5 - cx) / R;
-          const dy = (y + 0.5 - cy) / R;
-          const nz = Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy));
-          const dot = Math.max(0, dx * 0.35 + dy * -0.75 + nz * 0.55);
-          const idx = Math.max(1, Math.min(4, Math.floor((0.2 + 0.85 * dot) * JADE.length)));
-          // damage darkens some plates
-          let color = JADE[idx];
-          if (dmg >= 1 && ((row * 3 + col) % 7 === 0)) color = JADE[Math.max(1, idx - 2)];
-          p.px(x, y, color);
-        }
-      }
+      let shade = light < 0.42 ? 1 : light < 0.8 ? 2 : 3;
+      // each plate is a raised pad: lit on the upper front side, dark on the lower back side
+      if (plate.edge < 4.2) shade += plate.du * 0.35 + plate.dv * 0.75 > 1.2 ? 1 : plate.dv < -1.5 ? -1 : 0;
+      if (dmg >= 1 && ((plate.id % 5) + 5) % 5 === 1) shade -= 1;
+      p.px(x, y, JADE[Math.max(1, Math.min(4, shade))]);
     }
   }
-  // bright rim light along the upper-left dome edge, dark rim on the lower-right
-  for (let y = 10; y < 47; y++) {
-    for (let x = 21; x < 70; x++) {
-      if (mask.get(x, y)[3] === 0) continue;
-      const up = mask.get(x, y - 1)[3] === 0;
-      const left = mask.get(x - 1, y)[3] === 0;
-      const right = mask.get(x + 1, y)[3] === 0;
-      const down = mask.get(x, y + 1)[3] === 0;
-      if ((up || left) && y < 37) p.px(x, y, JADE_RIM);
-      else if ((right || down) && y > 28) p.px(x, y, JADE_DARK);
-    }
+  // rim light along the top front edge
+  for (let a = 25; a < 80; a++) {
+    const t = (a * Math.PI) / 180;
+    p.px(DOME_X + Math.cos(t) * (DOME_RX - 1), DOME_BASE - Math.sin(t) * (DOME_RY - 1), JADE_RIM);
   }
-  // gold band at the rim where the shell meets the hull
-  for (let x = 26; x <= 64; x++) {
-    const t = (x - 26) / 38;
-    const y = Math.round(45 + Math.sin(t * Math.PI) * 1.5);
-    p.px(x, y, GOLD[3]);
-    p.px(x, y - 1, GOLD[4]);
-    p.px(x, y + 1, GOLD[1]);
+  // the shell rim: a row of thick gold plates, wider than the dome
+  for (let i = 0; i < 7; i++) {
+    const x = 19 + i * 7.4;
+    p.poly([[x, 41], [x + 6.6, 41], [x + 7.4, 47], [x - 0.8, 47]], GOLD);
+    p.line(x + 6.8, 41, x + 7.4, 46, GOLD[0]);
   }
   if (dmg >= 1) {
-    // cracks across hex plates and scorch patches
-    p.line(52, 21, 57, 27, OL);
-    p.line(57, 27, 53, 33, OL);
-    p.line(57, 27, 63, 28, OL);
-    p.px(53, 21, JADE[4]);
-    p.px(56, 28, JADE[4]);
-    p.px(52, 33, JADE[3]);
-    p.px(64, 28, JADE[4]);
-    p.ellipse(58, 30, 6.5, 5, SCORCH, { dither: true });
-    p.ellipse(31, 36, 5.5, 4, SCORCH, { dither: true });
-    p.px(54, 30, RUST[3]);
-    p.px(55, 31, RUST[2]);
-    p.px(61, 25, OL);
+    for (const pts of [[52, 20, 56, 26], [56, 26, 52, 32], [56, 26, 63, 29], [29, 30, 33, 35], [33, 35, 30, 40]]) {
+      p.line(pts[0], pts[1], pts[2], pts[3], OL);
+      p.line(pts[0] + 1, pts[1], pts[2] + 1, pts[3], JADE[4]);
+    }
+    p.rect(41, 41, 7, 6, SCORCH[1]);
+    p.line(41, 41, 47, 41, SCORCH[4]);
   }
   if (dmg >= 2) {
-    // broken plate: a jagged hole showing dark inner shell and rust
-    p.poly([[49, 21], [58, 19], [63, 24], [60, 32], [53, 33], [48, 28]], RUST);
-    p.poly([[51, 23], [57, 22], [60, 25], [58, 30], [54, 31], [50, 27]], [OL, 0x140e14, 0x24161a, 0x3a2220, 0x4e2c22]);
-    p.line(58, 19, 63, 24, JADE_RIM);
-    p.line(63, 24, 60, 32, RUST[0]);
-    p.line(49, 21, 48, 28, JADE[4]);
-    p.ellipse(38, 27, 5, 3, SCORCH, { dither: true });
+    // a plate is gone: dark inside, hot edge
+    p.poly([[49, 21], [58, 20], [64, 26], [60, 34], [52, 35], [47, 28]], RUST);
+    p.poly([[50, 23], [57, 22], [61, 27], [58, 32], [53, 33], [49, 28]], [OL, 0x140e14, 0x24161a]);
   }
 
-  // open hatch: dark opening with a gold-trimmed rim and a raised lid at the back
-  p.poly([[31, 10], [38, 7], [43, 11], [36, 14]], CREAM_DK);
-  p.line(31, 10, 38, 7, GOLD[4]);
-  p.line(38, 7, 43, 11, GOLD[3]);
-  p.px(35, 10, GOLD[2]);
-  p.ellipse(VEHICLE_HATCH_PX, 16, 9.5, 4.4, GOLD, { dither: false });
-  p.ellipse(VEHICLE_HATCH_PX, 16, 8.2, 3.2, [OL, 0x0c0810, 0x18101c, 0x261a2a], { dither: false });
-  p.ellipse(VEHICLE_HATCH_PX, 16.6, 6.4, 2.0, [OL, 0x08060c, 0x100a16], { dither: false });
-
+  // open hatch: dark opening, gold rim, lid tipped back
+  p.poly([[29, 11], [33, 6], [38, 13], [36, 17]], CREAM);
+  p.line(29, 11, 33, 6, CREAM[4]);
+  p.ellipse(VEHICLE_HATCH_PX, 16, 9.5, 4, GOLD, { dither: false });
+  p.ellipse(VEHICLE_HATCH_PX, 16, 7.5, 2.4, [OL, 0x0c0810, 0x18101c], { dither: false });
   return p.outline(OL);
 }
 
 // ---------- turtle head / cannon ----------
 
-function drawHeadForward(): Pix {
+/**
+ * The turtle head with the cannon barrel in its mouth, drawn once in its own axes:
+ * a = along the neck toward the mouth, b = toward the top of the head. Pointing up turns the axes, not the light.
+ */
+function drawHead(up: boolean): Pix {
   const p = new Pix(VEHICLE_FRAME_W, VEHICLE_FRAME_H);
-  // neck from the shell front to the head, with a gold collar ring
-  p.capsule(66, 39, 80, 40, 6.6, 5.8, TURTLE);
-  p.ellipse(69, 39.5, 4.2, 5.6, GOLD, { dither: false });
-  p.px(68, 37, GOLD[4]);
-  p.px(69, 36, GOLD[4]);
-  // head
-  p.ellipse(88, 39.5, 9.2, 8.0, TURTLE);
-  // darker lower jaw / cheek shade
-  p.ellipse(87, 43.5, 7.2, 3.2, TURTLE_DK, { dither: true });
-  // brow ridge
-  p.poly([[82, 33], [90, 32], [96, 35], [95, 37], [88, 35], [83, 36]], TURTLE_DK);
-  p.line(83, 33, 90, 32, TURTLE[4]);
-  p.px(91, 33, TURTLE_DK[0]);
-  // eye: white with a dark pupil looking forward
-  p.rect(88, 36, 4, 3, 0xf4f0e0);
-  p.rect(90, 36, 2, 3, OL);
-  p.px(90, 36, 0xffffff);
-  p.px(87, 36, TURTLE_DK[1]);
-  // nostril
-  p.px(97, 36, TURTLE_DK[0]);
-  // open beak: upper and lower halves around a dark mouth
-  p.poly([[94, 38], [102, 39], [103, 41], [96, 41], [93, 40]], BEAK);
-  p.line(95, 38, 102, 39, BEAK[4]);
-  p.poly([[92, 44], [99, 43], [101, 44], [99, 47], [93, 46]], BEAK);
-  p.line(93, 46, 99, 47, BEAK[2]);
-  p.poly([[94, 41], [102, 41], [100, 44], [93, 44]], MOUTH);
-  p.px(97, 42, MOUTH[3]);
-  // small neck scale plates
-  p.px(74, 35, TURTLE[4]);
-  p.px(78, 35, TURTLE_DK[0]);
-  p.px(74, 44, TURTLE_DK[0]);
-  return p.outline(OL);
-}
-
-function drawHeadUp(): Pix {
-  const p = new Pix(VEHICLE_FRAME_W, VEHICLE_FRAME_H);
-  // neck rising from the turret front, with a gold collar
-  p.capsule(62, 35, 57, 21, 6.0, 5.2, TURTLE);
-  p.ellipse(60, 29, 5.0, 3.4, GOLD, { dither: false });
-  p.px(59, 27, GOLD[4]);
-  // head pointing up, mouth at rows 4..10 (about 3.3 units above the tank bottom)
-  p.ellipse(55, 15, 8.2, 8.8, TURTLE);
-  p.ellipse(57.5, 16, 5.4, 6.2, TURTLE_DK, { dither: true });
-  // brow and eye on the side
-  p.poly([[47, 13], [53, 9], [54, 12], [50, 15], [47, 15]], TURTLE_DK);
-  p.line(47, 13, 53, 9, TURTLE[4]);
-  p.rect(48, 16, 5, 4, 0xf4f0e0);
-  p.rect(50, 17, 3, 3, OL);
-  p.px(50, 16, 0xffffff);
-  p.px(51, 19, 0xffffff);
-  // upward open beak (short and broad, so it reads as a turtle beak, not ears)
-  p.poly([[49, 9], [50, 5], [54, 4], [55, 8], [54, 10]], BEAK);
-  p.poly([[56, 10], [57, 6], [60, 6], [61, 10], [58, 12]], BEAK);
-  p.poly([[52, 8], [54, 5], [57, 5], [58, 10], [54, 9]], MOUTH);
-  p.line(55, 11, 61, 10, BEAK[2]);
-  p.px(52, 5, BEAK[4]);
+  const at = (a: number, b: number): [number, number] => (up ? [66 - b, 43 - a] : [70 + a, 41 - b]);
+  const oval = (a: number, b: number, ra: number, rb: number, ramp: Ramp, dither = false): void => {
+    const [x, y] = at(a, b);
+    p.ellipse(x, y, up ? rb : ra, up ? ra : rb, ramp, { dither });
+  };
+  const shape = (pts: [number, number][], ramp: Ramp, shade?: number): void => {
+    p.poly(pts.map(([a, b]) => at(a, b)), ramp, shade === undefined ? {} : { shade });
+  };
+  const stroke = (a0: number, b0: number, a1: number, b1: number, color: number): void => {
+    const [x0, y0] = at(a0, b0);
+    const [x1, y1] = at(a1, b1);
+    p.line(x0, y0, x1, y1, color);
+  };
+  // neck with skin folds, coming out of a steel collar
+  const [nx0, ny0] = at(-4, -1);
+  const [nx1, ny1] = at(13, 0);
+  p.capsule(nx0, ny0, nx1, ny1, 6.5, 6, TURTLE_DK, { dither: false });
+  for (const a of [4, 7, 10]) stroke(a, 5, a - 1, -5, TURTLE_DK[0]);
+  oval(0, -1, 3, 7.5, STEEL);
+  // cannon barrel out of the mouth: thick steel with a wide muzzle ring
+  shape([[22, 2], [30, 2], [30, -5], [22, -5]], STEEL);
+  shape([[28, 3.5], [32, 3.5], [32, -6], [28, -6]], STEEL);
+  stroke(32, 1, 32, -4, OL);
+  // skull: broad, round and blunt
+  oval(18, 2, 9.5, 9, TURTLE);
+  shape([[21, 9], [26, 7], [29, 3], [28, 0.5], [18, 0.5], [18, 8]], TURTLE); // short blunt snout, hooked over the barrel
+  shape([[25, 2.5], [29, 2.5], [28.5, -1.5], [27, 0.5], [25, 0.5]], BEAK, 3);
+  shape([[14, -3], [26, -4.5], [25, -7.5], [16, -7.5]], TURTLE_DK, 2); // jaw under the barrel
+  stroke(15, -2, 27, -3, OL);
+  // cream cheek stripe, like a pond turtle
+  shape([[10, 0], [18, -1.5], [18, -3.5], [11, -4]], BEAK, 3);
+  // eye under a heavy angry brow
+  shape([[17, 6], [23, 6], [23, 2], [17, 2]], [0xf6f2e2], 0);
+  shape([[20, 5], [23, 5], [23, 2], [20, 2]], [OL], 0);
+  shape([[14, 9.5], [18, 9], [25, 5.5], [25, 3.8], [16, 7]], TURTLE_DK, 1);
+  stroke(15, 9, 24, 6, TURTLE[4]);
+  stroke(27, 5, 27, 5, TURTLE_DK[0]);
   return p.outline(OL);
 }
 
@@ -406,7 +357,7 @@ export function buildVehicleShellFrames(): Record<string, Pix[]> {
 }
 
 export function buildVehicleHeadFrames(): Record<string, Pix[]> {
-  return withHitVariants({ forward: [drawHeadForward()], up: [drawHeadUp()] });
+  return withHitVariants({ forward: [drawHead(false)], up: [drawHead(true)] });
 }
 
 export function buildVehicleFxFrames(): Record<string, Pix[]> {
@@ -442,12 +393,12 @@ export function buildVehicleCompositeFrames(): Record<string, Pix[]> {
       [drawHull(dmg), ox, oy],
       [drawShell(dmg), ox, oy],
     ];
-    layers.push([opts.aimUp ? drawHeadUp() : drawHeadForward(), ox, oy]);
+    layers.push([opts.aimUp ? drawHead(true) : drawHead(false), ox, oy]);
     if (dmg === 2) layers.push([drawBurnFrame(opts.cursor ?? 0), ox, oy]);
     if (opts.flash !== undefined) {
       const fl = flashFrame(opts.flash);
-      const fx = opts.aimUp ? ox + 54 - 12 : ox + 99 - 12;
-      const fy = opts.aimUp ? oy + 9 - 12 : oy + 41 - 12;
+      const fx = opts.aimUp ? ox + 67 - 12 : ox + 102 - 12;
+      const fy = opts.aimUp ? oy + 11 - 12 : oy + 42 - 12;
       layers.push([fl, fx, fy]);
     }
     for (const [l, x, y] of layers) outPix.blit(l, x, y);
@@ -508,7 +459,7 @@ export function buildVehicleShowcaseFrames(): Record<string, Pix[]> {
     p.blit(drawTracks(0), ox, oy);
     p.blit(drawHull(0), ox, oy);
     p.blit(drawShell(0), ox, oy);
-    p.blit(drawHeadForward(), ox, oy);
+    p.blit(drawHead(false), ox, oy);
   });
   return { lineup: [p] };
 }

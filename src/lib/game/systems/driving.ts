@@ -5,7 +5,7 @@
 import type { Entity, World } from '../types.js';
 import type { PlayerEntity } from '../entities/player.js';
 import type { VehicleEntity } from '../entities/vehicle.js';
-import { VEHICLE_W, VEHICLE_H, VEHICLE_UP_MUZZLE_Y } from '../entities/vehicle.js';
+import { VEHICLE_W, VEHICLE_H, VEHICLE_UP_MUZZLE_DX, VEHICLE_UP_MUZZLE_Y } from '../entities/vehicle.js';
 import { WEAPONS } from '../weapons.js';
 
 const GRAVITY = 30;
@@ -93,7 +93,7 @@ function eject(player: PlayerEntity, vehicle: VehicleEntity, world: World, invin
   player.vehicle = null;
   player.w = HERO_W;
   player.h = HERO_STAND_H;
-  player.x = vehicle.x + vehicle.w / 2;
+  player.x = vehicle.x + (vehicle.w - HERO_W) / 2;
   player.y = vehicle.y + vehicle.h;
   player.vx = 0;
   player.vy = PUMP;
@@ -109,7 +109,6 @@ function eject(player: PlayerEntity, vehicle: VehicleEntity, world: World, invin
 
 /** Get out: `up` held plus a `jump` press while the tank is on the ground. That press does not jump. */
 export function leaveVehicle(player: PlayerEntity, vehicle: VehicleEntity, world: World): void {
-  vehicle.onGround = true;
   eject(player, vehicle, world, EXIT_INVINCIBILITY_MS, true);
 }
 
@@ -123,8 +122,11 @@ export function updateDriving(player: PlayerEntity, vehicle: VehicleEntity, worl
   if (vehicle.cannonCooldown > 0) vehicle.cannonCooldown = Math.max(0, vehicle.cannonCooldown - dt);
   if (vehicle.muzzleFlash > 0) vehicle.muzzleFlash = Math.max(0, vehicle.muzzleFlash - dt);
 
+  // onGround stays true after a drive off a ledge, but vy is 0 only after a landing
+  const grounded = player.onGround && player.vy === 0;
+
   // exit first: the same jump press must not make the tank jump
-  if (actions.up && actions.jump && vehicle.onGround) {
+  if (actions.up && actions.jump && grounded) {
     leaveVehicle(player, vehicle, world);
     return;
   }
@@ -143,7 +145,7 @@ export function updateDriving(player: PlayerEntity, vehicle: VehicleEntity, worl
   player.aimUp = !!actions.up;
   vehicle.aimUp = player.aimUp;
 
-  if (actions.jump && player.onGround) {
+  if (actions.jump && grounded) {
     player.vy = DRIVE_JUMP_FORCE;
     player.onGround = false;
     world.emit({ type: 'jump' });
@@ -158,12 +160,14 @@ export function updateDriving(player: PlayerEntity, vehicle: VehicleEntity, worl
   player.y += player.vy * (dt / 1000);
 
   const dir = player.facingRight ? 1 : -1;
-  const cx = player.x + player.w / 2;
+  // the raised muzzle
+  const cx = player.x + player.w / 2 + dir * VEHICLE_UP_MUZZLE_DX;
   const upY = player.y + VEHICLE_UP_MUZZLE_Y;
 
   // hull machine gun: unlimited, 120 ms between shots
-  if (actions.shoot && (vehicle.mgCooldown ?? 0) <= 0) {
+  if (actions.shoot && vehicle.mgCooldown <= 0) {
     vehicle.mgCooldown = DRIVE_MG_COOLDOWN_MS;
+    vehicle.weapon = 'machinegun';
     const flash = WEAPONS.machinegun.flashMs;
     vehicle.muzzleFlash = flash;
     vehicle.flashMs = flash;
@@ -187,9 +191,10 @@ export function updateDriving(player: PlayerEntity, vehicle: VehicleEntity, worl
   }
 
   // cannon (replaces grenades): 1 shell, 1200 ms between shots, blast radius 3 / damage 40
-  if (actions.grenade && (vehicle.cannonCooldown ?? 0) <= 0 && vehicle.shells > 0) {
+  if (actions.grenade && vehicle.cannonCooldown <= 0 && vehicle.shells > 0) {
     vehicle.shells -= 1;
     vehicle.cannonCooldown = DRIVE_CANNON_COOLDOWN_MS;
+    vehicle.weapon = 'rocket';
     const flash = WEAPONS.rocket.flashMs;
     vehicle.muzzleFlash = flash;
     vehicle.flashMs = flash;
@@ -212,7 +217,6 @@ export function updateDriving(player: PlayerEntity, vehicle: VehicleEntity, worl
       world.emit({ type: 'shoot', x: player.facingRight ? player.x + player.w : player.x, y: mouthY, weapon: 'rocket' });
     }
   }
-
 }
 
 /** A hit on the driven tank: costs 1 armour, not a life. At 0 hp it explodes and ejects the hero. */

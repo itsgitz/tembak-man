@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RENDER_BAND, bandOrder } from './render-bands.js';
 import { bakeSheet, createSprite, PX_PER_UNIT, type SpriteMesh } from '../pixel/sprite.js';
 import type { AnimatedParts, AnimState, AnimLocal, AnimateFn } from './types.js';
+import { VEHICLE_UP_MUZZLE_DX, VEHICLE_UP_MUZZLE_Y } from '../../entities/vehicle.js';
 import type { Pix } from '../pixel/pix.js';
 import {
   VEHICLE_HEAD_DX,
@@ -68,7 +69,7 @@ function animateVehicle(
   // rolling treads driven by vx
   const tracks = parts.tracks as SpriteMesh;
   if (Math.abs(state.vx) > 0.05) {
-    local.trackPx = (local.trackPx ?? 0) + (state.vx * PX_PER_UNIT * dt) / 1000;
+    local.trackPx = (local.trackPx ?? 0) + (Math.abs(state.vx) * PX_PER_UNIT * dt) / 1000;
     tracks.setFrame(hit ? 'rollh' : 'roll', Math.floor(local.trackPx));
   } else {
     tracks.setFrame(hit ? 'stillh' : 'still', 0);
@@ -84,17 +85,19 @@ function animateVehicle(
   const head = parts.head as SpriteMesh;
   const headAnim = state.aimUp ? 'up' : 'forward';
   head.setFrame(hit ? headAnim + 'h' : headAnim, 0);
-  if (flashing && !local.recoilFired) {
-    local.recoilAmt = 0.26;
+  // only the cannon kicks the head back; the hull gun fires far too often for that
+  const cannon = state.weapon === 'rocket';
+  if (flashing && cannon && !local.recoilFired) {
+    local.recoilAmt = 0.3;
     local.recoilFired = 1;
   }
-  if (!flashing) local.recoilFired = 0;
-  if ((local.recoilAmt ?? 0) > 0) local.recoilAmt = Math.max(0, local.recoilAmt - dt * 0.0015);
+  if (!flashing || !cannon) local.recoilFired = 0;
+  if ((local.recoilAmt ?? 0) > 0) local.recoilAmt = Math.max(0, local.recoilAmt - dt * 0.0012);
   const recoil = local.recoilAmt ?? 0;
-  head.position.x = -recoil;
-  head.position.y = state.aimUp ? -recoil * 0.7 : 0;
+  head.position.x = state.aimUp ? 0 : -recoil;
+  head.position.y = state.aimUp ? -recoil : 0;
 
-  // muzzle flash in the open mouth
+  // muzzle flash: the cannon mouth, or the hull gun
   const flash = parts.flash as SpriteMesh;
   if (flashing) {
     local.flashT = (local.flashT ?? 0) + dt;
@@ -102,8 +105,10 @@ function animateVehicle(
     const total = state.flashMs ?? 80;
     const fi = Math.min(2, Math.floor((local.flashT ?? 0) / Math.max(1, total / 3)));
     flash.setFrame('flash', fi);
-    if (state.aimUp) flash.position.set(0.19, 3.35, 0);
-    else flash.position.set(3.0, 1.45, 0);
+    flash.scale.setScalar(cannon ? 1.3 : 0.7);
+    if (state.aimUp) flash.position.set(VEHICLE_UP_MUZZLE_DX, VEHICLE_UP_MUZZLE_Y + 0.2, 0);
+    else if (cannon) flash.position.set(3.3, 1.4, 0);
+    else flash.position.set(2.45, 0.9, 0);
   } else {
     local.flashT = 0;
     flash.visible = false;

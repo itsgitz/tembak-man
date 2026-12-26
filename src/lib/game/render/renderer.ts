@@ -295,7 +295,7 @@ export function createRenderer(ctx: SceneContext): Renderer {
               }
             });
           }
-          if (drivingPlayer) driveClip.constant = -(iy + VEHICLE_DRIVE_RAISE + 1.78);
+          if (drivingPlayer) driveClip.constant = -(iy + VEHICLE_DRIVE_RAISE + 1.9);
         }
 
         // bullet rotation to travel direction

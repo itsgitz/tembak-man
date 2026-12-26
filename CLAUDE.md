@@ -8,7 +8,7 @@ Bun is the **package manager and test runner only**. Vite + SvelteKit own bundli
 - `bun run dev` — start SvelteKit dev server (delegates to `vite dev`)
 - `bun run build` — production build (delegates to `vite build`)
 - `bun run preview` — preview production build
-- `bun test` — run unit tests (931 tests, all pass)
+- `bun test` — run unit tests (932 tests, all pass)
 - `bunx <package> <command>` — instead of npx
 
 Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those patterns are incompatible with SvelteKit.
@@ -24,7 +24,7 @@ Do NOT use `Bun.serve()`, `Bun.build()`, HTML imports, or `bun --hot`. Those pat
 
 ## Project State (as of Milestone 4)
 
-All core gameplay implemented and working. 931 tests pass (bun test).
+All core gameplay implemented and working. 932 tests pass (bun test).
 
 ### Weapons and pickups
 - `src/lib/game/weapons.ts` (pure): `WEAPONS` data (`pistol` GUN, `machinegun` MACHINE GUN), `giveWeapon` (same id adds ammo up to `maxAmmo`; other id replaces), `spendAmmo` (1 per trigger pull; last round returns the pistol), `resetWeapon`. A new weapon is one `WEAPONS` entry; hero logic does not change. `angles` gives one bullet per entry.

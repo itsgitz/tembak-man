@@ -1,7 +1,7 @@
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
 import type { Entity } from './types.js';
 import { PIT_DEATH_Y, STAND_H } from './entities/player.js';
-import { createVehicle, VEHICLE_W, VEHICLE_H, VEHICLE_HP, VEHICLE_SHELLS, type VehicleEntity } from './entities/vehicle.js';
+import { createVehicle, VEHICLE_W, VEHICLE_UP_MUZZLE_DX, VEHICLE_H, VEHICLE_HP, VEHICLE_SHELLS, type VehicleEntity } from './entities/vehicle.js';
 import { createSoldier, createTurret, createDrone } from './entities/enemies.js';
 import { createShieldSoldier } from './entities/shield-soldier.js';
 import { createThrower } from './entities/thrower.js';
@@ -159,7 +159,7 @@ describe('vehicle: get in and out', () => {
     expect(tank.shells).toBe(4);
     expect(p.w).toBe(1);
     expect(p.h).toBe(STAND_H);
-    expect(p.x).toBe(tank.x + tank.w / 2);
+    expect(p.x + p.w / 2).toBeCloseTo(tank.x + tank.w / 2, 6); // on top, in the middle
     expect(p.y).toBe(tank.y + tank.h);
     expect(p.vy).toBe(10);
     expect(p.onGround).toBe(false);
@@ -356,7 +356,7 @@ describe('vehicle: driving and weapons', () => {
     let upBullet = game.getEntities().find((e) => e.type === 'bullet-player' && (e as any).weapon === 'machinegun') as any;
     expect(upBullet.vx).toBe(0);
     expect(upBullet.vy).toBe(26);
-    expect(upBullet.x + upBullet.w / 2).toBeCloseTo(p.x + p.w / 2, 4);
+    expect(upBullet.x + upBullet.w / 2).toBeCloseTo(p.x + p.w / 2 + VEHICLE_UP_MUZZLE_DX, 4);
     game.getActions().shoot = false;
     game.getActions().grenade = true;
     frame();
@@ -365,7 +365,7 @@ describe('vehicle: driving and weapons', () => {
     expect(rocket.vy).toBe(18);
     expect(rocket.w).toBe(0.35);
     expect(rocket.h).toBe(0.9);
-    expect(rocket.x + rocket.w / 2).toBeCloseTo(p.x + p.w / 2, 4);
+    expect(rocket.x + rocket.w / 2).toBeCloseTo(p.x + p.w / 2 + VEHICLE_UP_MUZZLE_DX, 4);
   });
 });
 
@@ -431,7 +431,7 @@ describe('vehicle: damage, destruction and crushing', () => {
     expect(p.w).toBe(1);
     expect(p.h).toBe(STAND_H);
     expect(p.y).toBe(startY + VEHICLE_H);
-    expect(p.x).toBe(startX + VEHICLE_W / 2);
+    expect(p.x + p.w / 2).toBeCloseTo(startX + VEHICLE_W / 2, 6);
     expect(p.vy).toBe(10);
     expect(p.onGround).toBe(false);
     expect(p.invincible).toBe(true);
@@ -491,12 +491,28 @@ describe('vehicle: damage, destruction and crushing', () => {
       game.getEntities().push(enemy);
       frame();
       expect(tank.hp).toBe(VEHICLE_HP - 1);
+      expect(enemy.alive).toBe(false); // the tank destroys it, so it cannot drain the armour
       expect(gameState.lives).toBe(3);
     }
   });
 });
 
 describe('vehicle: interactions', () => {
+  test('a tank that drove off a ledge cannot jump or be left in mid-air', () => {
+    const game = setup();
+    frame();
+    addTank(game);
+    boardTank(game);
+    const p = hero(game);
+    p.y = 6; p.vy = -3; // falling; onGround is still true from the last landing
+    p.onGround = true;
+    game.getActions().up = true;
+    game.getActions().jump = true;
+    frame();
+    expect(p.vehicle).not.toBeNull();
+    expect(p.vy).toBeLessThan(-3);
+  });
+
   test('weapon crates are ignored while driving; prisoners are freed and grenade/points rewards are taken', () => {
     const game = setup();
     frame();

@@ -976,7 +976,7 @@
   }
 
   .vehicle-name {
-    font: bold 0.65rem 'Courier New', monospace;
+    font: bold 0.8rem 'Courier New', monospace;
     letter-spacing: 1px;
     color: #b8ffd8;
     text-shadow: 1px 1px 0 var(--ink);

@@ -11,6 +11,8 @@ export const VEHICLE_HP = 8;
 export const VEHICLE_SHELLS = 12;
 /** Height above the tank bottom where bullets leave the raised turret head in aim-up mode. */
 export const VEHICLE_UP_MUZZLE_Y = 3.3;
+/** Distance of the raised muzzle in front of the tank centre. */
+export const VEHICLE_UP_MUZZLE_DX = 0.9;
 
 export interface VehicleEntity extends Entity {
   type: 'vehicle';
